@@ -5,7 +5,7 @@
 [resource]
 resource_name = "General MIDI bank"
 script = ExtResource("1_kh85u")
-families = ["res://addons/audio_kit/bank/programs/000_acoustic_grand_piano.tres", "res://addons/audio_kit/bank/programs/008_celesta.tres", "res://addons/audio_kit/bank/programs/016_drawbar_organ.tres", "res://addons/audio_kit/bank/programs/024_acoustic_guitar_nylon.tres", "res://addons/audio_kit/bank/programs/032_acoustic_bass.tres", "res://addons/audio_kit/bank/programs/040_violin.tres", "res://addons/audio_kit/bank/programs/048_string_ensemble_1.tres", "res://addons/audio_kit/bank/programs/056_trumpet.tres", "res://addons/audio_kit/bank/programs/064_soprano_sax.tres", "res://addons/audio_kit/bank/programs/072_piccolo.tres", "res://addons/audio_kit/bank/programs/080_lead_1_square.tres", "res://addons/audio_kit/bank/programs/088_pad_1_new_age.tres", "res://addons/audio_kit/bank/programs/096_fx_1_rain.tres", "res://addons/audio_kit/bank/programs/104_sitar.tres", "res://addons/audio_kit/bank/programs/112_tinkle_bell.tres", "res://addons/audio_kit/bank/patches/gm_sound_effects.tres"]
+families = ["res://addons/audio_kit/bank/programs/000_acoustic_grand_piano.tres", "res://addons/audio_kit/bank/programs/008_celesta.tres", "res://addons/audio_kit/bank/programs/016_drawbar_organ.tres", "res://addons/audio_kit/bank/programs/024_acoustic_guitar_nylon.tres", "res://addons/audio_kit/bank/programs/032_acoustic_bass.tres", "res://addons/audio_kit/bank/programs/040_violin.tres", "res://addons/audio_kit/bank/programs/048_string_ensemble_1.tres", "res://addons/audio_kit/bank/programs/056_trumpet.tres", "res://addons/audio_kit/bank/programs/064_soprano_sax.tres", "res://addons/audio_kit/bank/programs/072_piccolo.tres", "res://addons/audio_kit/bank/programs/080_lead_1_square.tres", "res://addons/audio_kit/bank/programs/088_pad_1_new_age.tres", "res://addons/audio_kit/bank/programs/096_fx_1_rain.tres", "res://addons/audio_kit/bank/programs/104_sitar.tres", "res://addons/audio_kit/bank/programs/112_tinkle_bell.tres", "res://addons/audio_kit/bank/programs/120_guitar_fret_noise.tres"]
 programs = {
 0: "res://addons/audio_kit/bank/programs/000_acoustic_grand_piano.tres",
 1: "res://addons/audio_kit/bank/programs/001_bright_acoustic_piano.tres",
@@ -126,7 +126,15 @@ programs = {
 116: "res://addons/audio_kit/bank/programs/116_taiko_drum.tres",
 117: "res://addons/audio_kit/bank/programs/117_melodic_tom.tres",
 118: "res://addons/audio_kit/bank/programs/118_synth_drum.tres",
-119: "res://addons/audio_kit/bank/programs/119_reverse_cymbal.tres"
+119: "res://addons/audio_kit/bank/programs/119_reverse_cymbal.tres",
+120: "res://addons/audio_kit/bank/programs/120_guitar_fret_noise.tres",
+121: "res://addons/audio_kit/bank/programs/121_breath_noise.tres",
+122: "res://addons/audio_kit/bank/programs/122_seashore.tres",
+123: "res://addons/audio_kit/bank/programs/123_bird_tweet.tres",
+124: "res://addons/audio_kit/bank/programs/124_telephone_ring.tres",
+125: "res://addons/audio_kit/bank/programs/125_helicopter.tres",
+126: "res://addons/audio_kit/bank/programs/126_applause.tres",
+127: "res://addons/audio_kit/bank/programs/127_gunshot.tres"
 }
 drums = {
 35: {

@@ -30,7 +30,7 @@ Goal: replace the starter bank (one patch per General MIDI family) with an origi
 | Synth effects | 96–103 | `_fx` | done (batch 1) |
 | Ethnic | 104–111 | `_ethnic` (`_string`, `_bowed`, `_woodwind`, a modal kalimba) | done (batch 3) |
 | Percussive | 112–119 | `_percussive` (modal banks, pitch drops, a noise swell) | done (batch 3) |
-| Sound effects | 120–127 | – | next |
+| Sound effects | 120–127 | `_sound_fx` (noise, grains, LFO gates, recipes) | done (batch 3) |
 | Drums | channel 10, notes 35–81 | `drum_recipe` (17 lanes + `perc`) | lanes from the starter bank; the full per-note map is next |
 
 ### Batch 1 (the families synthesis does best): done, waiting for Chris's listening
@@ -182,6 +182,16 @@ Engine fix made on the way: `AKPatch.tail_s()` multiplied a stages amp envelope'
 | 117 Melodic Tom | `skin` an octave down, the pitch dropping 4 semitones (the mod wheel deepens the drop) |
 | 118 Synth Drum | A triangle diving 18 semitones with a noise tick, phaser; the mod wheel sharpens the filter |
 | 119 Reverse Cymbal | Noise and four fixed squares (a cymbal's cluster) swelling over 1.5 s on a one-shot stages envelope and stopping dead; the mod wheel darkens |
+| 120 Guitar Fret Noise | Noise grains ticking over the windings through a resonant band-pass sliding down (the hand moving), key-tracked; the mod wheel sharpens the resonance |
+| 121 Breath Noise | Pink noise through tenor formants (an open-mouthed "h"), high-passed, a slow random flutter; the mod wheel moves the vowel |
+| 122 Seashore | Waves (pink noise opening a low-pass on a slow random swell, the level following) and foam (a hiss of noise grains, high-passed, spread wide); the mod wheel brings the waves faster |
+| 123 Bird Tweet | Sines two and three octaves up chirping: a drawn pitch shape and a square gate at 9 Hz, their rate wandering; the mod wheel makes it chatter faster |
+| 124 Telephone Ring | Two FM bells a major third apart struck by a 20 Hz square, ringing two seconds in four (a 0.25 Hz gate), a phone's band-pass; the mod wheel speeds the clapper |
+| 125 Helicopter | Red noise and a low pulse chopped by a saw LFO (the rotor; its rate follows the key) and a turbine whine, a slow flanger; the mod wheel opens the filter |
+| 126 Applause | A cloud of claps (grains of a clap recipe, sprayed in pitch and across the field) and a little pink noise, swelling and wavering, a hall; the mod wheel thickens the crowd |
+| 127 Gunshot | A noise crack, a click and a sine boom falling an octave, saturated, an outdoor echo and a hall; the mod wheel muffles it (distance) |
+
+Sound effects are noises played from the keyboard: the key moves their pitch or rate, filtered noises carry key levels so they hold their level up and down it, and their releases are kept short enough for a song (a second or less) though the sea and the crowd swell slowly.
 
 Shared in batch 3: the ethnic plucks reuse `_string` (the comb, a pluck, the pick's click, fret squeaks, vibrato on the mod wheel), the fiddle `_bowed`, the bagpipe and shanai `_woodwind`. Filter 2 in parallel only takes the oscillators, not the comb's output (`synth_core.gd`: route 2 feeds `mix2` before the comb), so the sitar and shamisen put their jawari bell in series. The comb's damping one-pole is clamped at 0.49 × the sample rate and linear interpolation of the period loses highs too, so even a damping of 24 kHz lets a sitar's upper harmonics fade within a second: the bell and fold keep the buzz.
 
@@ -189,8 +199,7 @@ Shared in batch 3: the ethnic plucks reuse `_string` (the comb, a pluck, the pic
 
 Batch 2 so far: pianos, chromatic percussion, guitars, basses, strings, voices, solo brass, reeds and pipes (five commits on `gm-bank`). Left, in order:
 
-1. ~~Ethnic 104–111~~ and 2. ~~Percussive 112–119~~: done (batch 3, above).
-3. **Sound effects 120–127**: fret noise (noise grains through a sweeping band-pass), breath (pink noise through formants), seashore (slow smooth-random swells, grain foam), bird tweet (a drawn pitch LFO and a gate), telephone (FM bell, 20 Hz and 0.25 Hz square gates), helicopter (red noise and a low pulse chopped by a saw LFO whose rate follows the key), applause (grains of a clap recipe), gunshot (a crack, a falling boom, an echo).
+1. ~~Ethnic 104–111~~, 2. ~~Percussive 112–119~~ and 3. ~~Sound effects 120–127~~: done (batch 3, above).
 4. **Drums**: a recipe per GM note 35–81 named after the GM drum name (library recipes where they fit), hi-hat choke group, levels; replace `DRUM_LANES` and update `make_bank`, `make_bank()`'s drum entries, the import's lane naming (`midi.gd`), `test_import_structure` (its `drums.kick`/`drums.snare`/`drums.hat` lanes and `drums/kick.tres`) and `test_bank_is_complete_and_fresh`'s lane checks.
 5. Then: a test that the drum map covers 35–81 with distinct recipes, the docs' drum paragraph, and the families' `FAMILY_TRIM_DB`/`family_patch` cleanup once every family is rebuilt.
 

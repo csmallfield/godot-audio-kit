@@ -107,6 +107,8 @@ static func phrase(program: int, category: String) -> Array:
 			return _ethnic_phrase(program)
 		14:
 			return _percussive_phrase(program)
+		15:
+			return _sfx_phrase(program)
 	match category:
 		"organ":
 			var notes := []
@@ -368,4 +370,23 @@ static func _percussive_phrase(program: int) -> Array:
 		notes.append({time_s = t, note = base + k, length_s = 0.5, velocity = 0.9})
 		t += 0.6
 	notes.append({time_s = t + 1.0, mod_wheel = 0.0})
+	return notes
+
+
+## Sound effects: a held note with the mod wheel swept up and down, short notes low, middle and high
+## (the key moves the effect's pitch or rate), the same with the mod wheel up, and two long notes.
+static func _sfx_phrase(_program: int) -> Array:
+	var notes := [{time_s = 0.0, note = 60, length_s = 4.0, velocity = 0.8}]
+	for k in 9:
+		notes.append({time_s = 1.5 + 0.25 * k, mod_wheel = minf(1.0, k / 4.0) if k <= 4 else maxf(0.0, (8 - k) / 4.0)})
+	var t := 5.0
+	for wheel in [0.0, 1.0]:
+		notes.append({time_s = t - 0.05, mod_wheel = wheel})
+		for st in [[48, 0.4], [72, 0.4], [60, 0.15], [60, 0.15]]:
+			notes.append({time_s = t, note = int(st[0]), length_s = float(st[1]), velocity = 0.9})
+			t += float(st[1]) + 0.35
+	notes.append({time_s = t - 0.05, mod_wheel = 0.0})
+	for k in [36, 84]:
+		notes.append({time_s = t, note = k, length_s = 1.5, velocity = 0.9})
+		t += 1.85
 	return notes

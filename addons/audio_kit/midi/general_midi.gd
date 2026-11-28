@@ -200,7 +200,8 @@ const REBUILT: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 1
 	27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51,
 	52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76,
 	77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
-	101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119]
+	101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120,
+	121, 122, 123, 124, 125, 126, 127]
 
 ## Levels so one C4 note (velocity 1, held 1.5 s) of each program patch peaks near -6 dBFS
 ## (measured by tools/measure_levels.gd; BALANCE_DB is added on top).
@@ -216,7 +217,8 @@ const PROGRAM_TRIM_DB := {0: -6.2, 1: -8.0, 2: -6.5, 3: -10.0, 4: -9.0, 5: -5.3,
 	90: -2.2, 91: 14.8, 92: -5.2, 93: -1.5, 94: 5.2, 95: 0.5, 96: -7.0, 97: -7.4, 98: -4.8, 99: 3.2,
 	100: -0.8, 101: 10.1, 102: 0.8, 103: -0.6, 104: -1.2, 105: -1.5, 106: -2.8, 107: -2.2, 108: -3.6,
 	109: -5.6, 110: -5.0, 111: -2.2, 112: -9.4, 113: 7.7, 114: -4.8, 115: -7.0, 116: -11.4, 117: -7.9,
-	118: -1.5, 119: -2.1}
+	118: -1.5, 119: -2.1, 120: 3.5, 121: 6.3, 122: -4.4, 123: -9.5, 124: -9.4, 125: -11.8, 126: 10.5,
+	127: -10.1}
 
 ## The balance pass, on top of the -6 dBFS peak convention: each program played in a phrase for its
 ## role (a held four-note chord for pads, strings, organs, brass and effects, a melody for the rest)
@@ -232,7 +234,8 @@ const BALANCE_DB := {0: 1.0, 1: 2.0, 2: 3.5, 3: 3.5, 4: 2.0, 5: 2.0, 6: 4.0, 7: 
 	69: 2.0, 71: -1.0, 73: -1.0, 75: 1.0, 77: 1.0, 79: -1.0, 80: -1.5, 82: 1.5, 83: -1.0, 84: -2.0,
 	85: -3.5, 86: 2.0, 87: 2.0, 88: 0.5, 89: 1.0, 90: -1.0, 91: -3.0, 92: 2.0, 94: -1.5, 95: -1.0,
 	96: 2.0, 97: 1.0, 98: -0.5, 99: -2.0, 100: 0.5, 101: -2.0, 102: -0.5, 103: 1.0, 104: 3.0, 105: 5.0,
-	106: 5.0, 107: 4.0, 108: -2.0, 109: 1.0, 112: 2.5, 113: 2.0, 115: 5.0, 116: 3.0, 117: 3.0}
+	106: 5.0, 107: 4.0, 108: -2.0, 109: 1.0, 112: 2.5, 113: 2.0, 115: 5.0, 116: 3.0, 117: 3.0,
+	120: 5.0, 123: -4.0, 124: -2.0, 125: 3.0, 127: 4.0}
 
 
 ## Whether `program` has its own patch (else it plays its family's).
@@ -317,9 +320,10 @@ static func _program(program: int) -> AKPatch:
 		88, 89, 90, 91, 92, 93, 94, 95: return _pad(program)
 		# ---- synth effects (family 12)
 		96, 97, 98, 99, 100, 101, 102, 103: return _fx(program)
-		# ---- ethnic (family 13), percussive (family 14)
+		# ---- ethnic (family 13), percussive (family 14), sound effects (family 15)
 		104, 105, 106, 107, 108, 109, 110, 111: return _ethnic(program)
 		112, 113, 114, 115, 116, 117, 118, 119: return _percussive(program)
+		120, 121, 122, 123, 124, 125, 126, 127: return _sound_fx(program)
 	return null
 
 
@@ -1855,6 +1859,91 @@ static func _percussive(program: int) -> AKPatch:
 	p.velocity_sens = 0.7
 	p.polyphony = 12
 	p.category = "perc"
+	return p
+
+
+## Sound effects family (120-127): noises played from the keyboard (the key moves their pitch or
+## rate), from noise, grains, filters, LFOs and recipes.
+static func _sound_fx(program: int) -> AKPatch:
+	var p: AKPatch
+	match program:
+		120:  # guitar fret noise: a wound string's squeal under a sliding hand: grains of noise ticking
+			# over the windings through a resonance sweeping up
+			p = _new([{shape = "grains", source = "noise", density = 90.0, grain_ms = 6.0, jitter = 0.3, envelope = "perc", level = 0.8},
+				{shape = "noise", level = 0.1}],
+				{type = "bandpass", cutoff_hz = 1500.0, q = 4.0}, {attack_s = 0.02, decay_s = 0.25, sustain = 0.0, release_s = 0.1})
+			p.env2 = {attack_s = 0.0, decay_s = 0.3, sustain = 0.0, release_s = 0.1}
+			p.mods = [{source = "env2", dest = "cutoff", amount = -1.2}, {source = "key", dest = "cutoff", amount = 0.8}, {source = "mod_wheel", dest = "q", amount = 1.0}]
+			p.effects = [_rev(0.1, 0.4)]
+		121:  # breath noise: an exhale through an open mouth (an "h" through the formants), swelling
+			p = _new([{shape = "noise", color = "pink", level = 0.7}],
+				{type = "formant", vowel = 0.2, formant_set = "tenor", formant_q = 0.6}, {attack_s = 0.15, decay_s = 0.5, sustain = 0.7, release_s = 0.4})
+			p.filter2 = {type = "highpass", cutoff_hz = 300.0, q = 0.6}
+			p.lfo2 = {shape = "smooth", rate_hz = 3.0}
+			p.mods = [{source = "key", dest = "cutoff", amount = 0.5}, {source = "lfo2", dest = "amp", amount = 0.15}, {source = "mod_wheel", dest = "vowel", amount = 0.7}]
+			p.effects = [_rev(0.12, 0.4)]
+		122:  # seashore: waves (slow swells of noise opening a filter), foam (a hiss of grains), wide
+			p = _new([{shape = "noise", color = "pink", level = 0.6}, {shape = "grains", source = "noise", density = 300.0, grain_ms = 4.0, jitter = 1.0, pan_spread = 1.0, envelope = "perc", level = 0.3, filter = "2"}],
+				{type = "lowpass", cutoff_hz = 600.0, q = 0.6}, {attack_s = 1.5, decay_s = 1.0, sustain = 1.0, release_s = 1.2})
+			p.filter2 = {type = "highpass", cutoff_hz = 3000.0, q = 0.6}
+			p.filter_routing = "parallel"
+			p.lfo2 = {shape = "smooth", rate_hz = 0.14}
+			p.mods = [{source = "lfo2", dest = "cutoff", amount = 1.6}, {source = "lfo2", dest = "amp", amount = 0.45}, {source = "lfo2", dest = "osc2.level", amount = 0.25},
+				{source = "key", dest = "cutoff", amount = 0.5}, {source = "mod_wheel", dest = "lfo2.rate", amount = 1.5}]
+			p.unison = 1
+			p.effects = [{type = "chorus", rate_hz = 0.1, depth_ms = 8.0, delay_ms = 15.0, mix = 0.5}, _rev(0.3, 0.9)]
+		123:  # bird tweet: a sine two octaves up chirping: a drawn pitch LFO (up and down in each chirp),
+			# gated, its rate wandering
+			p = _new([{shape = "sine", semitones = 24.0, level = 0.6}, {shape = "sine", semitones = 36.0, level = 0.08}],
+				{type = "off"}, {attack_s = 0.01, decay_s = 0.3, sustain = 0.9, release_s = 0.08})
+			p.lfo1 = {shape = "custom", points = [-1.0, 0.6, 1.0, 0.2, -0.6, -1.0, -1.0, -1.0], interp = "linear", rate_hz = 9.0}
+			p.lfo2 = {shape = "square", rate_hz = 9.0, width = 0.55}
+			p.lfos = [{shape = "smooth", rate_hz = 1.5}]
+			p.mods = [{source = "lfo1", dest = "pitch", amount = 5.0}, {source = "lfo2", dest = "amp", amount = 0.95},
+				{source = "lfo3", dest = "lfo1.rate", amount = 0.4}, {source = "lfo3", dest = "lfo2.rate", amount = 0.4}, {source = "mod_wheel", dest = "lfo1.rate", amount = 0.8},
+				{source = "mod_wheel", dest = "lfo2.rate", amount = 0.8}]
+			p.effects = [_rev(0.2, 0.6)]
+		124:  # telephone ring: an old bell struck twenty times a second (an FM bell, a square tremolo),
+			# ringing two seconds in four
+			p = _new([{shape = "sine", level = 0.6, fm_from = 2, fm_index = 1.8}, {shape = "sine", ratio = 2.76, level = 0.0, drift = 0.0},
+				{shape = "sine", semitones = 4.0, level = 0.35, fm_from = 4, fm_index = 1.4}, {shape = "sine", ratio = 2.76, level = 0.0, drift = 0.0}],
+				{type = "bandpass", cutoff_hz = 1800.0, q = 0.7}, {attack_s = 0.002, decay_s = 0.1, sustain = 1.0, release_s = 0.2})
+			p.lfo1 = {shape = "square", rate_hz = 20.0, width = 0.4}
+			p.lfo2 = {shape = "square", rate_hz = 0.25, width = 0.5, phase = 0.0}
+			p.mods = [{source = "lfo1", dest = "amp", amount = 0.6}, {source = "lfo2", dest = "amp", amount = 0.98}, {source = "mod_wheel", dest = "lfo1.rate", amount = 0.7}]
+			p.effects = [{type = "eq", low_db = -6.0, low_hz = 300.0, high_db = -6.0, high_hz = 4000.0}, _rev(0.1, 0.4)]
+		125:  # helicopter: rotor thuds (noise and a low pulse chopped by a saw LFO) and the turbine's whine
+			p = _new([{shape = "noise", color = "red", level = 0.7}, {shape = "pulse", width = 0.1, semitones = -36.0, level = 0.3},
+				{shape = "sine", semitones = 24.0, level = 0.03, filter = "none"}],
+				{type = "lowpass", cutoff_hz = 700.0, q = 1.0}, {attack_s = 1.0, decay_s = 0.5, sustain = 1.0, release_s = 0.8})
+			p.lfo2 = {shape = "saw", rate_hz = 11.0, free = true}
+			p.mods = [{source = "lfo2", dest = "amp", amount = -0.7}, {source = "lfo2", dest = "cutoff", amount = -1.0},
+				{source = "key", dest = "lfo2.rate", amount = 0.6}, {source = "mod_wheel", dest = "cutoff", amount = 1.5}]
+			p.effects = [{type = "flanger", rate_hz = 0.1, depth_ms = 3.0, feedback = 0.3, mix = 0.3}, _rev(0.15, 0.7)]
+		126:  # applause: a crowd's claps (grains of a clap recipe, sprayed and spread), a hall
+			p = _new([{shape = "grains", source = "sample", sample = _rcp(&"clap", {bursts = 1, tail_decay_s = 0.03, color_hz = 1800.0, q = 0.8}),
+					density = 120.0, grain_ms = 60.0, jitter = 1.0, spray = 5.0, pan_spread = 1.0, envelope = "perc", track = 0.3, level = 1.0},
+				{shape = "noise", color = "pink", level = 0.05}],
+				{type = "bandpass", cutoff_hz = 1800.0, q = 0.4}, {attack_s = 0.5, decay_s = 1.0, sustain = 0.9, release_s = 0.9})
+			p.lfo2 = {shape = "smooth", rate_hz = 0.4}
+			p.mods = [{source = "lfo2", dest = "amp", amount = 0.15}, {source = "key", dest = "cutoff", amount = 0.4}, {source = "mod_wheel", dest = "osc1.level", amount = 0.6}]
+			p.effects = [_rev(0.3, 0.85, 20.0)]
+		127:  # gunshot: a crack, a boom falling in pitch, an outdoor echo
+			p = _new([{shape = "noise", level = 0.9, level_env = 3}, {shape = "sine", semitones = -24.0, level = 0.8, filter = "none", drift = 0.0},
+				_layer(_rcp(&"click", {mode = "band", freq_hz = 2500.0, q = 0.5, decay_s = 0.004}), 0.5, 0.3)],
+				{type = "lowpass", cutoff_hz = 3000.0, q = 0.6}, {attack_s = 0.0005, decay_s = 0.25, sustain = 0.0, release_s = 0.2, curve = "exp"})
+			p.env2 = {attack_s = 0.0, decay_s = 0.06, sustain = 0.0, release_s = 0.05, curve = "exp"}
+			p.env3 = {attack_s = 0.0, decay_s = 0.05, sustain = 0.0, release_s = 0.05, curve = "exp"}
+			p.mods = [{source = "env2", dest = "osc2.pitch", amount = 12.0}, {source = "key", dest = "cutoff", amount = 0.5}, {source = "mod_wheel", dest = "cutoff", amount = -1.5}]
+			p.effects = [{type = "saturate", drive_db = 10.0, tone_hz = 5000.0, mix = 0.5}, _dly("1/4", 0.3, 0.25, "pingpong", 2500.0), _rev(0.25, 0.85, 30.0)]
+	# Filtered noises lose level away from the middle of the keyboard: evened out.
+	match program:
+		120: p.key_levels = [[24, 9.0], [48, 2.5], [60, 0.0], [72, -4.0], [96, -8.0], [108, -9.0]]
+		121: p.key_levels = [[24, 7.0], [48, 1.0], [60, 0.0], [72, -2.0], [108, -1.0]]
+		124: p.key_levels = [[24, 14.0], [36, 9.0], [48, 4.0], [60, 0.0], [72, -2.0], [84, -1.0], [96, 2.0], [108, 8.0]]
+	p.velocity_sens = 0.5
+	p.polyphony = 8
+	p.category = "fx"
 	return p
 
 
