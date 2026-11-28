@@ -15,8 +15,8 @@ Goal: replace the starter bank (one patch per General MIDI family) with an origi
 
 | Family | Programs | Model | Status |
 | --- | --- | --- | --- |
-| Piano | 0–3 acoustic, 4–5 electric, 6 harpsichord, 7 clavinet | `_epiano` for 4–5 | 4, 5 done (batch 1); 0–3, 6, 7 next |
-| Chromatic percussion | 8–15 | – | next (modal and partials oscillators) |
+| Piano | 0–3 acoustic, 4–5 electric, 6 harpsichord, 7 clavinet | `_piano` (0–3, 6, 7), `_epiano` (4–5) | done (4–5 batch 1, the rest batch 2) |
+| Chromatic percussion | 8–15 | `_mallet` | done (batch 2) |
 | Organ | 16–19 tonewheel and pipe, 20–23 free reeds | `_organ`, `_reed` | done (batch 1) |
 | Guitar | 24–31 | – | next (the comb, now up to 0.9999) |
 | Bass | 32–37 acoustic and electric, 38–39 synth | `_synth_bass` for 38–39 | 38, 39 done (batch 1); 32–37 next |
@@ -87,6 +87,37 @@ Goal: replace the starter bank (one patch per General MIDI family) with an origi
 - CPU (native, `gm_listen.gd`): 0.2–1.8% of a core per voice, 0.1–2.2% fixed per playing patch (its effects). Heaviest voices: FX 2 soundtrack 1.8%, rock organ 1.6%, FX 7 echoes 1.3%, new age pad 1.3%. The string ensembles were cut from stack 3 × unison 4 to stack 2 × unison 3 (about 0.7–0.8% a voice) since GM files hold big string chords.
 - Spectrogram pass over the demos: no silence, no runaway levels; every mod-wheel routing changes the sound. Single notes sit at −6 dBFS, so four-note chords pass full scale before a song's master: the demo WAVs are brought under −1 dBFS.
 - For Chris's ears: the harmonica's wah and scoop, the church organ's chiff and ranks, the bowed pad's comb noise (it may want less hiss), the charang's drive, and whether the balance trims suit real GM files.
+
+### Batch 2 (the acoustic families): in progress
+
+Programs here are committed family by family; Chris listens before anything is merged.
+
+| Program | Design |
+| --- | --- |
+| 0 Acoustic Grand Piano | Two banks of stretched partials (B 0.0004; 24 and 12 partials, the second 1.2 cents sharp: a note's strings beating), a decaying saw under C3 where partials run out, a low-pass opened by velocity and closing as the note decays, a hammer knock (click recipe as a sample layer, velocity-sensitive), a two-stage decay shortening up the keyboard (a stages envelope with `time_key`), a damper thud at the key-up, a soundboard (resonator) and a short room |
+| 1 Bright Acoustic Piano | The same, harder hammers (brighter partials and knock), an exciter, a presence lift, less room |
+| 2 Electric Grand Piano | CP-70-like: 16 partials more stretched (short strings, B 0.0016), shorter, no soundboard, a pickup mid bump, chorus |
+| 3 Honky-tonk Piano | The two banks 13 cents apart at equal level (an out-of-tune upright's beating), a tinny mid, a small room |
+| 6 Harpsichord | A quill's saw-and-noise burst into a note-tuned comb at 0.9985, damped little; a jack click at the key-up; a light chorus for the two 8' choirs; almost no velocity; the mod wheel couples a 4' (an octave pulse in the burst) |
+| 7 Clavinet | A pulse burst into a comb at 0.996 through a bright pickup tone, high-pass tracking the key, velocity brightening the string, the yarn's thock at the key-up; the mod wheel is an envelope wah (resonant low-pass swept up per note) |
+| 8 Celesta | Modal bars tuned 1:4:9.9 an octave up, mostly fundamental, a felt knock, a resonator box |
+| 9 Glockenspiel | The `bar` material (untuned overtones) an octave up, hard mallet, long ring |
+| 10 Music Box | A cantilever tine's modes (1, 6.27, 17.55) an octave up, a mechanism tick, a slowly wavering drum speed |
+| 11 Vibraphone | Aluminium bars tuned 1:4:10, soft mallets, a damper (0.35 s release), the motor's free tremolo; the mod wheel runs the motor faster and deeper |
+| 12 Marimba | Rosewood 1:3.92:9.24, soft mallets, a tube resonator, decays shortening up the keyboard |
+| 13 Xylophone | Hard wood tuned to the twelfth (1:3) an octave up, hard mallets, short and dry |
+| 14 Tubular Bells | A tube's modes ((2n+1)² series) placed so modes 4–6 give the key as their virtual pitch (the strike note), long and metallic |
+| 15 Dulcimer | A hammer's burst into a note-tuned comb at 0.9975 plus a partials bank 7 cents off (the course's other string beating), chorus |
+
+Shared in batch 2: every program gets a velocity-brought upper layer or a velocity → brightness row (`comb.damp` for combs, `cutoff` elsewhere); mallet percussion's mod wheel is a softer mallet (darker), except the vibraphone's motor. Comb excitations use `_burst`, a one-shot stages envelope with `time_key` 0.8, so a low string gets a pluck about as long as a fixed share of its period (full and loud) and a high string a tick; without it high comb notes came out 15 dB louder than low ones. Key-up layers are sample layers on a `trigger = "release"` envelope (`_keyup`), checked by `test_bank_key_up_layers`.
+
+Engine fix made on the way: `AKPatch.tail_s()` multiplied a stages amp envelope's `release_s` tail by its `time_key`/`time_velocity` worst case although the engine doesn't scale `release_s`; a mallet's 1.5 s release made 42 s render tails. It now returns 5 × `release_s` there.
+
+### Batch 2 measurements
+
+- CPU (native, `gm_listen.gd`): acoustic pianos about 0.8% a voice (the partial banks; held still, no drift, since moving partials cost a third more), the comb instruments 0.5–0.9%, mallets 0.3–0.7%. Pianos have polyphony 24 for the sustain pedal.
+- Levels: every program's C4 within the test window. Comb instruments have key levels flattening what's left of their keyboard slope. Transient-heavy sounds (harpsichord, clavinet, electric grand, honky-tonk) read quiet by loudness at the same peak and carry +3.5 to +4 balance trims; marimba +2, xylophone +3.
+- For Chris's ears: the piano's hammer knock and damper levels, the honky-tonk's detune (13 cents), the harpsichord's brightness, the clavinet's wah range, the tubular bells' strike pitch, the music box wobble.
 
 ## Next
 

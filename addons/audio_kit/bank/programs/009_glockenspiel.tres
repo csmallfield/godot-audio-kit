@@ -1,0 +1,102 @@
+[gd_resource type="Resource" script_class="AKPatch" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_dnjw3"]
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="2_qwlcu"]
+
+[sub_resource type="Resource" id="Resource_yvsbw"]
+script = ExtResource("1_dnjw3")
+voice = &"click"
+params = {
+&"decay_s": 0.003,
+&"freq_hz": 6000.0,
+&"mode": "band",
+&"q": 1.2
+}
+
+[resource]
+resource_name = "gm_009_glockenspiel"
+script = ExtResource("2_qwlcu")
+category = "bell"
+oscillators = Array[Dictionary]([{
+&"damping": 0.55,
+&"decay_s": 2.6,
+&"drift": 0.0,
+&"hardness": 0.9,
+&"level": 0.75,
+&"material": "bar",
+&"semitones": 12.0,
+&"shape": "modal"
+}, {
+&"damping": 0.55,
+&"decay_s": 1.3,
+&"drift": 0.0,
+&"level": 0.3,
+&"modes": [{
+&"level": 1.0,
+&"ratio": 2.756
+}, {
+&"level": 0.8,
+&"ratio": 5.404
+}, {
+&"level": 0.5,
+&"ratio": 8.933
+}, {
+&"level": 0.3,
+&"ratio": 13.34
+}],
+&"semitones": 12.0,
+&"shape": "modal",
+&"velocity_sens": 1.0
+}, {
+&"drift": 0.0,
+&"filter": "none",
+&"level": 0.12,
+&"sample": SubResource("Resource_yvsbw"),
+&"shape": "sample",
+&"track": 0.4,
+&"velocity_sens": 0.8
+}])
+filter = {
+&"cutoff_hz": 9000.0,
+&"q": 0.6,
+&"type": "lowpass"
+}
+amp_env = {
+&"release_s": 2.5,
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.001
+}, {
+&"curve": "exp",
+&"level": 0.0,
+&"time_s": 6.0
+}],
+&"time_key": 0.5,
+&"time_key_center": 72
+}
+mods = Array[Dictionary]([{
+&"amount": 1.5,
+&"dest": "cutoff",
+&"source": "velocity"
+}, {
+&"amount": 0.5,
+&"dest": "cutoff",
+&"source": "key"
+}, {
+&"amount": -1.5,
+&"dest": "cutoff",
+&"source": "mod_wheel"
+}])
+polyphony = 16
+velocity_sens = 0.7
+key_levels = [[36, 2.0], [72, 0.0], [108, -3.0]]
+gain_db = -11.8
+seed = 9
+effects = Array[Dictionary]([{
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.22,
+&"predelay_ms": 12.0,
+&"room": 0.6,
+&"type": "reverb"
+}])

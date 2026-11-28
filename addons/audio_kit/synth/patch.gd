@@ -581,7 +581,8 @@ static func env_tail_s(e: Dictionary) -> float:
 			for x in times:
 				t += x
 		elif sus + 1 >= times.size():
-			t = 5.0 * float(c.r)
+			# The release is the `release_s` time constant, which key and velocity don't scale.
+			return 5.0 * float(c.r)
 		else:
 			for i in range(sus + 1, times.size()):
 				t += times[i]

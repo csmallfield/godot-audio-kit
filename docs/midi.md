@@ -68,10 +68,13 @@ The reader handles formats 0, 1 and 2, running status, note-on with velocity 0 a
 
 `AKGeneralMidi.program_patch(n)` builds a program's patch from code (its own, or its family's), and `bank.patch_for(n)` loads it from the bank. Every patch is original and synthesised: no samples, no third-party patches.
 
-**Rebuilt so far (batch 1, the families synthesis does best):**
+**Rebuilt so far (batch 1, the families synthesis does best; batch 2, the acoustic families, in progress):**
 
 | Programs | What they are |
 | --- | --- |
+| 0–3 | Acoustic pianos: two banks of stretched (inharmonic) partials beating a little, a hammer knock and brightness from velocity, a decay shortening up the keyboard, a damper thud at the key-up, a soundboard; bright, electric grand (CP-70-like: shorter strings, pickups, chorus) and honky-tonk (the banks 13 cents apart) |
+| 6–7 | Harpsichord (a quill burst into a note-tuned comb, the jack's click at the key-up; the mod wheel couples a 4') and clavinet (a comb pluck through pickups, a thock at the key-up; the mod wheel is an envelope wah) |
+| 8–15 | Chromatic percussion from modal oscillators: celesta, glockenspiel, music box, vibraphone (motor tremolo; the mod wheel speeds it), marimba, xylophone, tubular bells (modes placed for the strike note), and a hammered dulcimer (comb and a detuned partials bank) |
 | 4–5 | Electric pianos: a Rhodes-like FM tine piano with bark, drive and suitcase autopan; a bright DX-style one with a bell partial and chorus |
 | 16–19 | Organs: drawbar (888000000, slow rotary), percussive (fading 2 2/3' percussion), rock (fast rotary, tube drive), church (pipe ranks, chiff, cathedral hall). The mod wheel switches the rotor speed |
 | 20–23 | Free reeds: reed organ, musette accordion (three detuned reeds), harmonica (scoop, vibrato; the mod wheel is a hand wah), tango accordion (bandoneon). The mod wheel is the bellows (brighter) |
@@ -82,7 +85,7 @@ The reader handles formats 0, 1 and 2, running status, note-on with velocity 0 a
 | 88–95 | Synth pads: new age (an FM bell over a swelling pad), warm, polysynth, choir (formants), bowed (bow noise in a long comb), metallic (inharmonic FM, a frequency shifter), halo (soprano formants, shimmer), sweep |
 | 96–103 | Synth effects: rain (a grain cloud of droplets), soundtrack, crystal (FM bell and grain sparkle), atmosphere (a plucked comb over air), brightness, goblins (wandering formants, a frequency shifter), echoes, sci-fi (FM, a swept shifter with feedback, a stutter on the mod wheel) |
 
-The other programs play their family's starter patch for now: piano 0–3, 6–7 (`gm_piano`: struck FM), chromatic percussion (`gm_chromatic_percussion`: FM bell), guitar (`gm_guitar`: plucked saw), bass 32–37 (`gm_bass`), strings 40–47 (`gm_strings`), ensemble 52–55 (`gm_ensemble`: vowel-table choir), brass 56–60 (`gm_brass`), reed (`gm_reed`), pipe (`gm_pipe`), ethnic (`gm_ethnic`), percussive (`gm_percussive`) and sound effects (`gm_sound_effects`).
+The other programs play their family's starter patch for now: guitar (`gm_guitar`: plucked saw), bass 32–37 (`gm_bass`), strings 40–47 (`gm_strings`), ensemble 52–55 (`gm_ensemble`: vowel-table choir), brass 56–60 (`gm_brass`), reed (`gm_reed`), pipe (`gm_pipe`), ethnic (`gm_ethnic`), percussive (`gm_percussive`) and sound effects (`gm_sound_effects`).
 
 **Playing them.** The mod wheel does something on every rebuilt program: a tremolo on the electric pianos, rotor speed on the tonewheel organs, bellows or a hand wah on the reeds, vibrato on leads and strings, brightness or the vowel on pads, and so on. Velocity brightens as well as loudens. Effects (chorus, rotary, echoes, reverb) are part of each patch.
 

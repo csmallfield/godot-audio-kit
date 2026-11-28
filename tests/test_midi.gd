@@ -344,6 +344,41 @@ func test_bank_balance() -> String:
 	return "" if bad.is_empty() else "; ".join(bad)
 
 
+## Batch 2's key-up layers (a piano's damper, a harpsichord's jack, fret noise ...): every rebuilt
+## program's oscillator that follows a key-up envelope is silent while the key is down and heard
+## after the key-up.
+func test_bank_key_up_layers() -> String:
+	var bad: Array[String] = []
+	var found := 0
+	for n in AKGeneralMidi.REBUILT:
+		var p := AKGeneralMidi.program_patch(n)
+		var envs := [p.amp_env, p.env2, p.env3]
+		envs.append_array(p.envelopes)
+		for i in p.oscillators.size():
+			var le := int(p.oscillators[i].get("level_env", 0))
+			if le < 1 or le > envs.size() or String((envs[le - 1] as Dictionary).get("trigger", "")) != "release":
+				continue
+			found += 1
+			var q: AKPatch = p.duplicate(true)
+			q.oscillators[i].level = 0.0
+			var a := AKSynth.render_note(p, 60, 0.8, 0.5, 0.9)
+			var b := AKSynth.render_note(q, 60, 0.8, 0.5, 0.9)
+			var before := 0.0
+			var after := 0.0
+			var cut := int(0.5 * a.sample_rate)
+			for s in a.l.size():
+				var d := absf(a.l[s] - b.l[s])
+				if s < cut:
+					before = maxf(before, d)
+				else:
+					after = maxf(after, d)
+			if before > 1e-6 or after < 2e-3:
+				bad.append("%d %s osc %d: %.6f before the key-up, %.4f after" % [n, AKGeneralMidi.program_name(n), i + 1, before, after])
+	if found < 3:
+		bad.append("only %d key-up layers" % found)
+	return "" if bad.is_empty() else "; ".join(bad)
+
+
 func _close(a: Variant, b: Variant) -> bool:
 	if (a is float or a is int) and (b is float or b is int):
 		return absf(float(a) - float(b)) <= 1e-9 * maxf(1.0, absf(float(a)))
@@ -456,12 +491,13 @@ func _router_checks(r: AKMidiRouter) -> String:
 	s.render_offline(SR)
 	if s.voice_count() != 0:
 		return "all notes off (CC 123)"
-	# Program change picks the bank's family patch.
+	# Program change picks the bank's patch for the program.
 	r.follow_program_changes = true
 	r.handle(_midi(MIDI_MESSAGE_PROGRAM_CHANGE, 0, {instrument = 33}))
 	var now: AKPatch = s.get(&"patch")
-	if now == null or not now.resource_path.ends_with("gm_bass.tres"):
-		return "program 33 should load the bass family (%s)" % (now.resource_path if now else "none")
+	var want := String(AKGeneralMidi.default_bank().patch_ref_for(33))
+	if now == null or now.resource_path != want:
+		return "program 33 should load %s (%s)" % [want, now.resource_path if now else "none"]
 	return ""
 
 

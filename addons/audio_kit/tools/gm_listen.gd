@@ -85,6 +85,16 @@ static func _diff(a: AKBuffer, b: AKBuffer) -> float:
 ## A phrase suited to the program: the preset tool's phrase for its category, with the mod wheel
 ## raised on a held note; organs and pads hold chords; effects get a held chord and a few notes.
 static func phrase(program: int, category: String) -> Array:
+	match program / 8:
+		0:
+			return _piano_phrase(program)
+		1:
+			return _mallet_phrase(program)
+		3:
+			return _guitar_phrase(program)
+		4:
+			if program < 38:
+				return _bass_phrase(program)
 	match category:
 		"organ":
 			var notes := []
@@ -119,3 +129,95 @@ static func phrase(program: int, category: String) -> Array:
 		"strings":
 			return PRESET_AB.phrase("pad")
 	return PRESET_AB.phrase(category)
+
+
+## Keyboards: chords over a bass (soft, then loud), a run across the keyboard with rising velocity,
+## single notes low, middle and high left to ring; the clavinet adds a riff with the mod wheel up.
+static func _piano_phrase(program: int) -> Array:
+	var notes := []
+	var t := 0.0
+	for ch in [[36, 60, 64, 67], [33, 57, 60, 64], [29, 53, 57, 60, 65], [31, 55, 59, 62, 67]]:
+		var v := 0.45 if t < 1.0 else 0.9
+		for k in ch:
+			notes.append({time_s = t, note = k, length_s = 0.85, velocity = v})
+		t += 0.9
+	t += 0.2
+	for i in 22:
+		notes.append({time_s = t, note = 36 + i * 3, length_s = 0.12, velocity = 0.3 + 0.03 * i})
+		t += 0.09
+	t += 0.4
+	for k in [28, 60, 96]:
+		notes.append({time_s = t, note = k, length_s = 1.6, velocity = 0.8})
+		t += 1.8
+	if program == 7:
+		var riff := [48, 48, 51, 53, 48, 55, 53, 51]
+		for rep in 2:
+			if rep == 1:
+				notes.append({time_s = t, mod_wheel = 1.0})
+			for k in 8:
+				notes.append({time_s = t, note = riff[k], length_s = 0.1, velocity = 0.9 if k % 2 == 0 else 0.6})
+				notes.append({time_s = t, note = riff[k] + 12, length_s = 0.1, velocity = 0.7})
+				t += 0.16
+	return notes
+
+
+## Mallets and bells: single strikes low to high (soft, then hard), a melody, a rolled chord left to
+## ring; the mod wheel raised on the chord (the vibraphone's motor, elsewhere a softer mallet).
+static func _mallet_phrase(program: int) -> Array:
+	var notes := []
+	var t := 0.0
+	var span := [48, 60, 72, 84] if program != 14 else [55, 60, 67, 72]
+	for v in [0.4, 1.0]:
+		for k in span:
+			notes.append({time_s = t, note = k, length_s = 0.5, velocity = v})
+			t += 0.55
+	for k in [72, 74, 76, 79, 81, 79, 76, 74, 72, 67]:
+		notes.append({time_s = t, note = k, length_s = 0.18, velocity = 0.75})
+		t += 0.2
+	t += 0.3
+	for i in 4:
+		notes.append({time_s = t + 0.06 * i, note = [60, 64, 67, 71][i], length_s = 3.0, velocity = 0.8})
+	notes.append({time_s = t + 1.2, mod_wheel = 1.0})
+	return notes
+
+
+## Guitars: a strummed chord (strings a few ms apart, down then up), picked arpeggios, a held note
+## with the mod wheel's vibrato, power chords for the driven ones.
+static func _guitar_phrase(program: int) -> Array:
+	var notes := []
+	var t := 0.0
+	var chords := [[40, 47, 52, 56, 59, 64], [45, 52, 57, 61, 64], [43, 47, 50, 55, 59, 67], [38, 45, 50, 54, 57]]
+	if program == 29 or program == 30:
+		chords = [[40, 47, 52], [43, 50, 55], [45, 52, 57], [38, 45, 50]]
+	for c in chords:
+		for dir in 2:
+			var ks: Array = c.duplicate()
+			if dir == 1:
+				ks.reverse()
+			for i in ks.size():
+				notes.append({time_s = t + 0.012 * i, note = ks[i], length_s = 0.45 - 0.012 * i, velocity = 0.85 if dir == 0 else 0.6})
+			t += 0.5
+	for k in [52, 55, 59, 64, 67, 64, 59, 55, 57, 60, 64, 69]:
+		notes.append({time_s = t, note = k, length_s = 0.24, velocity = 0.7})
+		t += 0.25
+	notes.append({time_s = t, note = 64, length_s = 2.0, velocity = 0.9})
+	notes.append({time_s = t + 0.8, mod_wheel = 1.0})
+	notes.append({time_s = t + 2.0, mod_wheel = 0.0})
+	return notes
+
+
+## Basses: a walking line, a funk line of short notes (slaps and pops by velocity), a held low note
+## with the mod wheel's vibrato.
+static func _bass_phrase(_program: int) -> Array:
+	var notes := []
+	var t := 0.0
+	for k in [28, 31, 33, 35, 36, 35, 33, 31, 28, 40, 38, 35]:
+		notes.append({time_s = t, note = k, length_s = 0.3, velocity = 0.8})
+		t += 0.32
+	for i in 16:
+		var k: int = [28, 40, 28, 38, 28, 40, 43, 40][i % 8]
+		notes.append({time_s = t, note = k, length_s = 0.1, velocity = 1.0 if k > 35 else 0.7})
+		t += 0.16
+	notes.append({time_s = t, note = 33, length_s = 2.0, velocity = 0.9})
+	notes.append({time_s = t + 0.8, mod_wheel = 1.0})
+	return notes

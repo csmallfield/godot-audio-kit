@@ -5,10 +5,24 @@
 [resource]
 resource_name = "General MIDI bank"
 script = ExtResource("1_kh85u")
-families = ["res://addons/audio_kit/bank/patches/gm_piano.tres", "res://addons/audio_kit/bank/patches/gm_chromatic_percussion.tres", "res://addons/audio_kit/bank/programs/016_drawbar_organ.tres", "res://addons/audio_kit/bank/patches/gm_guitar.tres", "res://addons/audio_kit/bank/patches/gm_bass.tres", "res://addons/audio_kit/bank/patches/gm_strings.tres", "res://addons/audio_kit/bank/patches/gm_ensemble.tres", "res://addons/audio_kit/bank/patches/gm_brass.tres", "res://addons/audio_kit/bank/patches/gm_reed.tres", "res://addons/audio_kit/bank/patches/gm_pipe.tres", "res://addons/audio_kit/bank/programs/080_lead_1_square.tres", "res://addons/audio_kit/bank/programs/088_pad_1_new_age.tres", "res://addons/audio_kit/bank/programs/096_fx_1_rain.tres", "res://addons/audio_kit/bank/patches/gm_ethnic.tres", "res://addons/audio_kit/bank/patches/gm_percussive.tres", "res://addons/audio_kit/bank/patches/gm_sound_effects.tres"]
+families = ["res://addons/audio_kit/bank/programs/000_acoustic_grand_piano.tres", "res://addons/audio_kit/bank/programs/008_celesta.tres", "res://addons/audio_kit/bank/programs/016_drawbar_organ.tres", "res://addons/audio_kit/bank/patches/gm_guitar.tres", "res://addons/audio_kit/bank/patches/gm_bass.tres", "res://addons/audio_kit/bank/patches/gm_strings.tres", "res://addons/audio_kit/bank/patches/gm_ensemble.tres", "res://addons/audio_kit/bank/patches/gm_brass.tres", "res://addons/audio_kit/bank/patches/gm_reed.tres", "res://addons/audio_kit/bank/patches/gm_pipe.tres", "res://addons/audio_kit/bank/programs/080_lead_1_square.tres", "res://addons/audio_kit/bank/programs/088_pad_1_new_age.tres", "res://addons/audio_kit/bank/programs/096_fx_1_rain.tres", "res://addons/audio_kit/bank/patches/gm_ethnic.tres", "res://addons/audio_kit/bank/patches/gm_percussive.tres", "res://addons/audio_kit/bank/patches/gm_sound_effects.tres"]
 programs = {
+0: "res://addons/audio_kit/bank/programs/000_acoustic_grand_piano.tres",
+1: "res://addons/audio_kit/bank/programs/001_bright_acoustic_piano.tres",
+2: "res://addons/audio_kit/bank/programs/002_electric_grand_piano.tres",
+3: "res://addons/audio_kit/bank/programs/003_honky_tonk_piano.tres",
 4: "res://addons/audio_kit/bank/programs/004_electric_piano_1.tres",
 5: "res://addons/audio_kit/bank/programs/005_electric_piano_2.tres",
+6: "res://addons/audio_kit/bank/programs/006_harpsichord.tres",
+7: "res://addons/audio_kit/bank/programs/007_clavinet.tres",
+8: "res://addons/audio_kit/bank/programs/008_celesta.tres",
+9: "res://addons/audio_kit/bank/programs/009_glockenspiel.tres",
+10: "res://addons/audio_kit/bank/programs/010_music_box.tres",
+11: "res://addons/audio_kit/bank/programs/011_vibraphone.tres",
+12: "res://addons/audio_kit/bank/programs/012_marimba.tres",
+13: "res://addons/audio_kit/bank/programs/013_xylophone.tres",
+14: "res://addons/audio_kit/bank/programs/014_tubular_bells.tres",
+15: "res://addons/audio_kit/bank/programs/015_dulcimer.tres",
 16: "res://addons/audio_kit/bank/programs/016_drawbar_organ.tres",
 17: "res://addons/audio_kit/bank/programs/017_percussive_organ.tres",
 18: "res://addons/audio_kit/bank/programs/018_rock_organ.tres",
