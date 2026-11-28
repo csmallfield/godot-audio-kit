@@ -1,0 +1,84 @@
+[gd_resource type="Resource" script_class="AKPatch" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_31ddv"]
+
+[resource]
+resource_name = "gm_094_pad_7_halo"
+script = ExtResource("1_31ddv")
+category = "pad"
+oscillators = Array[Dictionary]([{
+&"level": 0.4,
+&"shape": "saw",
+&"stack": 3,
+&"stack_cents": 16.0
+}, {
+&"filter": "none",
+&"level": 0.18,
+&"semitones": 12.0,
+&"shape": "sine"
+}, {
+&"color": "pink",
+&"level": 0.03,
+&"shape": "noise"
+}])
+unison = 2
+detune_cents = 12.0
+spread = 1.0
+filter = {
+&"formant_q": 0.9,
+&"formant_set": "soprano",
+&"formant_shift": 0.0,
+&"type": "formant",
+&"vowel": 0.45
+}
+amp_env = {
+&"attack_s": 0.8,
+&"decay_s": 1.0,
+&"release_s": 2.0,
+&"sustain": 0.9
+}
+lfo2 = {
+&"free": true,
+&"rate_hz": 0.09,
+&"shape": "sine"
+}
+filter2 = {
+&"cutoff_hz": 300.0,
+&"q": 0.6,
+&"type": "highpass"
+}
+drift = {
+&"cents": 3.0,
+&"rate_hz": 0.3
+}
+mods = Array[Dictionary]([{
+&"amount": 0.12,
+&"dest": "vowel",
+&"source": "lfo2"
+}, {
+&"amount": -0.35,
+&"dest": "vowel",
+&"source": "mod_wheel"
+}])
+polyphony = 16
+velocity_sens = 0.35
+gain_db = 3.7
+seed = 94
+effects = Array[Dictionary]([{
+&"mix": 0.18,
+&"semitones": 12.0,
+&"type": "pitch",
+&"window_ms": 80.0
+}, {
+&"depth_ms": 4.0,
+&"mix": 0.3,
+&"rate_hz": 0.3,
+&"type": "chorus"
+}, {
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.45,
+&"predelay_ms": 40.0,
+&"room": 0.95,
+&"type": "reverb"
+}])

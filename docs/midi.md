@@ -1,4 +1,4 @@
-# MIDI: files, keyboards and the starter bank
+# MIDI: files, keyboards and the GM bank
 
 ## Playing patches from a keyboard
 
@@ -27,7 +27,7 @@ Latency is Godot's mix buffer (about 15–30 ms by default). For playing in, a s
 
 ## The Sound Lab's Synth page
 
-In the **Sound Lab** tab, **Synth**: pick a patch (presets, the bank's family patches and your own), edit it in the panels (or the inspector) while playing, and save a copy (`res://audio/patches/`). Play it from the on-screen keyboard (click, drag; lower on a key is louder) or the computer keyboard (`Z S X D C V G B H N J M` for one octave, `Q 2 W 3 E R 5 T 6 Y 7 U` for the next, `[` and `]` to move an octave), or tick **MIDI input** for a connected keyboard. **Sustain** and **All off** do what they say.
+In the **Sound Lab** tab, **Synth**: pick a patch (presets, the bank's program and family patches and your own), edit it in the panels (or the inspector) while playing, and save a copy (`res://audio/patches/`). Play it from the on-screen keyboard (click, drag; lower on a key is louder) or the computer keyboard (`Z S X D C V G B H N J M` for one octave, `Q 2 W 3 E R 5 T 6 Y 7 U` for the next, `[` and `]` to move an octave), or tick **MIDI input** for a connected keyboard. **Sustain** and **All off** do what they say.
 
 Under **Song**, open a `.mid` file or a song `.tres`, play it (live with the native core), pick another patch for any lane from its menu, and save the song as text (`res://audio/songs/`).
 
@@ -58,32 +58,39 @@ Not carried into songs: pitch bend, the mod wheel and aftertouch. Songs render n
 
 The reader handles formats 0, 1 and 2, running status, note-on with velocity 0 as note-off, SysEx, SMPTE time (turned into ticks of a 120 bpm quarter note) and RIFF-wrapped files; a file that is cut off reports an error and imports what was readable.
 
-## The starter bank
+## The GM bank
 
-`addons/audio_kit/bank/gm_bank.tres` (`AKBank`): one original patch per General MIDI family, so any GM file plays with roughly the right kind of instrument:
+`addons/audio_kit/bank/gm_bank.tres` (`AKBank`) is being rebuilt from one patch per General MIDI family into an original patch per GM program (`docs/plans/gm-bank.md` has the plan and status). Each family has a sound model in `AKGeneralMidi` (`addons/audio_kit/midi/general_midi.gd`), and each program is a variant of it; `tools/make_bank.gd` writes them:
 
-| Programs | Family | Patch |
-| --- | --- | --- |
-| 0–7 | Piano | `gm_piano`: struck FM, brighter with velocity, a touch of EQ and chorus |
-| 8–15 | Chromatic percussion | `gm_chromatic_percussion`: FM bell, shorter |
-| 16–23 | Organ | `gm_organ`: drawbar sines, tremolo, fast chorus |
-| 24–31 | Guitar | `gm_guitar`: plucked saw through a ladder, light chorus |
-| 32–39 | Bass | `gm_bass`: saw and sub through a ladder with a filter blip |
-| 40–47 | Strings | `gm_strings`: spread unison saws, chorus, slow attack |
-| 48–55 | Ensemble | `gm_ensemble`: a wide choir on the vowel wavetable, chorus |
-| 56–63 | Brass | `gm_brass`: saws through a swept ladder, EQ |
-| 64–71 | Reed | `gm_reed`: nasal pulse, breath, vibrato, a little saturation |
-| 72–79 | Pipe | `gm_pipe`: sine and breath |
-| 80–87 | Synth lead | `gm_synth_lead`: two detuned saws through a ladder |
-| 88–95 | Synth pad | `gm_synth_pad`: wide wavetable pad with chorus |
-| 96–103 | Synth effects | `gm_synth_effects`: a digital wavetable through a resonant ladder and phaser |
-| 104–111 | Ethnic | `gm_ethnic`: buzzy plucked string with a ring-modulated jangle |
-| 112–119 | Percussive | `gm_percussive`: short metallic hit |
-| 120–127 | Sound effects | `gm_sound_effects`: swept noise through a flanger |
+- `bank/programs/<nnn>_<name>.tres`: the rebuilt programs, listed in the bank's `programs`;
+- `bank/patches/gm_<family>.tres`: a family patch, for the programs of families not yet rebuilt (the bank's `families`);
+- `bank/drums/<lane>.tres`: the drum recipes.
 
-Drums (channel 10) map GM notes to 17 lanes built from the kit's drum voices: kick, snare, rim, clap, hat, open_hat, three toms, crash, ride, ride_bell, tambourine, cowbell, shaker, wood, conga; anything else plays `perc`. A single note of each family patch peaks near −6 dBFS.
+`AKGeneralMidi.program_patch(n)` builds a program's patch from code (its own, or its family's), and `bank.patch_for(n)` loads it from the bank. Every patch is original and synthesised: no samples, no third-party patches.
 
-This is sketch quality: recognisable families, not a sampled GM set. A piano is a synth piano. To change a sound, edit its patch, or copy the bank and point `families`, `programs` (per program) or `drums` at your own files. `tools/make_bank.gd` rebuilds the shipped bank from `AKGeneralMidi`.
+**Rebuilt so far (batch 1, the families synthesis does best):**
+
+| Programs | What they are |
+| --- | --- |
+| 4–5 | Electric pianos: a Rhodes-like FM tine piano with bark, drive and suitcase autopan; a bright DX-style one with a bell partial and chorus |
+| 16–19 | Organs: drawbar (888000000, slow rotary), percussive (fading 2 2/3' percussion), rock (fast rotary, tube drive), church (pipe ranks, chiff, cathedral hall). The mod wheel switches the rotor speed |
+| 20–23 | Free reeds: reed organ, musette accordion (three detuned reeds), harmonica (scoop, vibrato; the mod wheel is a hand wah), tango accordion (bandoneon). The mod wheel is the bellows (brighter) |
+| 38–39 | Synth basses: a punchy saw through a 24 dB ladder; a rubbery resonant pulse through a 12 dB ladder |
+| 48–51 | String ensembles: a full one and a slow dark one (stacked unison saws, slop, drift, hall); a string machine (ensemble effect) and Juno-style PWM strings |
+| 61–63 | Brass section (a stages swell with blat, scoop, voices across the field); a snappy synth brass stab; a slower, darker detuned synth brass |
+| 80–87 | Synth leads: square, sawtooth, calliope (breath pitched by a note-tuned comb), chiff, charang (plucked and overdriven), voice (formant filter), fifths, bass + lead |
+| 88–95 | Synth pads: new age (an FM bell over a swelling pad), warm, polysynth, choir (formants), bowed (bow noise in a long comb), metallic (inharmonic FM, a frequency shifter), halo (soprano formants, shimmer), sweep |
+| 96–103 | Synth effects: rain (a grain cloud of droplets), soundtrack, crystal (FM bell and grain sparkle), atmosphere (a plucked comb over air), brightness, goblins (wandering formants, a frequency shifter), echoes, sci-fi (FM, a swept shifter with feedback, a stutter on the mod wheel) |
+
+The other programs play their family's starter patch for now: piano 0–3, 6–7 (`gm_piano`: struck FM), chromatic percussion (`gm_chromatic_percussion`: FM bell), guitar (`gm_guitar`: plucked saw), bass 32–37 (`gm_bass`), strings 40–47 (`gm_strings`), ensemble 52–55 (`gm_ensemble`: vowel-table choir), brass 56–60 (`gm_brass`), reed (`gm_reed`), pipe (`gm_pipe`), ethnic (`gm_ethnic`), percussive (`gm_percussive`) and sound effects (`gm_sound_effects`).
+
+**Playing them.** The mod wheel does something on every rebuilt program: a tremolo on the electric pianos, rotor speed on the tonewheel organs, bellows or a hand wah on the reeds, vibrato on leads and strings, brightness or the vowel on pads, and so on. Velocity brightens as well as loudens. Effects (chorus, rotary, echoes, reverb) are part of each patch.
+
+**Levels.** One C4 note (velocity 1, held 1.5 s) of each program patch peaks near −6 dBFS, plus a balance trim (`AKGeneralMidi.BALANCE_DB`, −6 to +3.5 dB) that brings each program, played in a phrase for its role, toward the same loudness: reeds and formant voices come down, basses and thin strings come up. `tools/measure_levels.gd` prints the trims; `tests/test_midi.gd` holds the levels, the loudness window and the GM fixtures' parts.
+
+**CPU** (native, one core of the test machine): a voice of a rebuilt program costs 0.2–1.8% of a core (the heaviest: FX 2 soundtrack 1.8%, rock organ 1.6%, FX 7 echoes 1.3%, new age pad 1.3%), and each playing patch has a fixed 0.1–2.2% for its effects (halo's shimmer and hall 2.2%, rain and the drawbar organ about 1.6%). Polyphony is 8 for leads and basses, 12 for reeds, brass and effects, 16 for keys, organs, pads and strings. A dense GM file (16 channels with pads and strings holding chords) can reach 30–60% of a core live; songs bake note by note, so they cost only render time. `addons/audio_kit/tools/gm_listen.gd` prints each program's figures and renders a demo phrase per program for listening.
+
+Drums (channel 10) map GM notes to 17 lanes built from the kit's drum voices: kick, snare, rim, clap, hat, open_hat, three toms, crash, ride, ride_bell, tambourine, cowbell, shaker, wood, conga; anything else plays `perc`. To change a sound, edit its patch, or copy the bank and point `programs`, `families` or `drums` at your own files.
 
 ## Patch lanes in patterns
 

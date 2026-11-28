@@ -1,0 +1,81 @@
+[gd_resource type="Resource" script_class="AKPatch" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_vownu"]
+
+[resource]
+resource_name = "gm_096_fx_1_rain"
+script = ExtResource("1_vownu")
+category = "fx"
+oscillators = Array[Dictionary]([{
+&"density": 18.0,
+&"envelope": "perc",
+&"filter": "none",
+&"grain_ms": 30.0,
+&"jitter": 1.0,
+&"level": 0.9,
+&"pan_spread": 0.9,
+&"semitones": 24.0,
+&"shape": "grains",
+&"source": "sine",
+&"spray": 12.0
+}, {
+&"level": 0.3,
+&"shape": "triangle"
+}, {
+&"cents": 8.0,
+&"level": 0.12,
+&"shape": "saw"
+}, {
+&"color": "pink",
+&"level": 0.04,
+&"shape": "noise"
+}])
+filter = {
+&"cutoff_hz": 1500.0,
+&"q": 0.7,
+&"type": "lowpass"
+}
+amp_env = {
+&"attack_s": 0.25,
+&"decay_s": 1.0,
+&"release_s": 1.5,
+&"sustain": 0.8
+}
+drift = {
+&"cents": 3.0,
+&"rate_hz": 0.3
+}
+mods = Array[Dictionary]([{
+&"amount": 0.4,
+&"dest": "cutoff",
+&"source": "key"
+}, {
+&"amount": 0.5,
+&"dest": "osc1.level",
+&"source": "mod_wheel"
+}])
+polyphony = 12
+velocity_sens = 0.4
+gain_db = -5.0
+seed = 96
+effects = Array[Dictionary]([{
+&"depth_ms": 3.0,
+&"mix": 0.25,
+&"rate_hz": 0.3,
+&"type": "chorus"
+}, {
+&"damp_hz": 3500.0,
+&"feedback": 0.3,
+&"mix": 0.15,
+&"mode": "pingpong",
+&"time_ms": 375.0,
+&"time_sync": "1/8.",
+&"type": "delay"
+}, {
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.35,
+&"predelay_ms": 20.0,
+&"room": 0.85,
+&"type": "reverb"
+}])

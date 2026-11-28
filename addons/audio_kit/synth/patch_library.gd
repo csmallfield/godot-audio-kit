@@ -21,6 +21,7 @@ extends RefCounted
 const PROJECT_DIRS := [
 	["res://addons/audio_kit/patches/", "kit", "default"],
 	["res://addons/audio_kit/bank/patches/", "kit", "default"],
+	["res://addons/audio_kit/bank/programs/", "kit", "default"],
 	["res://audio/patches/", "sound-lab", "created"],
 ]
 ## The editor setting holding the library folders.

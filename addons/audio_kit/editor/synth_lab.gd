@@ -20,7 +20,7 @@
 class_name AKSynthLab
 extends HSplitContainer
 
-const PRESET_GLOBS := ["res://addons/audio_kit/patches/", "res://addons/audio_kit/bank/patches/"]
+const PRESET_GLOBS := ["res://addons/audio_kit/patches/", "res://addons/audio_kit/bank/patches/", "res://addons/audio_kit/bank/programs/"]
 ## Where Save and "Save song" write by default (see set_save_dir).
 const SAVE_DIR := "res://audio/"
 ## The preview note: middle C, held this long.

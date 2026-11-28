@@ -43,6 +43,7 @@ const AUTO_DELAY_S := 0.4
 const SLOW_MS := 1500.0
 ## Where synth patches for the Sound menu come from: [folder, label].
 const SOUND_DIRS := [["res://addons/audio_kit/patches/", "kit"], ["res://addons/audio_kit/bank/patches/", "bank"],
+	["res://addons/audio_kit/bank/programs/", "bank"],
 	["res://audio/patches/", "yours"]]
 ## The Sound menu's entry for scratched vowel records.
 const SCRATCH := "scratch"

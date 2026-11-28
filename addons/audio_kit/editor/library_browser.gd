@@ -29,6 +29,7 @@ var library := AKPatchLibrary.new()
 var sources: Array = [
 	["res://addons/audio_kit/patches/", "kit"],
 	["res://addons/audio_kit/bank/patches/", "bank"],
+	["res://addons/audio_kit/bank/programs/", "bank"],
 	["res://audio/patches/", "yours"],
 ]
 ## Library folders; empty reads them from the editor settings.

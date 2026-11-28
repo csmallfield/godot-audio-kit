@@ -5,12 +5,13 @@
 ## patches, and a recipe per drum note on channel 10.
 ##
 ##   var bank: AKBank = load("res://addons/audio_kit/bank/gm_bank.tres")
-##   bank.patch_for(33)        # an AKPatch for program 33 (fingered bass: the bass family)
+##   bank.patch_for(81)        # an AKPatch for program 81 (Lead 2: its own patch)
+##   bank.patch_for(33)        # program 33 (fingered bass, not yet rebuilt: the bass family's)
 ##   bank.drum_for(38)         # {lane = "snare", recipe = "res://…snare.tres"}
 ##
-## The shipped bank (`AKGeneralMidi.DEFAULT_BANK`) is original, synthesised,
-## "sketch quality": recognisable families, not a sampled GM set. Make your
-## own by copying it and pointing entries at your patches.
+## The shipped bank (`AKGeneralMidi.DEFAULT_BANK`) is original and synthesised:
+## a patch per rebuilt program, family patches for the rest (docs/midi.md).
+## Make your own by copying it and pointing entries at your patches.
 @icon("res://addons/audio_kit/icons/palette.svg")
 class_name AKBank
 extends Resource

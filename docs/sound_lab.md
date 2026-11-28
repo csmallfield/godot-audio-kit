@@ -22,7 +22,7 @@ What the synth can do, in one list: `docs/synth.md`, What it can do. Tutorial 10
 └────────────────┘│ [ keyboard ]                                           ┘
 ```
 
-**Library.** Every patch in the kit (`addons/audio_kit/patches/`), the General MIDI starter bank, your own folder (`res://audio/patches/`) and any library folders of converted patches (`docs/plans/patch-library.md`).
+**Library.** Every patch in the kit (`addons/audio_kit/patches/`), the General MIDI bank, your own folder (`res://audio/patches/`) and any library folders of converted patches (`docs/plans/patch-library.md`).
 - **Library folders…** adds a folder holding a `gak_library.json` (written by `tools/patch_library/index.py`; the folders are kept in the editor setting `audio_kit/library/roots`). **Rebuild indexes** reruns the indexer from there.
 - **Search** matches words in the name, bank, creator and tags. The menu beside it sorts: A-Z, stars, surest category, closest to its source (the conversion's spectral error), or shuffled.
 - **Filters** opens the filter menus: category (bass, lead, pad, keys, pluck, bell, strings, brass, organ, woodwind, arp, perc, fx, voice, other), source (the converter or tool that made it, `kit`, `sound-lab`, `flavor`), origin (`default`: ships with the kit; `ingested`: a library folder; `created`: yours), maker and model of the synth a patch emulates, creator, bank, minimum stars, **Favourites**, **Sure category** (hides guessed categories) and **Show hidden**. Each choice shows how many patches it leaves. **Clear** resets them all.
@@ -212,7 +212,7 @@ In `demo/sound_lab/`, each a runnable scene:
 | --- | --- |
 | `keyboard_demo.tscn` | Presets played in a game from an on-screen, computer or MIDI keyboard, with mod wheel and bend sliders and a scope, through a Godot bus carrying the kit's `AKChorus` (native core) |
 | `sfx_demo.tscn` | A button per SFX category, each an `AKRecipeStream` that varies per play; **New sounds** rolls seeds (no native core needed) |
-| `midi_song_demo.tscn` | `minuet.mid` imported as a song through the starter bank and played live (baked without the native core, which takes a while) |
+| `midi_song_demo.tscn` | `minuet.mid` imported as a song through the GM bank and played live (baked without the native core, which takes a while) |
 
 ## Limits
 

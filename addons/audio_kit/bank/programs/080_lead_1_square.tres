@@ -1,0 +1,88 @@
+[gd_resource type="Resource" script_class="AKPatch" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_0suv0"]
+
+[resource]
+resource_name = "gm_080_lead_1_square"
+script = ExtResource("1_0suv0")
+category = "lead"
+oscillators = Array[Dictionary]([{
+&"level": 0.5,
+&"shape": "pulse",
+&"width": 0.5
+}, {
+&"cents": 6.0,
+&"level": 0.3,
+&"shape": "pulse",
+&"width": 0.45
+}, {
+&"drift": 0.0,
+&"level": 0.12,
+&"semitones": -12.0,
+&"shape": "square"
+}])
+filter = {
+&"cutoff_hz": 3200.0,
+&"q": 0.9,
+&"type": "lowpass"
+}
+amp_env = {
+&"attack_s": 0.005,
+&"decay_s": 0.3,
+&"release_s": 0.14,
+&"sustain": 0.85
+}
+lfo1 = {
+&"delay_s": 0.35,
+&"rate_hz": 5.6,
+&"shape": "sine"
+}
+lfo2 = {
+&"free": true,
+&"rate_hz": 0.8,
+&"shape": "triangle"
+}
+drift = {
+&"cents": 2.5,
+&"rate_hz": 0.5
+}
+mods = Array[Dictionary]([{
+&"amount": 0.15,
+&"dest": "osc2.width",
+&"source": "lfo2"
+}, {
+&"amount": 0.5,
+&"dest": "cutoff",
+&"source": "key"
+}, {
+&"amount": 0.6,
+&"dest": "cutoff",
+&"source": "velocity"
+}, {
+&"amount": 0.12,
+&"dest": "pitch",
+&"source": "lfo1"
+}, {
+&"amount": 0.3,
+&"dest": "pitch",
+&"source": "lfo1",
+&"via": "mod_wheel"
+}])
+gain_db = -8.5
+seed = 80
+effects = Array[Dictionary]([{
+&"damp_hz": 3500.0,
+&"feedback": 0.25,
+&"mix": 0.12,
+&"mode": "pingpong",
+&"time_ms": 375.0,
+&"time_sync": "1/8",
+&"type": "delay"
+}, {
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.1,
+&"predelay_ms": 15.0,
+&"room": 0.5,
+&"type": "reverb"
+}])

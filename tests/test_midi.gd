@@ -99,8 +99,8 @@ func test_import_structure() -> String:
 	for want in ["drums.kick", "drums.snare", "drums.hat", "bass_2_ch2", "keys_3_ch3"]:
 		if not lanes.has(want):
 			return "missing lane %s (have %s)" % [want, lanes.keys()]
-	if not String(lanes["bass_2_ch2"].patch).ends_with("gm_bass.tres"):
-		return "program 38 should play the bass family: %s" % lanes["bass_2_ch2"].patch
+	if String(lanes["bass_2_ch2"].patch) != AKGeneralMidi.program_path(38):
+		return "program 38 should play its own patch (Synth Bass 1): %s" % lanes["bass_2_ch2"].patch
 	if not String(lanes["drums.kick"].recipe).ends_with("drums/kick.tres"):
 		return "kick lane recipe: %s" % lanes["drums.kick"].recipe
 	if absf(float(lanes["bass_2_ch2"].pan) - (40.0 - 64.0) / 63.0) > 0.01:
@@ -258,17 +258,22 @@ func test_tempo_map_beats() -> String:
 func test_bank_is_complete_and_fresh() -> String:
 	var bank := AKGeneralMidi.default_bank()
 	if bank == null or bank.families.size() != 16:
-		return "the shipped bank should have 16 families"
-	for prog in [0, 8, 16, 24, 33, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 127]:
+		return "the shipped bank should have 16 family entries"
+	for n in AKGeneralMidi.REBUILT:
+		if String(bank.programs.get(n, "")) != AKGeneralMidi.program_path(n):
+			return "program %d should have its own patch in the bank (%s)" % [n, bank.programs.get(n)]
+	# Every program's file matches the code that builds it (rebuilt ones their own, the rest their family's).
+	for prog in 128:
 		var p := bank.patch_for(prog)
 		if p == null:
 			return "no patch for program %d" % prog
-		var code := AKGeneralMidi.family_patch(prog / 8)
-		if var_to_str(p.describe()).length() == 0 or not _close(p.describe(), code.describe()):
-			return "%s is stale: run tools/make_bank.gd" % p.resource_path
-		var buf := AKSynth.render_note(p, 60, 0.9, 0.4)
-		if buf.peak() < 0.1 or buf.peak() > 0.8:
-			return "%s: peak %.3f" % [AKGeneralMidi.FAMILIES[prog / 8], buf.peak()]
+		if not _close(p.describe(), AKGeneralMidi.program_patch(prog).describe()):
+			return "%s (program %d) is stale: run tools/make_bank.gd" % [p.resource_path, prog]
+	for fam in 16:
+		if not AKGeneralMidi.family_rebuilt(fam):
+			var buf := AKSynth.render_note(bank.patch_for(fam * 8 + 7), 60, 0.9, 0.4)
+			if buf.peak() < 0.1 or buf.peak() > 0.8:
+				return "%s: peak %.3f" % [AKGeneralMidi.FAMILIES[fam], buf.peak()]
 	for note in range(35, 82):
 		var d := bank.drum_for(note)
 		var r: AKRecipe = load(String(d.recipe))
@@ -277,6 +282,66 @@ func test_bank_is_complete_and_fresh() -> String:
 	if bank.drum_for(36).lane != "kick" or bank.drum_for(42).lane != "hat" or bank.drum_for(81).lane != "perc":
 		return "drum lanes: %s %s %s" % [bank.drum_for(36), bank.drum_for(42), bank.drum_for(81)]
 	return ""
+
+
+## Every rebuilt program plays across the keyboard, finite and unclipped, and one C4 note peaks near
+## -6 dBFS (plus its balance trim): docs/plans/gm-bank.md.
+func test_bank_programs_play_at_level() -> String:
+	var bad: Array[String] = []
+	for n in AKGeneralMidi.REBUILT:
+		var p := AKGeneralMidi.program_patch(n)
+		var want := 0.5 * db_to_linear(float(AKGeneralMidi.BALANCE_DB.get(n, 0.0)))
+		var pk := AKSynth.render_note(p, 60, 1.0, 1.5).peak()
+		if absf(linear_to_db(pk / want)) > 1.5:
+			bad.append("%d %s: C4 peaks %.1f dB from its level" % [n, AKGeneralMidi.program_name(n), linear_to_db(pk / want)])
+		for key in [36, 84]:
+			var b := AKSynth.render_note(p, key, 0.8, 0.6, 1.0)
+			var m := b.peak()
+			if is_nan(m) or m < 0.02 or m > 1.0:
+				bad.append("%d %s: key %d peaks %.3f" % [n, AKGeneralMidi.program_name(n), key, m])
+	return "" if bad.is_empty() else "; ".join(bad)
+
+
+## The balance pass: the rebuilt programs played in a phrase suited to their role sit within a
+## window of each other's loudness (none dominates or vanishes), and the GM fixtures render through
+## the bank with every part audible.
+func test_bank_balance() -> String:
+	var loud := {}
+	for n in AKGeneralMidi.REBUILT:
+		var p := AKGeneralMidi.program_patch(n)
+		var notes := []
+		if p.category in ["pad", "strings", "organ", "fx", "brass"]:
+			for k in [48, 55, 60, 64]:
+				notes.append({time_s = 0.0, note = k, length_s = 2.0, velocity = 0.8})
+		else:
+			for k in 8:
+				notes.append({time_s = 0.25 * k, note = [60, 64, 67, 72, 67, 64, 62, 59][k] - (24 if p.category == "bass" else 0), length_s = 0.22, velocity = 0.8})
+		loud[n] = AKDynamics.lufs(AKSynth.render_notes(p, notes, 3.0))
+	var vals: Array = loud.values()
+	vals.sort()
+	var med: float = vals[vals.size() / 2]
+	var bad: Array[String] = []
+	for n in loud:
+		if absf(float(loud[n]) - med) > 7.0:
+			bad.append("%d %s: %.1f LUFS against a median of %.1f" % [n, AKGeneralMidi.program_name(n), loud[n], med])
+	for f in ["groove_meter_pedal", "minuet_g", "ode_format0"]:
+		var song := AKMidi.import_file(DIR + f + ".mid")
+		var res: Dictionary = song.render(true)
+		var mix: AKBuffer = res.mix
+		if mix.peak() > 1.0 or mix.peak() < 0.05:
+			bad.append("%s: mix peaks %.3f" % [f, mix.peak()])
+		# The melodic parts against each other: none more than 10 LU from the loudest.
+		var parts := {}
+		for k in res.stems:
+			if not String(k).contains("drums.") and not String(k).ends_with("reverb"):
+				parts[k] = AKDynamics.lufs(res.stems[k])
+		var top := -INF
+		for k in parts:
+			top = maxf(top, float(parts[k]))
+		for k in parts:
+			if float(parts[k]) < top - 10.0:
+				bad.append("%s: %s at %.1f LUFS, the loudest part %.1f" % [f, k, parts[k], top])
+	return "" if bad.is_empty() else "; ".join(bad)
 
 
 func _close(a: Variant, b: Variant) -> bool:

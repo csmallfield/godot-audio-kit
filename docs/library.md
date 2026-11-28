@@ -1,7 +1,7 @@
 # The patch library
 
 Every synth patch you can pick in the Sound Lab, in one place, with filters and ratings:
-- the kit's presets and the General MIDI starter bank;
+- the kit's presets and the General MIDI bank;
 - the patches you saved in your project;
 - the converted patches: 21,817 from Synth1, Surge XT, OB-Xd/OB-Xf, TAL-NoiseMaker, Helm, the DX7 and the Casio CZ.
 

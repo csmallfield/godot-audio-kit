@@ -917,7 +917,8 @@ func _fill_record_with() -> void:
 	_rec_with_items = [null]
 	var own := track_instrument(armed_track) if armed_track != "" else null
 	_rec_with.add_item("track's own (%s)" % _inst_label(own) if own else "track's own")
-	for dir in ["res://addons/audio_kit/library/kits/", save_dir + "kits/", "res://addons/audio_kit/patches/", save_dir + "patches/", "res://addons/audio_kit/bank/patches/"]:
+	for dir in ["res://addons/audio_kit/library/kits/", save_dir + "kits/", "res://addons/audio_kit/patches/", save_dir + "patches/", "res://addons/audio_kit/bank/patches/",
+			"res://addons/audio_kit/bank/programs/"]:
 		if not DirAccess.dir_exists_absolute(dir):
 			continue
 		var fs := Array(DirAccess.get_files_at(dir))

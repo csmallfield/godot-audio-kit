@@ -1,0 +1,92 @@
+[gd_resource type="Resource" script_class="AKPatch" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_7d5lw"]
+
+[resource]
+resource_name = "gm_092_pad_5_bowed"
+script = ExtResource("1_7d5lw")
+category = "pad"
+oscillators = Array[Dictionary]([{
+&"color": "pink",
+&"level": 0.06,
+&"shape": "noise"
+}, {
+&"filter": "none",
+&"level": 0.25,
+&"shape": "triangle"
+}, {
+&"filter": "none",
+&"level": 0.08,
+&"semitones": 12.0,
+&"shape": "sine"
+}])
+filter = {
+&"cutoff_hz": 3000.0,
+&"q": 0.7,
+&"type": "lowpass"
+}
+amp_env = {
+&"attack_s": 0.7,
+&"decay_s": 1.0,
+&"release_s": 1.4,
+&"sustain": 0.9
+}
+lfo1 = {
+&"delay_s": 0.8,
+&"rate_hz": 4.5,
+&"shape": "sine"
+}
+lfo2 = {
+&"rate_hz": 0.6,
+&"shape": "smooth"
+}
+comb = {
+&"damp_hz": 2500.0,
+&"damp_track": 0.5,
+&"feedback": 0.996,
+&"semitones": 0.0
+}
+drift = {
+&"cents": 2.0,
+&"rate_hz": 0.3
+}
+mods = Array[Dictionary]([{
+&"amount": 0.6,
+&"dest": "cutoff",
+&"source": "key"
+}, {
+&"amount": 0.02,
+&"dest": "osc1.level",
+&"source": "lfo2"
+}, {
+&"amount": 1.0,
+&"dest": "comb.damp",
+&"source": "mod_wheel"
+}, {
+&"amount": 0.05,
+&"dest": "pitch",
+&"source": "lfo1"
+}, {
+&"amount": 0.1,
+&"dest": "pitch",
+&"source": "lfo1",
+&"via": "mod_wheel"
+}])
+polyphony = 16
+velocity_sens = 0.35
+key_levels = [[48, 1.0], [60, 0.0], [72, -4.0], [96, -12.0]]
+gain_db = -3.2
+seed = 92
+effects = Array[Dictionary]([{
+&"depth_ms": 3.0,
+&"mix": 0.25,
+&"rate_hz": 0.25,
+&"type": "chorus"
+}, {
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.36,
+&"predelay_ms": 30.0,
+&"room": 0.9,
+&"type": "reverb"
+}])

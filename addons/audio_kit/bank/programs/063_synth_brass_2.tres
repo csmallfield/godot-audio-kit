@@ -1,0 +1,99 @@
+[gd_resource type="Resource" script_class="AKPatch" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_yqioe"]
+
+[resource]
+resource_name = "gm_063_synth_brass_2"
+script = ExtResource("1_yqioe")
+category = "brass"
+oscillators = Array[Dictionary]([{
+&"level": 0.45,
+&"shape": "pulse",
+&"width": 0.4
+}, {
+&"level": 0.4,
+&"shape": "saw",
+&"stack": 2,
+&"stack_cents": 16.0
+}])
+filter = {
+&"cutoff_hz": 500.0,
+&"q": 1.1,
+&"slope_db": 24.0,
+&"type": "lowpass"
+}
+amp_env = {
+&"attack_s": 0.12,
+&"decay_s": 0.6,
+&"release_s": 0.35,
+&"sustain": 0.85
+}
+env2 = {
+&"attack_s": 0.28,
+&"curve": "exp",
+&"decay_s": 0.8,
+&"release_s": 0.4,
+&"sustain": 0.45
+}
+lfo1 = {
+&"delay_s": 0.4,
+&"rate_hz": 5.0,
+&"shape": "sine"
+}
+lfo2 = {
+&"free": true,
+&"rate_hz": 0.4,
+&"shape": "triangle"
+}
+drift = {
+&"cents": 5.0,
+&"rate_hz": 0.35
+}
+mods = Array[Dictionary]([{
+&"amount": 2.4,
+&"dest": "cutoff",
+&"source": "env2"
+}, {
+&"amount": 0.9,
+&"dest": "cutoff",
+&"source": "velocity"
+}, {
+&"amount": 0.5,
+&"dest": "cutoff",
+&"source": "key"
+}, {
+&"amount": 0.15,
+&"dest": "osc1.width",
+&"source": "lfo2"
+}, {
+&"amount": 1.2,
+&"dest": "cutoff",
+&"source": "mod_wheel"
+}, {
+&"amount": 0.0,
+&"dest": "pitch",
+&"source": "lfo1"
+}, {
+&"amount": 0.25,
+&"dest": "pitch",
+&"source": "lfo1",
+&"via": "mod_wheel"
+}])
+polyphony = 12
+gain_db = -8.2
+seed = 63
+effects = Array[Dictionary]([{
+&"fast_depth": 0.1,
+&"fast_hz": 5.0,
+&"mix": 0.35,
+&"slow_depth": 0.4,
+&"slow_hz": 0.5,
+&"type": "ensemble"
+}, {
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.2,
+&"predelay_ms": 15.0,
+&"room": 0.7,
+&"type": "reverb"
+}])

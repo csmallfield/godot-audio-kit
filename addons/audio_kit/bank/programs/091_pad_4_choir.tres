@@ -1,0 +1,99 @@
+[gd_resource type="Resource" script_class="AKPatch" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_c4q37"]
+
+[resource]
+resource_name = "gm_091_pad_4_choir"
+script = ExtResource("1_c4q37")
+category = "pad"
+oscillators = Array[Dictionary]([{
+&"level": 0.4,
+&"shape": "saw",
+&"stack": 3,
+&"stack_cents": 12.0
+}, {
+&"level": 0.2,
+&"semitones": -12.0,
+&"shape": "pulse",
+&"width": 0.4
+}, {
+&"color": "pink",
+&"level": 0.02,
+&"shape": "noise"
+}])
+unison = 2
+detune_cents = 9.0
+spread = 0.85
+filter = {
+&"formant_q": 1.1,
+&"formant_set": "alto",
+&"formant_shift": 0.0,
+&"type": "formant",
+&"vowel": 0.1
+}
+amp_env = {
+&"attack_s": 0.5,
+&"decay_s": 1.0,
+&"release_s": 1.2,
+&"sustain": 0.9
+}
+lfo1 = {
+&"delay_s": 0.6,
+&"rate_hz": 4.8,
+&"shape": "sine"
+}
+lfo2 = {
+&"free": true,
+&"rate_hz": 0.18,
+&"shape": "smooth"
+}
+filter2 = {
+&"cutoff_hz": 4500.0,
+&"q": 0.6,
+&"type": "lowpass"
+}
+slop = {
+&"env_time": 0.15,
+&"pitch_cents": 6.0
+}
+drift = {
+&"cents": 3.0,
+&"rate_hz": 0.3
+}
+mods = Array[Dictionary]([{
+&"amount": 0.18,
+&"dest": "vowel",
+&"source": "lfo2"
+}, {
+&"amount": 0.6,
+&"dest": "vowel",
+&"source": "mod_wheel"
+}, {
+&"amount": 0.06,
+&"dest": "pitch",
+&"source": "lfo1"
+}, {
+&"amount": 0.1,
+&"dest": "pitch",
+&"source": "lfo1",
+&"via": "mod_wheel"
+}])
+polyphony = 16
+velocity_sens = 0.35
+gain_db = 11.8
+seed = 91
+effects = Array[Dictionary]([{
+&"fast_depth": 0.15,
+&"fast_hz": 5.0,
+&"mix": 0.4,
+&"slow_depth": 0.5,
+&"slow_hz": 0.4,
+&"type": "ensemble"
+}, {
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.36,
+&"predelay_ms": 30.0,
+&"room": 0.9,
+&"type": "reverb"
+}])
