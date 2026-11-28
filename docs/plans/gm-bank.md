@@ -22,8 +22,8 @@ Goal: replace the starter bank (one patch per General MIDI family) with an origi
 | Bass | 32–37 acoustic and electric, 38–39 synth | `_string` (`_bass`) for 32–37, `_synth_bass` for 38–39 | done (38–39 batch 1, 32–37 batch 2) |
 | Strings | 40–47 | `_orchestral` (`_bowed`, `_strings`, `_string`, `_timpani`) | done (batch 2) |
 | Ensemble | 48–51 strings, 52–55 voices and hit | `_strings` for 48–51, `_voices` (`_choir`, `_orchestra_hit`) for 52–55 | done (48–51 batch 1, 52–55 batch 2) |
-| Brass | 56–60 solo, 61 section, 62–63 synth | `_brass` for 61–63 | 61–63 done (batch 1); 56–60 next |
-| Reed | 64–71 | – | next |
+| Brass | 56–60 solo, 61 section, 62–63 synth | `_horn` (`_solo_brass`) for 56–60, `_brass` for 61–63 | done (61–63 batch 1, 56–60 batch 2) |
+| Reed | 64–71 | `_woodwind` (`_reeds`) | done (batch 2) |
 | Pipe | 72–79 | – | next |
 | Synth lead | 80–87 | `_lead` | done (batch 1) |
 | Synth pad | 88–95 | `_pad` | done (batch 1) |
@@ -133,6 +133,16 @@ Programs here are committed family by family; Chris listens before anything is m
 | 52 Choir Aahs | `_choir`: stacked saws through two formant filters in parallel, tenor and soprano, the source crossfading between them up the keyboard (men low, women high), breath, delayed vibrato, drift and slop, ensemble, a hall; the mod wheel moves the vowel |
 | 53 Voice Oohs | The same on "oo" with pulses, softer and darker |
 | 54 Synth Voice | Robotic: wide unison, no vibrato or drift, the vowel opening on an envelope, the raw carrier under the formants, a fast ensemble |
+| 56 Trumpet | `_horn`: a saw and a pulse through a 24 dB low-pass swept by a stages envelope that overshoots at the attack (the blat; more and faster with velocity), the lips scooping up half a semitone, breath, a bell resonance at 1.3 kHz, delayed vibrato, a hall; aftertouch and the mod wheel blow brighter |
+| 57 Trombone | Darker (520 Hz), slower attack, a wider scoop, bell at 700 Hz |
+| 58 Tuba | 300 Hz, bell at 320 Hz, little vibrato |
+| 59 Muted Trumpet | A harmon mute: an alto formant filter on "ee"; the mod wheel closes it toward "oo" (a wah) |
+| 60 French Horn | Mellow (480 Hz), slow attack, a bigger hall (the bell faces away) |
+| 64–67 Saxes | `_woodwind` with a saw-and-pulse reed: soprano, alto, tenor, baritone with bore resonances lower and darker down the family, breath, a key click, a scoop, delayed vibrato; the mod wheel brings in a growl |
+| 68 Oboe | A narrow pulse (double reed), formant resonances at 1.1/2.7/4.5 kHz, a quick shallow vibrato; the mod wheel deepens it |
+| 69 English Horn | The same, wider pulse, resonances lower (0.9/2.3/3.8 kHz) |
+| 70 Bassoon | Resonances at 480/1150/2600 Hz, dark |
+| 71 Clarinet | A square (odd harmonics) and a faint octave, played straight (no vibrato until the mod wheel adds it) |
 | 55 Orchestra Hit | Root, fifth and octaves of stacked saws through a snapping ladder, a low thump falling in pitch, a cymbal's noise (high-passed), gone in half a second into a big hall |
 
 Shared in batch 2: every program gets a velocity-brought upper layer or a velocity → brightness row (`comb.damp` for combs, `cutoff` elsewhere); mallet percussion's mod wheel is a softer mallet (darker), except the vibraphone's motor. Comb excitations use `_burst`, a one-shot stages envelope with `time_key` 0.8, so a low string gets a pluck about as long as a fixed share of its period (full and loud) and a high string a tick; without it high comb notes came out 15 dB louder than low ones. Key-up layers are sample layers on a `trigger = "release"` envelope (`_keyup`), checked by `test_bank_key_up_layers`.
@@ -147,7 +157,8 @@ Engine fix made on the way: `AKPatch.tail_s()` multiplied a stages amp envelope'
 - Levels: every program's C4 within the test window. Comb instruments have key levels flattening what's left of their keyboard slope. Transient-heavy sounds (harpsichord, clavinet, electric grand, honky-tonk) read quiet by loudness at the same peak and carry +3.5 to +4 balance trims; marimba +2, xylophone +3.
 - Guitars and basses: 0.5–0.9% a voice (a comb, two bursts and the layers). Plucks read quiet by loudness at the same peak (and K-weighting reads bass low), so the plucked guitars carry +1 to +5 balance, the basses +3.5 to +5; a strummed six-note guitar chord peaks 7–10 dB over one note.
 - Strings and voices: bowed solos 0.4% a voice, choirs about 1% (two stacked sources, unison 2, two formant filters), tremolo strings 1.1%. Formant voices lose level away from their formants; key levels even them out. The bowed solos sit loud in the chord phrase and carry −2 to −2.5 (cello, contrabass); pizzicato +5, the voices −2 to +4.
-- For Chris's ears: the bowed attack (scratch level, the flat landing), the choir's men-to-women crossfade around C4, the orchestra hit's chord (root, fifth, octaves); the fret squeaks (level), the distortion guitar's fuzz, the fretless slide, the slaps; the piano's hammer knock and damper levels, the honky-tonk's detune (13 cents), the harpsichord's brightness, the clavinet's wah range, the tubular bells' strike pitch, the music box wobble.
+- Brass and reeds: 0.4–0.5% a voice. Solo brass reads loud in the chord phrase (−2 to −6 balance; the muted trumpet most), reeds +2 to +3.
+- For Chris's ears: the brass blat and scoop, the muted trumpet's mute, the sax growl, the oboe's nasality; the bowed attack (scratch level, the flat landing), the choir's men-to-women crossfade around C4, the orchestra hit's chord (root, fifth, octaves); the fret squeaks (level), the distortion guitar's fuzz, the fretless slide, the slaps; the piano's hammer knock and damper levels, the honky-tonk's detune (13 cents), the harpsichord's brightness, the clavinet's wah range, the tubular bells' strike pitch, the music box wobble.
 
 ## Next
 

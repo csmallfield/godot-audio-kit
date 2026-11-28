@@ -79,6 +79,8 @@ The reader handles formats 0, 1 and 2, running status, note-on with velocity 0 a
 | 32–37 | Basses on the same model: upright, finger, pick, fretless (slides, legato glides), slap 1 and 2 |
 | 40–47 | Strings: violin, viola, cello, contrabass (a bowed saw with bow hair and scratch, a flat finger landing, delayed vibrato with drift; the mod wheel deepens it; bodies), tremolo strings, pizzicato and harp (combs), timpani (a membrane's modes, the pitch sharp at the strike) |
 | 52–55 | Voices: choir aahs and voice oohs (tenor and soprano formants crossfading up the keyboard; the mod wheel moves the vowel), a robotic synth voice, an orchestra hit |
+| 56–60 | Solo brass: trumpet, trombone, tuba, muted trumpet (a harmon mute's formants; the mod wheel is a wah), French horn: a blat at the attack, a scoop, a bell resonance; the mod wheel blows brighter |
+| 64–71 | Reeds: four saxes (the mod wheel growls), oboe, English horn, bassoon (double-reed formants), clarinet (odd harmonics, straight until the mod wheel adds vibrato) |
 | 4–5 | Electric pianos: a Rhodes-like FM tine piano with bark, drive and suitcase autopan; a bright DX-style one with a bell partial and chorus |
 | 16–19 | Organs: drawbar (888000000, slow rotary), percussive (fading 2 2/3' percussion), rock (fast rotary, tube drive), church (pipe ranks, chiff, cathedral hall). The mod wheel switches the rotor speed |
 | 20–23 | Free reeds: reed organ, musette accordion (three detuned reeds), harmonica (scoop, vibrato; the mod wheel is a hand wah), tango accordion (bandoneon). The mod wheel is the bellows (brighter) |
@@ -89,7 +91,7 @@ The reader handles formats 0, 1 and 2, running status, note-on with velocity 0 a
 | 88–95 | Synth pads: new age (an FM bell over a swelling pad), warm, polysynth, choir (formants), bowed (bow noise in a long comb), metallic (inharmonic FM, a frequency shifter), halo (soprano formants, shimmer), sweep |
 | 96–103 | Synth effects: rain (a grain cloud of droplets), soundtrack, crystal (FM bell and grain sparkle), atmosphere (a plucked comb over air), brightness, goblins (wandering formants, a frequency shifter), echoes, sci-fi (FM, a swept shifter with feedback, a stutter on the mod wheel) |
 
-The other programs play their family's starter patch for now: brass 56–60 (`gm_brass`), reed (`gm_reed`), pipe (`gm_pipe`), ethnic (`gm_ethnic`), percussive (`gm_percussive`) and sound effects (`gm_sound_effects`).
+The other programs play their family's starter patch for now: pipe (`gm_pipe`), ethnic (`gm_ethnic`), percussive (`gm_percussive`) and sound effects (`gm_sound_effects`).
 
 **Playing them.** The mod wheel does something on every rebuilt program: a tremolo on the electric pianos, rotor speed on the tonewheel organs, bellows or a hand wah on the reeds, vibrato on leads and strings, brightness or the vowel on pads, and so on. Velocity brightens as well as loudens. Effects (chorus, rotary, echoes, reverb) are part of each patch.
 

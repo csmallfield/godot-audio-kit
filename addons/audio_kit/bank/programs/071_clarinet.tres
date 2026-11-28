@@ -1,0 +1,129 @@
+[gd_resource type="Resource" script_class="AKPatch" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_807ff"]
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="2_tujcf"]
+
+[sub_resource type="Resource" id="Resource_rwd0k"]
+script = ExtResource("1_807ff")
+voice = &"click"
+params = {
+&"decay_s": 0.004,
+&"freq_hz": 2500.0,
+&"mode": "band",
+&"q": 2.0
+}
+
+[resource]
+resource_name = "gm_071_clarinet"
+script = ExtResource("2_tujcf")
+category = "woodwind"
+oscillators = Array[Dictionary]([{
+&"level": 0.55,
+&"shape": "square"
+}, {
+&"level": 0.06,
+&"semitones": 12.0,
+&"shape": "sine"
+}, {
+&"color": "pink",
+&"level": 0.025,
+&"shape": "noise"
+}, {
+&"drift": 0.0,
+&"filter": "none",
+&"level": 0.02,
+&"sample": SubResource("Resource_rwd0k"),
+&"shape": "sample",
+&"track": 0.0
+}])
+filter = {
+&"cutoff_hz": 1800.0,
+&"q": 0.7,
+&"type": "lowpass"
+}
+amp_env = {
+&"attack_s": 0.035,
+&"decay_s": 0.3,
+&"release_s": 0.1,
+&"sustain": 0.9
+}
+env2 = {
+&"attack_s": 0.035,
+&"decay_s": 0.3,
+&"release_s": 0.1,
+&"sustain": 0.7
+}
+env3 = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.06,
+&"release_s": 0.05,
+&"sustain": 0.0
+}
+lfo1 = {
+&"delay_s": 0.4,
+&"rate_hz": 5.3,
+&"shape": "sine"
+}
+drift = {
+&"cents": 3.0,
+&"rate_hz": 0.5
+}
+mods = Array[Dictionary]([{
+&"amount": 0.8,
+&"dest": "cutoff",
+&"source": "env2"
+}, {
+&"amount": 1.2,
+&"dest": "cutoff",
+&"source": "velocity"
+}, {
+&"amount": 0.6,
+&"dest": "cutoff",
+&"source": "key"
+}, {
+&"amount": 0.8,
+&"dest": "cutoff",
+&"source": "aftertouch"
+}, {
+&"amount": -0.15,
+&"dest": "pitch",
+&"source": "env3"
+}, {
+&"amount": 0.0,
+&"dest": "pitch",
+&"source": "lfo1"
+}, {
+&"amount": 0.3,
+&"dest": "pitch",
+&"source": "lfo1",
+&"via": "mod_wheel"
+}])
+velocity_sens = 0.55
+gain_db = -4.1
+seed = 71
+effects = Array[Dictionary]([{
+&"freq1_hz": 1500.0,
+&"freq2_hz": 3000.0,
+&"freq3_hz": 4500.0,
+&"gain2_db": -1.0,
+&"gain3_db": -3.0,
+&"mix": 0.25,
+&"q1": 3.0,
+&"q2": 3.0,
+&"q3": 2.5,
+&"type": "resonator"
+}, {
+&"high_db": -2.0,
+&"high_hz": 7500.0,
+&"low_db": -1.5,
+&"low_hz": 130.0,
+&"type": "eq"
+}, {
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.16,
+&"predelay_ms": 12.0,
+&"room": 0.7,
+&"type": "reverb"
+}])

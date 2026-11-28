@@ -97,6 +97,9 @@ static func phrase(program: int, category: String) -> Array:
 				return _bass_phrase(program)
 		5:
 			return _orchestral_phrase(program)
+		7, 8, 9:
+			if program < 61 or program >= 64:
+				return _wind_phrase(program)
 		6:
 			if program >= 52:
 				return _voice_phrase(program)
@@ -289,4 +292,23 @@ static func _voice_phrase(program: int) -> Array:
 		t += 0.6
 	notes.append({time_s = t, note = 79, length_s = 1.0, velocity = 0.75})
 	notes.append({time_s = t, note = 43, length_s = 1.0, velocity = 0.75})
+	return notes
+
+
+## Winds: a melody in the instrument's range (scoops into notes, vibrato blooming on the long ones),
+## staccato notes soft and loud, a held note with the mod wheel raised (growl, vibrato or the mute).
+static func _wind_phrase(program: int) -> Array:
+	var notes := []
+	var base: int = {56: 65, 57: 53, 58: 41, 59: 65, 60: 53, 64: 67, 65: 62, 66: 55, 67: 48, 68: 67, 69: 62, 70: 48, 71: 60,
+		72: 79, 73: 72, 74: 72, 75: 67, 76: 60, 77: 62, 78: 79, 79: 67}.get(program, 60)
+	var t := 0.0
+	for st in [[0, 0.4], [2, 0.4], [4, 0.4], [7, 1.2], [5, 0.4], [4, 0.4], [2, 0.4], [0, 1.2]]:
+		notes.append({time_s = t, note = base + int(st[0]), length_s = float(st[1]) - 0.04, velocity = 0.75})
+		t += float(st[1])
+	for i in 6:
+		notes.append({time_s = t, note = base + [0, 4, 7, 12, 7, 4][i], length_s = 0.1, velocity = 0.45 if i < 3 else 1.0})
+		t += 0.18
+	notes.append({time_s = t, note = base + 2, length_s = 2.4, velocity = 0.85})
+	notes.append({time_s = t + 0.9, mod_wheel = 1.0})
+	notes.append({time_s = t + 2.4, mod_wheel = 0.0})
 	return notes
