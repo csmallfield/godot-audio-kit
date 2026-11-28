@@ -1883,6 +1883,81 @@ func test_comb_damping() -> String:
 	return _parity(p, notes, 0.35, "comb filter type damped")
 
 
+## The comb feedback cap is 0.9999 (AKPatch.COMB_FB_MAX): a damped string at 0.998 rings much longer
+## than at 0.99, 0.9999 stays bounded over 10 s with and without damping (an impulse and a held tone),
+## and the two engines agree near the cap, rows included.
+func test_comb_long_feedback() -> String:
+	var p := AKPatch.new()
+	p.oscillators = [{shape = "noise", level = 0.5, level_env = 2}]
+	p.env2 = {attack_s = 0.0, decay_s = 0.004, sustain = 0.0, release_s = 0.01}
+	p.amp_env = {attack_s = 0.0, decay_s = 2.0, sustain = 1.0, release_s = 0.01}
+	p.velocity_sens = 0.0
+	p.seed = 5
+	p.comb = {feedback = 1.5}
+	if absf(float(p.compile().comb_fb) - AKPatch.COMB_FB_MAX) > 1e-12:
+		return "comb feedback should clamp to %s (got %s)" % [AKPatch.COMB_FB_MAX, p.compile().comb_fb]
+	# Time for the 50 ms RMS to fall 30 dB below its loudest window.
+	var decay := func(b: AKBuffer) -> float:
+		var win := roundi(0.05 * SR)
+		var rms: Array[float] = []
+		for w in b.l.size() / win:
+			var s := 0.0
+			for i in range(w * win, (w + 1) * win):
+				s += b.l[i] * b.l[i]
+			rms.append(sqrt(s / win))
+		var top := 0.0
+		for r in rms:
+			top = maxf(top, r)
+		for w in rms.size():
+			if rms[w] < top * 0.0316 and w > 1:
+				return w * 0.05
+		return rms.size() * 0.05
+	p.comb = {feedback = 0.99, damp_hz = 6000.0}
+	var short: float = decay.call(_held(p, 57, 10.0))
+	p.comb = {feedback = 0.998, damp_hz = 6000.0}
+	var long: float = decay.call(_held(p, 57, 10.0))
+	if short > 2.0 or long < 2.5 * short:
+		return "a damped comb at 0.998 should ring much longer than at 0.99 (30 dB down in %.2f s against %.2f s)" % [long, short]
+	# Bounded at the cap: the last second no louder than the first (an impulse), or than seconds 5-6 (a held tone).
+	var peak := func(b: AKBuffer, t0: float, t1: float) -> float:
+		var m := 0.0
+		for i in range(roundi(t0 * SR), roundi(t1 * SR)):
+			if is_nan(b.l[i]) or is_inf(b.l[i]):
+				return INF
+			m = maxf(m, absf(b.l[i]))
+		return m
+	for damp in [0.0, 4000.0]:
+		p.oscillators = [{shape = "noise", level = 0.5, level_env = 2}]
+		p.comb = {feedback = 0.9999, damp_hz = damp}
+		var b := _held(p, 57, 10.0)
+		var first: float = peak.call(b, 0.0, 1.0)
+		var last: float = peak.call(b, 9.0, 10.0)
+		if is_inf(last) or last > first * 1.01 or first <= 0.0:
+			return "a comb at 0.9999 (damp %d) should decay from an impulse (first second %.3f, last %.3f)" % [damp, first, last]
+		p.oscillators = [{shape = "saw", level = 0.05}]
+		b = _held(p, 57, 10.0)
+		var mid: float = peak.call(b, 5.0, 6.0)
+		last = peak.call(b, 9.0, 10.0)
+		# Damped, the loop gain at the harmonics is well under 1 and the tone settles; undamped, the
+		# fundamental's time constant is 45 s, so it is still charging, but within x / (1 - feedback).
+		var bound: float = mid * 1.05 if damp > 0.0 else 0.06 / (1.0 - AKPatch.COMB_FB_MAX)
+		if is_inf(last) or last > bound or last <= 0.0:
+			return "a comb at 0.9999 (damp %d) on a held tone should stay bounded (seconds 5-6 %.3f, last %.3f, bound %.3f)" % [damp, mid, last, bound]
+	# Native and GDScript agree near the cap: the note comb with a feedback row, the comb filter type with q rows.
+	var notes := [{time_s = 0.0, note = 45, length_s = 0.25}, {time_s = 0.05, note = 64, length_s = 0.2}]
+	p.oscillators = [{shape = "noise", level = 0.4, level_env = 2}, {shape = "saw", level = 0.05}]
+	p.comb = {feedback = 0.999, damp_hz = 5000.0, damp_track = 0.5}
+	p.lfo1 = {shape = "sine", rate_hz = 5.0}
+	p.mods = [{source = "lfo1", dest = "comb.feedback", amount = 0.01}]
+	var err := _parity(p, notes, 0.35, "comb near the cap")
+	if err != "":
+		return err
+	p.comb = {}
+	p.mods = [{source = "lfo1", dest = "q", amount = 0.01}]
+	p.filter = {type = "comb", cutoff_hz = 220.0, comb_feedback = 0.9995, comb_damp_hz = 3000.0}
+	return _parity(p, notes, 0.35, "comb filter type near the cap")
+
+
 ## Envelopes started by the key-up (docs/plans/engine-expansion.md, 2): silent while the key is down,
 ## then run once from the release; a voice whose only sound is such a layer ends when it does.
 func test_release_trigger_envelope() -> String:

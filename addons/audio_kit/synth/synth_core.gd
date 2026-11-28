@@ -1568,7 +1568,7 @@ class _Filt:
 				ccut *= pow(2.0, m_cut)
 			cbper = clampf(sr / maxf(ccut, 1.0), 1.0, float(COMB_MAX - 2))
 			var cfb0 := float(f.get("cfb", 0.5))
-			cbfb = cfb0 if m_q == 0.0 else clampf(cfb0 * pow(2.0, m_q), -0.99, 0.99)
+			cbfb = cfb0 if m_q == 0.0 else clampf(cfb0 * pow(2.0, m_q), -AKPatch.COMB_FB_MAX, AKPatch.COMB_FB_MAX)
 			var cd := float(f.get("cdamp", 0.0))
 			cbda = 0.0 if cd <= 0.0 else 1.0 - exp(-TAU * minf(cd, 0.49 * sr) / sr)
 			return
@@ -2883,7 +2883,7 @@ class _Voice:
 		if core._comb_on:
 			# One period of the voice's pitch moved by the comb's interval.
 			cper = clampf(core.sr / (440.0 * pow(2.0, (semi + core._comb_semis + m_cst - 69.0) / 12.0)), 1.0, float(COMB_MAX - 2))
-			cfb = core._comb_fb if m_cfb == 0.0 else clampf(core._comb_fb + m_cfb, -0.99, 0.99)
+			cfb = core._comb_fb if m_cfb == 0.0 else clampf(core._comb_fb + m_cfb, -AKPatch.COMB_FB_MAX, AKPatch.COMB_FB_MAX)
 			if core._comb_damp_hz > 0.0:
 				var dfc := core._comb_damp_hz
 				if core._comb_damp_track > 0.0:

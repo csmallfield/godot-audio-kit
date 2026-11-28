@@ -262,8 +262,8 @@ first-formant gain + overall gain (20–22 dB) into `gain_db`. x/y rows become `
 the fit's local slope (`formant_slope`, NAN where the fit jumps: not converted, listed).
 *Surge (surge.gd version 3):* the string oscillator as the damped note-tuned comb (`string_model`) when
 it is the voice's only filtered oscillator (one comb per voice), excited by a one-period burst (Surge
-prefills its line with one period) or a constant exciter; decay → feedback (held at 0.99: Surge's
-default 0.997 rings longer, an engine limit left alone), stiffness → damp_hz/damp_track; decay and
+prefills its line with one period) or a constant exciter; decay → feedback (held at 0.99 in version 3;
+since the comb cap was raised to 0.9999, version 4 keeps Surge's default 0.997 as it is), stiffness → damp_hz/damp_track; decay and
 stiffness rows → comb.feedback / comb.damp. The 19 effects (`_effect_new`, layouts read from Surge XT's
 and sst-effects' parameter enums) and effect-parameter routings as `fxN.key` rows, worked out by
 converting the effect with the parameter moved (so every mapping, old effects too, gets rows for the
@@ -316,7 +316,7 @@ Airwindows algorithms GAK lacks, scene B, and the approximations each caveat nam
 | 10 | Effect-parameter modulation | done | see git log ("effect-parameter modulation") |
 | 11 | Stutter | done | see git log ("stutter") |
 | 12 | Surge effects (16 + granular + Airwindows) | done: group A done (6, a6b4883), group B done (8, 1e06355), granular done (0221bca), Airwindows group 1 done (84c4541), group 2 done (see git log "Airwindows group 2"): feature complete | |
-| – | Converter updates (Helm formant, Surge string/effects) | done, UNVERIFIED against renders: Helm formant (helm.gd v4, a719d4e), Surge string, effects, effect modulation (surge.gd v3, see git log "Surge string oscillator") | |
+| – | Converter updates (Helm formant, Surge string/effects) | done, UNVERIFIED against renders: Helm formant (helm.gd v4, a719d4e), Surge string, effects, effect modulation (surge.gd v3, see git log "Surge string oscillator"; v4: the string's real decay, comb cap 0.9999) | |
 
 Deferred UI: the patch editor's shape menu offers `sample` (and grains' `source = "sample"`) but
 has no picker for the sound yet (set `sample` in code or the inspector); effect panels show every knob of the new effects (from

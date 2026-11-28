@@ -2220,7 +2220,7 @@ void FiltState::control(const SynthPatch::Filt &c, double m_cut, double m_q, dou
 			cut *= std::pow(2.0, m_cut);
 		}
 		cbper = clampd(sr / std::max(cut, 1.0), 1.0, double(COMB_MAX - 2));
-		cbfb = m_q == 0.0 ? c.cfb : clampd(c.cfb * std::pow(2.0, m_q), -0.99, 0.99);
+		cbfb = m_q == 0.0 ? c.cfb : clampd(c.cfb * std::pow(2.0, m_q), -SynthPatch::COMB_FB_MAX, SynthPatch::COMB_FB_MAX);
 		cbda = c.cdamp <= 0.0 ? 0.0 : 1.0 - std::exp(-TAU * std::min(c.cdamp, 0.49 * sr) / sr);
 		return;
 	}
@@ -2452,7 +2452,7 @@ void SynthVoice::control(SynthEngine &e, double e0, double e1, double e2) {
 	}
 	if (c.comb_on) {
 		cper = clampd(e.sr / (440.0 * std::pow(2.0, (semi + c.comb_semis + m_cst - 69.0) / 12.0)), 1.0, double(COMB_MAX - 2));
-		cfb = m_cfb == 0.0 ? c.comb_fb : clampd(c.comb_fb + m_cfb, -0.99, 0.99);
+		cfb = m_cfb == 0.0 ? c.comb_fb : clampd(c.comb_fb + m_cfb, -SynthPatch::COMB_FB_MAX, SynthPatch::COMB_FB_MAX);
 		if (c.comb_damp_hz > 0.0) {
 			double dfc = c.comb_damp_hz;
 			if (c.comb_damp_track > 0.0) {

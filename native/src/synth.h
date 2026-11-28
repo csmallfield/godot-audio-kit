@@ -164,6 +164,8 @@ struct SynthPatch {
 	static constexpr int MAX_LFO = 8;
 	static constexpr int MAX_SLOTS = 32;
 	static constexpr int COMB_MAX = 4096;
+	// The comb feedback limit (AKPatch.COMB_FB_MAX): the loop gain stays below 1.
+	static constexpr double COMB_FB_MAX = 0.9999;
 	struct Mod {
 		int src = 0, dst = 0, osc = -1;
 		int via = -1;  // a second source the row is multiplied by (-1: none)
@@ -188,7 +190,7 @@ struct SynthPatch {
 		double f_low = 1.0, f_band = 0.0, f_high = 0.0, gain_db = 0.0;
 		bool diode = false;
 		double damping = 0.0;
-		double cfb = 0.5;  // the comb type's feedback (comb_feedback), -0.99..0.99
+		double cfb = 0.5;  // the comb type's feedback (comb_feedback), -0.9999..0.9999
 		double cdamp = 0.0;  // the comb type's damping cutoff in Hz (comb_damp_hz), 0 = off
 		// The formant type: vowel 0..1 (a e i o u), shift in semitones, Q scale, voice set (0 bass .. 3 soprano).
 		double vowel = 0.0, fshift = 0.0, fq = 1.0;

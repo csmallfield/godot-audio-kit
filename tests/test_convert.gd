@@ -131,8 +131,8 @@ func _fx_of(p: AKPatch, type: String) -> Dictionary:
 ## Surge's string oscillator as the note-tuned comb with damping, excited by a one-period burst.
 func test_surge_string() -> String:
 	var S = load(SURGE)
-	if int(S.VERSION) < 3:
-		return "surge.gd VERSION should be bumped past 2"
+	if int(S.VERSION) < 4:
+		return "surge.gd VERSION should be bumped past 3"
 	# Burst noise, decay 0.5 (feedback 0.96875), stiffness -0.5 key tracked, balance -1 (string 1 only).
 	var c := _surge({a_osc1_type = 9, a_osc1_param0 = 0, a_osc1_param1 = 1.0, a_osc1_param2 = 0.5, a_osc1_param3 = 0.5,
 		a_osc1_param5 = -1.0, a_osc1_param6 = [-0.5, {deform_type = "128"}]})
@@ -158,17 +158,22 @@ func test_surge_string() -> String:
 		late = maxf(late, absf(b.l[i]))
 	if late < 1e-3:
 		return "the string should ring after its burst (peak %s from 0.1 s)" % late
-	# Fixed stiffness, decay 1 (feedback 1: held at 0.99, listed), balance 0 (two strings: detune, listed).
+	# Fixed stiffness, decay 1 (feedback 1: held at 0.9999, listed), balance 0 (two strings: detune, listed).
 	var c2 := _surge({a_osc1_type = 9, a_osc1_param2 = 1.0, a_osc1_param3 = 1.0, a_osc1_param4 = 0.1, a_osc1_param5 = 0.0,
 		a_osc1_param6 = [-1.0, {deform_type = "64"}]})
 	var p2: AKPatch = S.convert(c2)
-	if absf(float(p2.comb.feedback) - 0.99) > 1e-9 or float(p2.comb.get("damp_track", 0.0)) != 0.0 \
+	if absf(float(p2.comb.feedback) - AKPatch.COMB_FB_MAX) > 1e-9 or float(p2.comb.get("damp_track", 0.0)) != 0.0 \
 			or absf(float(p2.comb.damp_hz) - 110.0 * pow(2.0, 10.0 / 12.0)) > 0.01 or absf(float(p2.comb.cents) - 5.0) > 1e-6:
 		return "fixed stiffness, full decay: %s" % [p2.comb]
 	var cav2: Array = S.caveats(c2)
-	if not cav2.any(func(t: String) -> bool: return t.contains("held at GAK's comb feedback 0.99")) \
+	if not cav2.any(func(t: String) -> bool: return t.contains("held at GAK's comb feedback 0.9999")) \
 			or not cav2.any(func(t: String) -> bool: return t.contains("two lines as one comb")):
 		return "held feedback and two strings should be listed: %s" % [cav2]
+	# Surge's default decay (0.95: feedback 0.996875) is kept as it is, not held.
+	var c5 := _surge({a_osc1_type = 9, a_osc1_param0 = 0, a_osc1_param1 = 1.0, a_osc1_param5 = -1.0})
+	var p5: AKPatch = S.convert(c5)
+	if absf(float(p5.comb.feedback) - 0.996875) > 1e-6 or S.caveats(c5).any(func(t: String) -> bool: return t.contains("held at GAK's comb")):
+		return "the default string decay should convert as it is: %s / %s" % [p5.comb, S.caveats(c5)]
 	# With another oscillator into the filter it stays a saw (one comb per voice), and says why.
 	var c3 := _surge({a_osc1_type = 9, a_osc2_type = 0, a_level_o2 = 0.5})
 	var p3: AKPatch = S.convert(c3)

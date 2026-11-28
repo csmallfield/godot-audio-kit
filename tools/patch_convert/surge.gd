@@ -31,7 +31,7 @@
 ## are UNVERIFIED against renders, see tools/patch_convert/README.md).
 extends RefCounted
 
-const VERSION := 3
+const VERSION := 4
 const LN2 := 0.6931471805599453
 const LN10 := 2.302585092994046
 ## GAK's level against Surge's (dB), from the library's median level error.
@@ -659,7 +659,9 @@ static func lfo_wave(s: int, x: float, df: float, dtype: int) -> float:
 ##   (level^0.25, or 5.6234 level below 0.1): that is folded into the feedback.
 ## - Constant exciters run all along at level^4 (sine and square at 0.707 of that).
 ## - Feedback: decay d -> 0.85 + 0.5 d below 0.2, 0.9375 + 0.0625 d above (extended: bipolar), the two
-##   strings' feedbacks and detunes weighted by the balance (one comb); GAK holds it within 0.99.
+##   strings' feedbacks and detunes weighted by the balance (one comb), as it is (version 4: GAK's comb
+##   now takes up to 0.9999, so Surge's default 0.997 rings as long; only a decay of 1, which never
+##   decays in Surge, is held at 0.9999).
 ## - Stiffness t <= 0: the loop's 2-pole low-pass at 110 x 2^(lp / 12) Hz with lp = 100 - 90 |t| (fixed)
 ##   or the note's MIDI number - 40 |t| (key tracked: 3520 Hz x 2^(-40 |t| / 12) at middle C, damp_track
 ##   1), as GAK's one-pole `damp_hz`. t > 0 puts a high-pass in the loop instead: not converted.
@@ -696,14 +698,14 @@ static func string_model(P: Dictionary, E: Dictionary, pre: String, semis: float
 	var fb: float = lerpf(fb_of.call(pre + "param2"), fb_of.call(pre + "param3"), t2)
 	if burst:
 		fb *= lv * 5.6234 if lv < 0.1 else pow(lv, 0.25)
-	if absf(fb) > 0.99:
-		out.notes.append("string decay held at GAK's comb feedback 0.99 (Surge's %.4f rings longer)" % fb)
+	if absf(fb) > AKPatch.COMB_FB_MAX:
+		out.notes.append("string decay held at GAK's comb feedback %s (Surge's %.4f rings longer)" % [AKPatch.COMB_FB_MAX, fb])
 	var det := 0.0
 	if _on(P, pre + "param4", "absolute"):
 		out.notes.append("string 2's absolute detune not converted")
 	else:
 		det = 100.0 * t2 * _e(E, pre + "param4", 0.1) * (12.0 if _on(P, pre + "param4", "extend_range") else 1.0)
-	out.comb = {semitones = semis, feedback = clampf(fb, -0.99, 0.99)}
+	out.comb = {semitones = semis, feedback = clampf(fb, -AKPatch.COMB_FB_MAX, AKPatch.COMB_FB_MAX)}
 	if absf(det) > 1e-3:
 		out.comb.cents = det
 	if t2 > 0.02 and t2 < 0.98:
@@ -799,7 +801,7 @@ static func filter_of(t: int, st: int, cut: float, reso: float) -> Dictionary:
 			# Comb +/-: a line of one period of the cutoff fed back by +-resonance (through a soft
 			# clip); subtype 1 outputs the line alone (GAK's comb), subtype 0 half line, half input:
 			# taken as the comb at its level on the harmonics (1 - r/2 of the full comb's).
-			out.f = {type = "comb", cutoff_hz = clampf(hz, 12.0, 20000.0), comb_feedback = clampf(r if t == 8 else -r, -0.99, 0.99)}
+			out.f = {type = "comb", cutoff_hz = clampf(hz, 12.0, 20000.0), comb_feedback = clampf(r if t == 8 else -r, -AKPatch.COMB_FB_MAX, AKPatch.COMB_FB_MAX)}
 			if st % 2 == 0:
 				out.gain_db = _db(1.0 - 0.5 * minf(r, 0.99))
 				out.note = "comb at 50% mix as a full comb"

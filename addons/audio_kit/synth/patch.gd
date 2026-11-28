@@ -111,6 +111,9 @@ const MATERIALS := {
 ## Partials per oscillator, and in a patch.
 const MAX_PARTIALS := 32
 const MAX_MODES := 64
+## The note-tuned comb's and the comb filter type's feedback limit (both engines): long enough for a
+## plucked string to ring for seconds, and below 1 so the loop always decays.
+const COMB_FB_MAX := 0.9999
 ## A `pd` oscillator's waves and windows (the Casio CZ's uPD933 chip): `pd_wave`, `pd_wave2`, `pd_window`.
 const PD_WAVES := ["saw", "square", "pulse", "silent", "double_sine", "saw_pulse", "resonance", "double_pulse"]
 const PD_WINDOWS := ["none", "saw", "triangle", "trapezoid", "pulse", "double_saw"]
@@ -288,7 +291,7 @@ static func editor_author() -> String:
 ## editing the patch (held notes carry on).
 @export var macros: Array = []
 ## A comb tuned to the note, on the filtered oscillators before the filters: {semitones, cents, feedback
-## (-0.99..0.99)}. Each sample adds feedback x the output one period (of the note moved by semitones and
+## (-0.9999..0.9999)}. Each sample adds feedback x the output one period (of the note moved by semitones and
 ## cents) back. Empty: off.
 @export var comb := {}
 ## The pan of each voice slot (-1..1): new voices take the slots in turn.
@@ -843,7 +846,7 @@ static func _compile_filt(f: Dictionary, def_type: int) -> Dictionary:
 		lmode = 2 if pm.size() == 5 else (1 if poles < 4.0 else 0),
 		f_low = float(f.get("low", 1.0)), f_band = float(f.get("band", 0.0)), f_high = float(f.get("high", 0.0)),
 		gain_db = clampf(float(f.get("gain_db", 0.0)), -48.0, 48.0), diode = false, damping = 0.0,
-		cfb = clampf(float(f.get("comb_feedback", 0.5)), -0.99, 0.99), cdamp = maxf(0.0, float(f.get("comb_damp_hz", 0.0))),
+		cfb = clampf(float(f.get("comb_feedback", 0.5)), -COMB_FB_MAX, COMB_FB_MAX), cdamp = maxf(0.0, float(f.get("comb_damp_hz", 0.0))),
 		vowel = clampf(float(f.get("vowel", 0.0)), 0.0, 1.0), fshift = float(f.get("formant_shift", 0.0)),
 		fq = maxf(0.05, float(f.get("formant_q", 1.0))), fset = maxi(0, FORMANT_SETS.find(String(f.get("formant_set", "tenor"))))}
 
@@ -862,7 +865,7 @@ func _compile_filter_extras(out: Dictionary) -> void:
 	out.f_band = float(filter.get("band", 0.0))
 	out.f_high = float(filter.get("high", 0.0))
 	out.gain_db = clampf(float(filter.get("gain_db", 0.0)), -48.0, 48.0)
-	out.cfb = clampf(float(filter.get("comb_feedback", 0.5)), -0.99, 0.99)
+	out.cfb = clampf(float(filter.get("comb_feedback", 0.5)), -COMB_FB_MAX, COMB_FB_MAX)
 	out.cdamp = maxf(0.0, float(filter.get("comb_damp_hz", 0.0)))
 	out.vowel = clampf(float(filter.get("vowel", 0.0)), 0.0, 1.0)
 	out.fshift = float(filter.get("formant_shift", 0.0))
@@ -882,7 +885,7 @@ func _compile_filter_extras(out: Dictionary) -> void:
 	out.drift_rate = clampf(float(drift.get("rate_hz", 0.5)), 0.001, 50.0)
 	out.comb_on = not comb.is_empty()
 	out.comb_semis = float(comb.get("semitones", 0.0)) + float(comb.get("cents", 0.0)) / 100.0
-	out.comb_fb = clampf(float(comb.get("feedback", 0.0)), -0.99, 0.99)
+	out.comb_fb = clampf(float(comb.get("feedback", 0.0)), -COMB_FB_MAX, COMB_FB_MAX)
 	# Damping: a one-pole low-pass inside the loop (0 = off), its cutoff following the comb's pitch
 	# by damp_track (1 = in proportion, from middle C).
 	out.comb_damp_hz = maxf(0.0, float(comb.get("damp_hz", 0.0)))

@@ -75,7 +75,7 @@ const RANGES := {
 	time_s = [0.0005, 20.0, {log = true, unit = " s"}], stage_level = [0.0, 1.0, {}],
 	dx7_99 = [0.0, 99.0, {integer = true}], dx7_7 = [0.0, 7.0, {integer = true}], cz_127 = [0.0, 127.0, {integer = true}],
 	poles = [1.0, 4.0, {tip = "The ladder's slope: 1 to 4 poles, fractional between"}],
-	comb_fb = [-0.99, 0.99, {}], filter_feedback = [-1.0, 1.0, {tip = "The filter block's output back into its input, through tanh"}],
+	comb_fb = [-0.9999, 0.9999, {}], filter_feedback = [-1.0, 1.0, {tip = "The filter block's output back into its input, through tanh"}],
 	mix_low = [0.0, 1.0, {}], mix_band = [0.0, 1.0, {}], mix_high = [0.0, 1.0, {}], shelf_db = [-24.0, 24.0, {unit = " dB"}],
 	# Effects
 	depth_ms = [0.0, 20.0, {unit = " ms"}], delay_ms = [0.1, 50.0, {log = true, unit = " ms"}], voices = [1.0, 4.0, {integer = true}],
@@ -150,7 +150,7 @@ const FX_TYPE_RANGES := {"granular": {
 ## How far a matrix row can push each destination (the amount slider's range).
 const MOD_RANGES := {"pitch": 24.0, "cutoff": 8.0, "q": 4.0, "amp": 1.0, "pan": 1.0, "lfo1.rate": 6.0, "lfo2.rate": 6.0,
 	"cutoff2": 8.0, "q2": 4.0, "env1.time": 4.0, "feedback": 1.0, "env1.attack": 4.0,
-	"comb.feedback": 0.99, "comb.pitch": 24.0, "comb.damp": 4.0, "vowel": 1.0, "vowel2": 1.0, "osc.pitch": 24.0, "osc.level": 1.0, "osc.fm": 10.0, "osc.width": 0.5, "osc.position": 1.0}
+	"comb.feedback": 0.9999, "comb.pitch": 24.0, "comb.damp": 4.0, "vowel": 1.0, "vowel2": 1.0, "osc.pitch": 24.0, "osc.level": 1.0, "osc.fm": 10.0, "osc.width": 0.5, "osc.position": 1.0}
 const NICE := {fm_index = "FM depth", fm_from = "FM from", sync_to = "Sync to", ring_from = "Ring from", cutoff_hz = "Cutoff",
 	q = "Q", attack_s = "Attack", decay_s = "Decay", release_s = "Release", rate_hz = "Rate", delay_s = "Delay",
 	detune_cents = "Detune", glide_s = "Glide", bend_range = "Bend range", velocity_sens = "Velocity", gain_db = "Gain",

@@ -25,7 +25,7 @@ static void parse_filt(const Dictionary &d, ak::SynthPatch::Filt &f) {
 	f.drive = num(d, "drive", 1.0);
 	f.stages = std::clamp((int)num(d, "stages", 1), 1, 2);
 	f.poles = std::clamp(num(d, "poles", 4.0), 1.0, 4.0);
-	f.cfb = std::clamp(num(d, "cfb", 0.5), -0.99, 0.99);
+	f.cfb = std::clamp(num(d, "cfb", 0.5), -ak::SynthPatch::COMB_FB_MAX, ak::SynthPatch::COMB_FB_MAX);
 	f.cdamp = std::max(0.0, num(d, "cdamp", 0.0));
 	f.vowel = std::clamp(num(d, "vowel", 0.0), 0.0, 1.0);
 	f.fshift = num(d, "fshift", 0.0);
@@ -215,7 +215,7 @@ ak::SynthPatch godot::synth_patch_from(const Dictionary &d) {
 	p.fb_on = (bool)d.get("fb_on", false);
 	p.sat_c = std::max(1e-6, num(d, "sat_c", 1.0));
 	p.comb_semis = num(d, "comb_semis", 0.0);
-	p.comb_fb = std::clamp(num(d, "comb_fb", 0.0), -0.99, 0.99);
+	p.comb_fb = std::clamp(num(d, "comb_fb", 0.0), -ak::SynthPatch::COMB_FB_MAX, ak::SynthPatch::COMB_FB_MAX);
 	p.comb_damp_hz = std::max(0.0, num(d, "comb_damp_hz", 0.0));
 	p.drift_c = std::max(0.0, num(d, "drift_c", 0.0));
 	p.drift_rate = std::clamp(num(d, "drift_rate", 0.5), 0.001, 50.0);
