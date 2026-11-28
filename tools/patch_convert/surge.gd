@@ -14,7 +14,8 @@
 ## The patch: the scene that plays (scene A, or B when A is muted or in single mode with B active);
 ## its three oscillators (classic as a saw, a pulse and the sub square, which is exactly Surge's
 ## shape morph; sine with its shape modes as one-frame tables; wavetables from the patch's own
-## tables; S&H noise as noise; FM2 and FM3 as GAK operators; the others approximated), unison as
+## tables; S&H noise as noise; FM2 and FM3 as GAK operators; the string as GAK's damped note-tuned comb
+## excited by a burst when it is the voice's only filtered oscillator; the others approximated), unison as
 ## each oscillator's stack, hard sync, the FM routing, ring modulation, the mixer's levels, mutes,
 ## solos, noise and routes (the oscillators' `filter`), the warm character as a pre-filter; both
 ## filters (types matched by their measured resonance peaks and levels), the filter configuration
@@ -23,10 +24,14 @@
 ## (digital and analog); the LFOs (their shapes drawn as custom LFOs, step sequences and MSEGs as
 ## points, their own envelopes as `via` envelopes, envelope LFOs as envelopes); the modulation
 ## routings in GAK's units (macros 1-4 as GAK's macros); play mode, polyphony, portamento, bend
-## range, velocity; the low cut and the effects GAK has.
+## range, velocity; the low cut and the effects (version 3: the engine-expansion effects for Surge's
+## frequency shifter, rotary, conditioner, graphic EQ, resonator, exciter, ensemble, combulator, tape,
+## treemonster, waveshaper, mid-side tool, spring reverb, bonsai, chow, neuron, nimbus, ring modulator
+## and the Airwindows algorithms GAK has, and routings onto effect parameters as fxN.key rows; these
+## are UNVERIFIED against renders, see tools/patch_convert/README.md).
 extends RefCounted
 
-const VERSION := 2
+const VERSION := 3
 const LN2 := 0.6931471805599453
 const LN10 := 2.302585092994046
 ## GAK's level against Surge's (dB), from the library's median level error.
@@ -329,7 +334,7 @@ static func _dynamic_dest(P: Dictionary, s: String, short: String) -> bool:
 	if m:
 		var typ := _i(P, s + "osc%s_type" % m.get_string(1))
 		var pn := m.get_string(2).to_int()
-		return (typ == 0 and pn in [0, 1, 3, 4]) or ((typ == 2 or typ == 7) and pn == 0)
+		return (typ == 0 and pn in [0, 1, 3, 4]) or ((typ == 2 or typ == 7) and pn == 0) or (typ == 9 and pn in [2, 6])
 	return false
 
 
@@ -638,6 +643,86 @@ static func lfo_wave(s: int, x: float, df: float, dtype: int) -> float:
 		2:
 			return (_bend2(y + 0.25, df) - 0.25 - df / TAU) / (1.0 + 0.5 * absf(df)) - 0.06 * df
 	return _bend1(y, df)
+
+
+# --- the string oscillator --------------------------------------------------------------
+
+## Surge's string oscillator (StringOscillator: params exciter mode, exciter level, string 1 decay,
+## string 2 decay, string 2 detune, balance, stiffness) as GAK's note-tuned `comb` with damping and an
+## exciter oscillator: {ok, why, exc (oscillator without level), amp (its level per unit of Surge's
+## oscillator level), env (a one-period burst envelope, or {} for a constant exciter), comb, fixed,
+## notes}. UNVERIFIED against renders.
+## - Surge prefills each line with one period's worth (it writes ten; the line reads one period back) of
+##   the burst, so the burst is one period long: a stages envelope holding 1 for 1 / 261.63 s at middle C,
+##   scaled by the key (time_key 1). Burst noise is at full level whatever the exciter level; the other
+##   bursts at level^4. In the burst modes Surge multiplies what it reads back by the exciter level
+##   (level^0.25, or 5.6234 level below 0.1): that is folded into the feedback.
+## - Constant exciters run all along at level^4 (sine and square at 0.707 of that).
+## - Feedback: decay d -> 0.85 + 0.5 d below 0.2, 0.9375 + 0.0625 d above (extended: bipolar), the two
+##   strings' feedbacks and detunes weighted by the balance (one comb); GAK holds it within 0.99.
+## - Stiffness t <= 0: the loop's 2-pole low-pass at 110 x 2^(lp / 12) Hz with lp = 100 - 90 |t| (fixed)
+##   or the note's MIDI number - 40 |t| (key tracked: 3520 Hz x 2^(-40 |t| / 12) at middle C, damp_track
+##   1), as GAK's one-pole `damp_hz`. t > 0 puts a high-pass in the loop instead: not converted.
+static func string_model(P: Dictionary, E: Dictionary, pre: String, semis: float) -> Dictionary:
+	var out := {ok = false, why = "", exc = {}, amp = 0.0, env = {}, comb = {}, fixed = true, notes = []}
+	var mode := clampi(_i(P, pre + "param0"), 0, 15)
+	if mode >= 14:
+		out.why = "audio input exciter"
+		return out
+	var lv := clampf(_e(E, pre + "param1", 1.0), 0.0, 1.0)
+	var burst := mode < 7
+	var shapes := [{shape = "noise"}, {shape = "noise", color = "pink"}, {shape = "sine"}, {shape = "triangle"}, {shape = "saw"},
+		{shape = "square"}, {shape = "sine"}]
+	out.exc = (shapes[mode % 7] as Dictionary).duplicate()
+	var k := 1.0
+	if burst:
+		k = 1.0 if mode == 0 else pow(lv, 4.0)
+		out.env = {stages = [{time_s = 0.0, level = 1.0}, {time_s = 1.0 / 261.6256, level = 1.0, curve = "hold"}, {time_s = 0.0, level = 0.0}],
+			sustain = -1, time_key = 1.0, time_key_center = 60}
+	else:
+		k = pow(lv, 4.0) * (0.707 if mode % 7 in [2, 5] else 1.0)
+	if mode % 7 == 6:
+		out.notes.append("string sweep exciter as a sine")
+	out.amp = SINE_LEVEL * k
+	var fb_of := func(name: String) -> float:
+		var x := clampf(_e(E, name, 0.95), 0.0, 1.0)
+		var sg := 1.0
+		if _on(P, name, "extend_range"):
+			x = 2.0 * x - 1.0
+			sg = signf(x) if x != 0.0 else 1.0
+			x = absf(x)
+		return sg * (0.85 + 0.5 * x if x < 0.2 else 0.9375 + 0.0625 * x)
+	var t2 := 0.5 * clampf(_e(E, pre + "param5"), -1.0, 1.0) + 0.5
+	var fb: float = lerpf(fb_of.call(pre + "param2"), fb_of.call(pre + "param3"), t2)
+	if burst:
+		fb *= lv * 5.6234 if lv < 0.1 else pow(lv, 0.25)
+	if absf(fb) > 0.99:
+		out.notes.append("string decay held at GAK's comb feedback 0.99 (Surge's %.4f rings longer)" % fb)
+	var det := 0.0
+	if _on(P, pre + "param4", "absolute"):
+		out.notes.append("string 2's absolute detune not converted")
+	else:
+		det = 100.0 * t2 * _e(E, pre + "param4", 0.1) * (12.0 if _on(P, pre + "param4", "extend_range") else 1.0)
+	out.comb = {semitones = semis, feedback = clampf(fb, -0.99, 0.99)}
+	if absf(det) > 1e-3:
+		out.comb.cents = det
+	if t2 > 0.02 and t2 < 0.98:
+		out.notes.append("string's two lines as one comb")
+	var tv := clampf(_e(E, pre + "param6"), -1.0, 1.0)
+	var dmode := _attr(P, pre + "param6", "deform_type").to_int()
+	out.fixed = (dmode & 128) == 0
+	if tv > 0.0:
+		out.notes.append("string stiffness above 0 (a high-pass in the loop) not converted")
+	elif out.fixed:
+		var hz := 110.0 * pow(2.0, (100.0 - 90.0 * -tv) / 12.0)
+		if hz < 20000.0:
+			out.comb.damp_hz = hz
+	else:
+		out.comb.damp_hz = 3520.0 * pow(2.0, -40.0 * -tv / 12.0)
+		out.comb.damp_track = 1.0
+	out.notes.append("string as a damped note-tuned comb (one-pole damping for Surge's two-pole, unverified)")
+	out.ok = true
+	return out
 
 
 # --- filters ---------------------------------------------------------------------------
@@ -1038,6 +1123,20 @@ static func _convert(content: Dictionary, notes: Array) -> AKPatch:
 		if rv == 0 and parallel:
 			return "1" if f1_on else "none"
 		return "both"
+	# A string oscillator becomes GAK's note-tuned comb excited by a burst (or a constant exciter)
+	# when it is the only thing the voice sends into the filter block: GAK has one comb per voice,
+	# and it takes every filtered oscillator.
+	var n_string := 0
+	var n_other := 0
+	for j in 3:
+		if plays.call("o%d" % (j + 1)) and (_e(E, s + "level_o%d" % (j + 1)) > 0.0 or dyn.has(s + "level_o%d" % (j + 1))):
+			if _i(P, s + "osc%d_type" % (j + 1)) == 9:
+				n_string += 1
+			else:
+				n_other += 1
+	if ring12 or ring23 or (plays.call("noise") and (_e(E, s + "level_noise") > 0.0 or dyn.has(s + "level_noise"))):
+		n_other += 1
+	var string_comb := n_string == 1 and n_other == 0
 	for i in 3:
 		var o := i + 1
 		var pre := s + "osc%d_" % o
@@ -1232,11 +1331,34 @@ static func _convert(content: Dictionary, notes: Array) -> AKPatch:
 			4:
 				notes.append("osc%d audio input: silent" % o)
 				add.call({shape = "sine"}, 0.0)
+			9 when string_comb and keytrack and route != "none" and audible:
+				# String: Surge's two Karplus-Strong lines as GAK's note-tuned comb (one line, at the
+				# strings' balance-weighted detune), its exciter as an oscillator into it.
+				var st := string_model(P, E, pre, semis)
+				if bool(st.ok):
+					var ei: int = add.call(st.exc, float(st.amp))
+					if not (st.env as Dictionary).is_empty():
+						var en: String = add_env.call(st.env)
+						if en != "":
+							oscs[ei - 1].level_env = en.substr(3).to_int()
+						else:
+							notes.append("too many envelopes: osc%d string's burst as a constant exciter" % o)
+					out.comb = st.comb
+					info[i].string = ei
+					info[i].string_fixed = bool(st.fixed)
+					for nt: String in st.notes:
+						notes.append("osc%d %s" % [o, nt])
+				else:
+					add.call({shape = "saw"}, 1.0)
+					notes.append("osc%d string approximated as a saw (%s)" % [o, st.why])
 			_:
 				if voices > 1 and typ == 11:
 					stack = {stack = voices, stack_cents = 100.0 * det}
 				add.call({shape = "saw" if typ != 10 else "sine"}.merged(stack), 1.0)
 				notes.append("osc%d %s approximated as a %s" % [o, OSC_NAMES[clampi(typ, 0, 11)], "sine" if typ == 10 else "saw"])
+				if typ == 9:
+					notes.append("osc%d string as a saw: %s" % [o, "not the only oscillator into the filter (GAK has one comb per voice)"
+						if not string_comb else ("without key tracking" if not keytrack else ("routed around the filter" if route == "none" else "silent"))])
 
 	# FM routing: 2 > 1, 3 > 2 > 1, 2 and 3 > 1.
 	var fm_rows: Array = []    # [carrier, kind, weight] for the FM depth's rows
@@ -1558,6 +1680,7 @@ static func _convert(content: Dictionary, notes: Array) -> AKPatch:
 			rw.via = d.via
 		mods.append(rw)
 	var unsupported := {}
+	var fx_dyn := {}    # effect parameter -> [[source dict, depth, bipolar], ...] (rows made with the effects)
 	for name: String in dyn:
 		var lst: Array = dyn[name]
 		var short := name.substr(2) if name.begins_with(s) else "g:" + name
@@ -1601,6 +1724,14 @@ static func _convert(content: Dictionary, notes: Array) -> AKPatch:
 					continue
 				if (typ == 2 or typ == 7) and pn == 0 and info[i].has("table"):
 					row.call(d, "osc%d.position" % info[i].table, dep)
+					continue
+				if typ == 9 and info[i].has("string") and pn == 2:
+					# String 1's decay: feedback 0.85 + 0.5 x below 0.2, 0.9375 + 0.0625 x above (the slope).
+					row.call(d, "comb.feedback", dep * (0.5 if _e(E, name) < 0.2 else 0.0625))
+					continue
+				if typ == 9 and info[i].has("string") and pn == 6 and _e(E, name) <= 0.0:
+					# Stiffness below 0: the loop's low-pass falls 90 (fixed) or 40 (key tracked) semitones per unit.
+					row.call(d, "comb.damp", dep * (90.0 if bool(info[i].string_fixed) else 40.0) / 12.0)
 					continue
 				unsupported["osc%d %s param %d" % [i + 1, OSC_NAMES[clampi(typ, 0, 11)], pn + 1]] = true
 				continue
@@ -1701,7 +1832,9 @@ static func _convert(content: Dictionary, notes: Array) -> AKPatch:
 						continue
 					if not name.begins_with(s):
 						if name.begins_with("fx"):
-							unsupported["effect parameters"] = true
+							if not fx_dyn.has(name):
+								fx_dyn[name] = []
+							fx_dyn[name].append([d, dep, bip])
 						continue
 					unsupported[short] = true
 	# LFO magnitudes moved by routings: each row from that LFO also via the routing's source,
@@ -1807,6 +1940,13 @@ static func _convert(content: Dictionary, notes: Array) -> AKPatch:
 		if bypass != 2:
 			for k: int in FX_GLOBAL:
 				chain.append([k, 1.0])
+		# The effects read the parameters' static values (macros past 4 and velocity folded in).
+		var PE := P.duplicate()
+		PE.p = P.p.duplicate()
+		for name: String in E:
+			if name.begins_with("fx") and P.p.has(name):
+				PE.p[name] = {v = float(E[name]), a = P.p[name].a, m = []}
+		var fx_used := {}
 		for c: Array in chain:
 			var k: int = c[0]
 			if disabled & (1 << k):
@@ -1814,11 +1954,73 @@ static func _convert(content: Dictionary, notes: Array) -> AKPatch:
 			var t := _i(P, "fx%d_type" % (k + 1))
 			if t == 0:
 				continue
-			var e := _effect(P, k + 1, t, float(c[1]), notes)
+			var e := _effect(PE, k + 1, t, float(c[1]), notes)
 			if not e.is_empty():
 				gain_db += float(e.get("_gain_db", 0.0))
 				e.erase("_gain_db")
 				fx.append(e)
+				fx_used[k + 1] = fx.size()
+		# Routings onto effect parameters: rows on the GAK settings they move, worked out by converting
+		# the effect with the parameter moved (by the depth, or +- the depth for bipolar sources).
+		var fx_rows: Array[Dictionary] = []
+		for name: String in fx_dyn:
+			var fm := RegEx.create_from_string("^fx(\\d+)_p(\\d+)$").search(name)
+			if fm == null:
+				continue
+			var slot := fm.get_string(1).to_int()
+			var label := "fx%d (%s) parameter %d" % [slot, FX_NAMES[clampi(_i(P, "fx%d_type" % slot), 0, FX_NAMES.size() - 1)], fm.get_string(2).to_int() + 1]
+			if not fx_used.has(slot):
+				continue
+			var t := _i(P, "fx%d_type" % slot)
+			var send := 1.0
+			for c: Array in chain:
+				if int(c[0]) == slot - 1:
+					send = float(c[1])
+			var gi: int = fx_used[slot]
+			var tname := String(fx[gi - 1].type)
+			var mk := AKStreamFx.mod_keys(tname)
+			for pair: Array in fx_dyn[name]:
+				var d: Dictionary = pair[0]
+				var dep: float = pair[1]
+				var bip: bool = pair[2]
+				var v0 := float(PE.p[name].v) if PE.p.has(name) else 0.0
+				var probe := func(v: float) -> Dictionary:
+					var P2 := PE.duplicate()
+					P2.p = PE.p.duplicate()
+					P2.p[name] = {v = v, a = P.p[name].a if P.p.has(name) else {}, m = []}
+					return _effect(P2, slot, t, send, [])
+				var hi: Dictionary = probe.call(v0 + dep)
+				var lo: Dictionary = probe.call(v0 - dep) if bip else fx[gi - 1]
+				var any := false
+				for key: String in mk:
+					if not (hi.has(key) and lo.has(key)) or hi[key] is String or lo[key] is String:
+						continue
+					var a := float(hi[key])
+					var b := float(lo[key])
+					if absf(a - b) < 1e-9:
+						continue
+					var amt := (log(maxf(a, 1e-9) / maxf(b, 1e-9)) / LN2) if bool(mk[key][2]) else (a - b)
+					if bip:
+						amt *= 0.5
+					if String(d.src) == "" or absf(amt) < 1e-6:
+						continue
+					var rw := {source = d.src, dest = "fx%d.%s" % [gi, key], amount = amt * float(d.k)}
+					if String(d.via) != "":
+						rw.via = d.via
+					fx_rows.append(rw)
+					any = true
+				if not any:
+					notes.append("modulation of %s not converted (no matching GAK setting)" % label)
+		if not fx_rows.is_empty():
+			var all_rows: Array[Dictionary] = out.mods
+			for rw: Dictionary in fx_rows:
+				if all_rows.size() >= 32:
+					notes.append("more than 32 matrix rows: effect rows dropped")
+					break
+				all_rows.append(rw)
+			out.mods = all_rows
+	elif not fx_dyn.is_empty():
+		notes.append("effects bypassed: effect modulation not converted")
 	out.effects = fx
 	out.gain_db = gain_db
 	out.resource_name = String(content.get("name", ""))
@@ -1913,7 +2115,328 @@ static func _effect(P: Dictionary, n: int, t: int, send: float, notes: Array) ->
 				e.wet = -send
 			notes.append("distortion approximated")
 			return e
+	if t in NEW_FX:
+		return _effect_new(P, n, t, send, notes)
 	notes.append("effect %s not converted" % FX_NAMES[clampi(t, 0, FX_NAMES.size() - 1)])
+	return {}
+
+
+## The Surge effects converted onto GAK's engine-expansion effects (converter version 3).
+const NEW_FX := [4, 7, 8, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]
+## Surge XT 1.3.4's Airwindows registry (libs/airwindows AirWinBaseClass_pluginRegistry.cpp, the streamed
+## index fxN_p0 holds) for the algorithms GAK has; 39 and 57 are NoOps there ("Was: DeEss", "Was: Tube"),
+## which pass the signal. Console7 and PurestDrive aren't in Surge XT 1.3.4's list.
+const AW_SURGE := {29: "density", 42: "totape6", 43: "air", 46: "capacitor", 49: "galactic"}
+const AW_NOOP := [39, 57]
+## The BBD ensemble's stage counts by its delay type (BBDEnsembleEffect: digital = 512).
+const ENS_STAGES := [512, 128, 256, 512, 1024, 2048, 4096]
+
+
+## A Surge effect GAK has an engine-expansion counterpart for, as that effect. Parameter indices are
+## the order of each effect's parameter enum in Surge XT 1.3.4's source (src/common/dsp/effects, and
+## sst-effects for the rotary, treemonster, nimbus and bonsai), values in Surge's units (dB, semitones
+## from A4, log2 seconds, 0..1). UNVERIFIED against renders: tools/patch_convert/README.md.
+static func _effect_new(P: Dictionary, n: int, t: int, send: float, notes: Array) -> Dictionary:
+	var pre := "fx%d_p" % n
+	var is_send := send < 0.0
+	var fv := func(i: int, d: float) -> float:
+		return _fx(P, pre, i, d)
+	var off := func(i: int) -> bool:
+		return _on(P, pre + str(i), "deactivated")
+	# An insert's crossfade (dry 1 - m, wet m) or a send's wet at its level.
+	var xfade := func(e: Dictionary, m: float, wet_k: float) -> Dictionary:
+		m = clampf(m, 0.0, 1.0)
+		e.dry = 1.0 if is_send else 1.0 - m
+		e.wet = m * wet_k * (-send if is_send else 1.0)
+		return e
+	# Effects without a mix in GAK, as a send: an insert at the send's level is as close as it gets.
+	var all_wet := func(e: Dictionary, label: String) -> Dictionary:
+		if is_send:
+			notes.append("%s as a send effect converted as an insert" % label)
+		return e
+	var name: String = FX_NAMES[t]
+	match t:
+		7:
+			# Frequency shifter: shift (x 10 Hz, x 1000 extended), right channel's multiplier, delay
+			# (log2 s; Surge delays the whole wet, GAK only its feedback), feedback (x^3), mix.
+			var shift: float = fv.call(0, 0.0) * (1000.0 if _on(P, pre + "0", "extend_range") else 10.0)
+			var fb := clampf(_cube(fv.call(3, 0.0)), 0.0, 0.95)
+			var dly := pow(2.0, fv.call(2, -8.0))
+			var e := {type = "freqshift", shift_hz = clampf(shift, -20000.0, 20000.0), stereo = clampf((1.0 - fv.call(1, 1.0)) * 0.5, 0.0, 1.0),
+				feedback = fb, echo_ms = clampf(dly * 1000.0, 0.0, 1000.0) if fb > 0.0 else 0.0}
+			if dly > 0.02:
+				notes.append("frequency shifter's delay only in its feedback path")
+			if _on(P, pre + "2", "temposync"):
+				notes.append("frequency shifter's synced delay taken at 120 bpm's seconds")
+			return xfade.call(e, fv.call(4, 1.0), 1.0)
+		4:
+			# Rotary: horn rate (log2 Hz), doppler, tremolo, rotor rate (x horn), drive, model, width, mix.
+			# Surge's rotors turn at fixed rates: GAK's fast speed at those rates.
+			var horn := pow(2.0, fv.call(0, 0.0))
+			var tr := clampf(fv.call(2, 0.5), 0.0, 1.0) * 0.6
+			var e := {type = "rotary", speed = 1.0, horn_hz = clampf(horn, 0.1, 15.0), drum_hz = clampf(horn * fv.call(3, 0.7), 0.1, 15.0),
+				doppler = clampf(fv.call(1, 0.5) * 3.2, 0.0, 2.0), tremolo = clampf(tr / maxf(1.0 - tr, 0.05) / 0.45, 0.0, 2.0),
+				drive = 0.0 if off.call(4) else clampf(fv.call(4, 0.0), 0.0, 1.0)}
+			if _i(P, pre + "5") != 0 and float(e.drive) > 0.0:
+				notes.append("rotary drive model %d as GAK's tube stage" % _i(P, pre + "5"))
+			if horn > 15.0 or _on(P, pre + "0", "temposync"):
+				notes.append("rotary horn rate beyond GAK's (or synced)")
+			notes.append("rotary speaker approximated (doppler and tremolo depths scaled)")
+			return xfade.call(e, fv.call(7, 0.33), 1.0)
+		8:
+			# Conditioner: bass, treble (peaks at 78 Hz and 11.8 kHz, two octaves wide), width (side x),
+			# balance, threshold (input boost into a limiter at about -3 dB: GAK's threshold, the boost
+			# back as output), attack and release (per-sample coefficients 0.001 (1 + 0.9 a)^2 and
+			# 0.0001 (1 + 0.9 r)^2 at 48 kHz), gain, side low cut.
+			var thr: float = fv.call(4, 0.0)
+			var w: float = fv.call(2, 1.0)
+			var e := {type = "conditioner", bass_db = 0.0 if off.call(0) else clampf(fv.call(0, 0.0), -24.0, 24.0),
+				treble_db = 0.0 if off.call(1) else clampf(fv.call(1, 0.0), -24.0, 24.0), width = clampf(absf(w), 0.0, 2.0),
+				balance = clampf(fv.call(3, 0.0), -1.0, 1.0), threshold_db = clampf(thr - 3.0, -48.0, 0.0),
+				attack_ms = clampf(20.833 / pow(1.0 + 0.9 * fv.call(5, 0.0), 2.0), 0.1, 200.0),
+				release_ms = clampf(208.33 / pow(1.0 + 0.9 * fv.call(6, 0.0), 2.0), 1.0, 3000.0),
+				output_db = clampf(fv.call(7, 0.0) - thr, -24.0, 24.0)}
+			if w < 0.0:
+				notes.append("conditioner's negative width (side inverted) as positive")
+			if not off.call(8) and fv.call(8, -60.0) > -50.0:
+				notes.append("conditioner's side low cut not converted")
+			if absf(float(e.bass_db)) + absf(float(e.treble_db)) > 0.5:
+				notes.append("conditioner's EQ peaks as GAK's shelves")
+			return all_wet.call(e, name)
+		16:
+			# Graphic EQ: 11 bands (dB, +-24 in Surge, +-12 in GAK), output gain.
+			var e := {type = "geq", output_db = clampf(fv.call(11, 0.0), -24.0, 24.0)}
+			for b in 11:
+				var g: float = 0.0 if off.call(b) else fv.call(b, 0.0)
+				if absf(g) > 12.0:
+					notes.append("graphic eq band beyond GAK's 12 dB")
+				e["band%d_db" % (b + 1)] = clampf(g, -12.0, 12.0)
+			return all_wet.call(e, name)
+		17:
+			# Resonator: three (frequency, resonance, gain x^3) bands of Surge's 12 dB filters at 0.9 x
+			# the resonance, mode (low-pass, band-pass, band-pass, high-pass), gain (dB), mix. The band Qs
+			# from the converter's measured band-pass response.
+			var e := {type = "resonator", output_db = clampf(fv.call(10, 0.0), -24.0, 24.0)}
+			var dfl := [-18.6305, 8.038216, 35.90135]
+			for b in 3:
+				var f := filter_of(6, 1, fv.call(3 * b, dfl[b]), clampf(fv.call(3 * b + 1, 0.75), 0.0, 1.0) * 0.9)
+				e["freq%d_hz" % (b + 1)] = clampf(_hz(fv.call(3 * b, dfl[b])), 20.0, 20000.0)
+				e["q%d" % (b + 1)] = clampf(float(f.f.get("q", 8.0)), 0.5, 100.0)
+				e["gain%d_db" % (b + 1)] = clampf(_db(_cube(fv.call(3 * b + 2, 0.7937005))), -48.0, 24.0)
+			var mode := _i(P, pre + "9", 1)
+			if mode == 0 or mode == 3:
+				notes.append("resonator %s mode as band-passes" % ("low-pass" if mode == 0 else "high-pass"))
+			notes.append("resonator approximated (band levels)")
+			return xfade.call(e, fv.call(11, 1.0), 1.0)
+		20:
+			# Ensemble: input filter, LFO 1 rate (log2 Hz) and depth, LFO 2 rate and depth, delay type
+			# (stages), clock rate (kHz), saturation, feedback, width, mix, output filter.
+			var clock := maxf(fv.call(6, 40.0), 1.0)
+			var stages: int = ENS_STAGES[clampi(_i(P, pre + "5", 2), 0, ENS_STAGES.size() - 1)]
+			var e := {type = "ensemble", slow_hz = clampf(pow(2.0, fv.call(1, -2.474)), 0.01, 10.0), slow_depth = clampf(fv.call(2, 1.0), 0.0, 1.0),
+				fast_hz = clampf(pow(2.0, fv.call(3, 2.465)), 0.5, 20.0), fast_depth = clampf(fv.call(4, 0.6), 0.0, 1.0),
+				center_ms = clampf(stages / (2.0 * clock), 2.0, 30.0),
+				tone_hz = clampf(400.0 * pow(2.0, fv.call(0, 45.2326) / 12.0) * pow(clock * 0.01, 0.75), 1000.0, 20000.0),
+				width = clampf(absf(fv.call(9, 1.0)), 0.0, 1.0)}
+			if fv.call(7, 0.0) > 0.05 or fv.call(8, 0.0) > 0.05:
+				notes.append("ensemble's BBD saturation and feedback not converted")
+			notes.append("ensemble approximated")
+			return xfade.call(e, fv.call(10, 1.0), 1.0)
+		21:
+			# Combulator: noise mix, comb 1 (semitones from A4), combs 2 and 3 (semitones from comb 1),
+			# feedback, tone (bipolar: low-pass below 0), gains (x^3), pans, mix.
+			var tone: float = 0.0 if off.call(5) else fv.call(5, 0.0)
+			var e := {type = "combulator", tune_hz = clampf(_hz(fv.call(1, -9.0)), 20.0, 4000.0), offset2 = clampf(fv.call(2, 0.25), -24.0, 24.0),
+				offset3 = clampf(fv.call(3, -0.25), -24.0, 24.0), resonance = clampf(fv.call(4, 0.75), -0.995, 0.995),
+				tone_hz = clampf(20000.0 * pow(2.0, 7.0 * minf(tone, 0.0)), 200.0, 20000.0), noise = clampf(fv.call(0, 0.0), 0.0, 1.0),
+				gain1_db = clampf(_db(_cube(fv.call(6, 0.7937005))), -48.0, 24.0), gain2_db = clampf(_db(_cube(fv.call(7, 0.7937005))), -48.0, 24.0),
+				gain3_db = clampf(_db(_cube(fv.call(8, 0.7937005))), -48.0, 24.0),
+				width = clampf((absf(fv.call(9, 0.25)) + absf(fv.call(10, -0.25))) * 0.5, 0.0, 1.0)}
+			if tone > 0.05:
+				notes.append("combulator's high-pass tone not converted")
+			notes.append("combulator approximated")
+			return xfade.call(e, fv.call(11, 1.0), 1.0)
+		22:
+			# Nimbus: mode, quality, position, size (bipolar, below 0 is 0), pitch, density and texture
+			# (bipolar, as (x + 1) / 2), spread, freeze, feedback, reverb, mix (a linear crossfade of
+			# Clouds' full wet; GAK's wet is x 1.2).
+			if _i(P, pre + "0") != 0:
+				notes.append("nimbus mode %d as the granular mode" % _i(P, pre + "0"))
+			if _i(P, pre + "1") != 0:
+				notes.append("nimbus quality %d as 32k stereo" % _i(P, pre + "1"))
+			var e := {type = "granular", position = clampf(fv.call(2, 0.0), 0.0, 1.0), size = clampf(fv.call(3, 0.0), 0.0, 1.0),
+				pitch = clampf(fv.call(4, 0.0), -48.0, 48.0), density = clampf((fv.call(5, 0.0) + 1.0) * 0.5, 0.0, 1.0),
+				texture = clampf((fv.call(6, 0.0) + 1.0) * 0.5, 0.0, 1.0), pan_spread = clampf(fv.call(7, 0.0), 0.0, 1.0),
+				freeze = 1.0 if fv.call(8, 0.0) > 0.5 else 0.0, recycle = clampf(fv.call(9, 0.0), 0.0, 1.0), reverb = clampf(fv.call(10, 0.0), 0.0, 1.0)}
+			return xfade.call(e, fv.call(11, 0.5), 1.0 / 1.2)
+		23:
+			# Tape (chowdsp): drive, saturation, bias, tone, speed (ips), gap, spacing, thickness (microns),
+			# degrade depth, amount, variance, mix. Surge's tape has no wow or flutter; its loss filter
+			# as GAK's high-frequency loss at the spacing loss's -3 dB point (exp(-2 pi d f / v)).
+			var e := {type = "tape", wow = 0.0, flutter = 0.0, bump_db = 0.0}
+			if off.call(0):
+				e.drive_db = 0.0
+				e.hyst = 0.0
+			else:
+				e.drive_db = clampf(-6.0 + 24.0 * clampf(fv.call(0, 0.85), 0.0, 1.0), -12.0, 36.0)
+				e.hyst = clampf(0.6 * (1.0 - clampf(fv.call(2, 0.5), 0.0, 1.0)) + 0.3 * clampf(fv.call(1, 0.5), 0.0, 1.0), 0.0, 1.0)
+				if absf(fv.call(3, 0.0)) > 0.1:
+					notes.append("tape tone not converted")
+			e.hf_hz = 20000.0
+			if not off.call(4):
+				var v := clampf(fv.call(4, 30.0), 1.0, 30.0) * 0.0254
+				e.hf_hz = clampf(0.345 * v / (TAU * maxf(fv.call(6, 0.1), 0.01) * 1e-6), 1000.0, 20000.0)
+			if not off.call(8) and fv.call(8, 0.0) > 0.0:
+				notes.append("tape degrade not converted")
+			notes.append("tape approximated (chowdsp's hysteresis as GAK's tape)")
+			return xfade.call(e, fv.call(11, 1.0), 1.0)
+		24:
+			# Treemonster: threshold, speed (the pitch smoother: per sample 0.9999 - s^4 0.0999 / 128 at
+			# 48 kHz), low cut and high cut (the tracker's band), pitch, ring modulation (against the
+			# tracked sine alone), width, mix.
+			var qs := pow(clampf(fv.call(1, 0.5), 0.0, 1.0), 4.0)
+			var e := {type = "treemonster", threshold_db = clampf(fv.call(0, -24.0), -80.0, 0.0),
+				glide_ms = clampf(1000.0 / (48000.0 * (1e-4 + qs * 0.0999 / 128.0)), 0.0, 500.0),
+				track_hp_hz = 10.0 if off.call(2) else clampf(_hz(fv.call(2, -60.0)), 10.0, 1000.0),
+				track_lp_hz = 8000.0 if off.call(3) else clampf(_hz(fv.call(3, 70.0)), 100.0, 8000.0),
+				pitch = clampf(fv.call(4, 0.0), -48.0, 48.0)}
+			if fv.call(5, 0.5) < 0.95:
+				notes.append("treemonster's blend with the tracked sine not converted (ring modulation only)")
+			return xfade.call(e, fv.call(7, 1.0), 1.0)
+		25:
+			# Waveshaper: pre low cut, pre high cut, shape (sst-waveshapers' list), bias, drive (dB),
+			# post low cut, post high cut, post boost (dB), mix.
+			var ws := _i(P, pre + "2")
+			var curve := "soft"
+			match ws:
+				1: curve = "soft"
+				2: curve = "hard"
+				3: curve = "asym"
+				4: curve = "sine"
+				5: curve = "digital"
+				14, 15, 16: curve = "fold"
+				24, 25, 26, 27, 28: curve = "hard"
+				_:
+					notes.append("waveshaper shape %d as soft" % ws)
+			if ws in [24, 25, 26, 27, 28]:
+				notes.append("waveshaper fuzz shape %d as hard clipping" % ws)
+			var e := {type = "waveshaper", curve = curve, drive_db = clampf(fv.call(4, 0.0), -24.0, 48.0), bias = clampf(fv.call(3, 0.0), -1.0, 1.0),
+				pre_hp_hz = 0.0 if off.call(0) else clampf(_hz(fv.call(0, -60.0)), 0.0, 2000.0),
+				post_lp_hz = 0.0 if off.call(6) or _hz(fv.call(6, 70.0)) >= 20000.0 else _hz(fv.call(6, 70.0)),
+				output_db = clampf(fv.call(7, 0.0), -48.0, 24.0)}
+			if ws == 0:
+				e.curve = "soft"
+				e.drive_db = 0.0
+			if (not off.call(1) and _hz(fv.call(1, 70.0)) < 18000.0) or (not off.call(5) and _hz(fv.call(5, -60.0)) > 30.0):
+				notes.append("waveshaper's pre high cut and post low cut not converted")
+			return xfade.call(e, fv.call(8, 1.0), 1.0)
+		26:
+			# Mid-side tool: matrix, mid high-pass, peak gain, peak frequency, low-pass, the same for the
+			# side, mid gain, side gain (dB), balance.
+			var e := {type = "midside", mid_db = clampf(fv.call(9, 0.0), -48.0, 24.0), side_db = clampf(fv.call(10, 0.0), -48.0, 24.0),
+				side_hp_hz = 0.0 if off.call(5) or _hz(fv.call(5, -60.0)) < 20.0 else clampf(_hz(fv.call(5, -60.0)), 0.0, 2000.0)}
+			if _i(P, pre + "0") != 0:
+				notes.append("mid-side tool's encode/decode-only matrix not converted")
+			var bands := false
+			for b: int in [2, 6]:
+				bands = bands or (not off.call(b) and absf(fv.call(b, 0.0)) > 0.5)
+			bands = bands or (not off.call(1) and _hz(fv.call(1, -60.0)) > 30.0)
+			for b: int in [4, 8]:
+				bands = bands or (not off.call(b) and _hz(fv.call(b, 70.0)) < 18000.0)
+			if bands:
+				notes.append("mid-side tool's band filters not converted")
+			if absf(fv.call(11, 0.0)) > 0.01:
+				notes.append("mid-side tool's balance not converted")
+			return all_wet.call(e, name)
+		27:
+			# Spring reverb (chowdsp): size, decay, reflections, damping, spin, chaos, knock, mix. T60 =
+			# 0.5 x 9^(0.95 decay - 0.7 (1 - size^2)); the line 1000 samples + 0.099 size s; the loop's
+			# damping at 4 kHz x 4.5^(1 - damping); spin the allpasses' coefficient.
+			var size := clampf(fv.call(0, 0.5), 0.0, 1.0)
+			var e := {type = "spring", decay_s = clampf(0.5 * pow(9.0, 0.95 * clampf(fv.call(1, 0.5), 0.0, 1.0) - 0.7 * (1.0 - size * size)), 0.2, 10.0),
+				length_ms = clampf(20.833 + 99.0 * size, 10.0, 80.0), tone_hz = clampf(4000.0 * pow(4.5, 1.0 - clampf(fv.call(3, 0.5), 0.0, 1.0)), 500.0, 12000.0),
+				chirp = clampf(0.3 + 0.5 * clampf(fv.call(4, 0.5), 0.0, 1.0), 0.0, 0.85)}
+			if fv.call(5, 0.0) > 0.05 or fv.call(6, 0.0) > 0.5:
+				notes.append("spring reverb's chaos and knock not converted")
+			notes.append("spring reverb approximated")
+			return xfade.call(e, fv.call(7, 0.5), 1.0)
+		28:
+			# Bonsai: gain in, bass boost (dB), bass distort, stereo/mono, bias mode, distortion mode, tape
+			# saturation, noise sensitivity, noise gain, dull, gain out, mix.
+			var boost: float = fv.call(1, 0.0)
+			var e := {type = "bonsai", boost_db = clampf(boost, 0.0, 18.0), harmonics = clampf(fv.call(2, 0.3), 0.0, 1.0),
+				drive_db = clampf(fv.call(0, 0.0) + 12.0 * clampf(fv.call(6, 0.25), 0.0, 1.0), -12.0, 24.0),
+				tone_hz = clampf(20000.0 * pow(2.0, -4.0 * clampf(fv.call(9, 0.0), 0.0, 1.0)), 1000.0, 20000.0),
+				output_db = clampf(fv.call(10, 0.0), -24.0, 24.0)}
+			if boost < 0.0:
+				notes.append("bonsai's bass cut not converted")
+			if fv.call(7, 0.25) > 0.0 and fv.call(8, -12.0) > -48.0:
+				notes.append("bonsai's noise not converted")
+			notes.append("bonsai approximated")
+			return xfade.call(e, fv.call(11, 1.0), 1.0)
+		18:
+			# Chow: threshold (dB), ratio, flip, mix. No drive in Surge's.
+			var thr: float = fv.call(0, -24.0)
+			if thr < -48.0:
+				notes.append("chow threshold below GAK's -48 dB")
+			var e := {type = "chow", threshold_db = clampf(thr, -48.0, 0.0), ratio = clampf(fv.call(1, 10.0), 1.0, 100.0),
+				flip = 1.0 if fv.call(2, 0.0) > 0.5 else 0.0, drive_db = 0.0, tone_hz = 20000.0}
+			return xfade.call(e, fv.call(3, 1.0), 1.0)
+		19:
+			# Exciter (chowdsp): drive, tone (the high-pass at 500 x 20^tone Hz), attack, release, mix
+			# (the wet added to the dry, as GAK's). Drive's gain 8 drive^1.5 0.2^(1 - tone) taken as GAK's
+			# drive over 8.
+			var tone := clampf(fv.call(1, 0.5), 0.0, 1.0)
+			var e := {type = "exciter", freq_hz = clampf(500.0 * pow(20.0, tone), 500.0, 16000.0),
+				drive = clampf(pow(clampf(fv.call(0, 0.5), 0.0, 1.0), 1.5) * pow(0.2, 1.0 - tone), 0.0, 1.0)}
+			var m := clampf(fv.call(4, 0.5), 0.0, 1.0)
+			if is_send:
+				e.dry = 1.0
+				e.wet = m * -send
+			else:
+				e.mix = m
+			notes.append("exciter approximated (its envelope's attack and release not converted)")
+			return e
+		15:
+			# Neuron (chowdsp, a gated recurrent unit; GAK's neuron is a different design): drive (dB),
+			# squash, stability, asymmetry, bias, comb frequency, separation, LFO wave, rate, depth, width,
+			# gain (dB). Fully wet in Surge.
+			var e := {type = "neuron", drive = clampf((fv.call(0, 0.0) + 24.0) / 48.0, 0.0, 1.0), regen = clampf(1.2 * fv.call(2, 0.5), 0.0, 1.2),
+				size_ms = clampf(1000.0 / maxf(_hz(fv.call(5, 70.0)), 1.0), 2.0, 250.0),
+				wobble = 0.0 if off.call(8) else clampf(fv.call(9, 0.0), 0.0, 1.0), wobble_hz = clampf(pow(2.0, fv.call(8, -2.0)), 0.01, 10.0),
+				dry = 0.0, wet = _lin(fv.call(11, 0.0)) * (-send if is_send else 1.0)}
+			if is_send:
+				e.dry = 1.0
+			notes.append("neuron as GAK's neuron (a different design: rough mapping)")
+			return e
+		13:
+			# Ring modulator: carrier shape, frequency (MIDI note), unison detune and voices, the diode's
+			# forward bias and linear region, low cut, high cut, mix.
+			var e := {type = "ring", freq_hz = clampf(440.0 * pow(2.0, (fv.call(1, 60.0) - 69.0) / 12.0), 0.1, 8000.0)}
+			if _i(P, pre + "0") != 0:
+				notes.append("ring modulator carrier shape %d as a sine" % _i(P, pre + "0"))
+			if _i(P, pre + "3", 1) > 1:
+				notes.append("ring modulator unison not converted")
+			if (not off.call(6) and _hz(fv.call(6, -60.0)) > 30.0) or (not off.call(7) and _hz(fv.call(7, 70.0)) < 18000.0):
+				notes.append("ring modulator's filters not converted")
+			notes.append("ring modulator's diode model as plain ring modulation")
+			return xfade.call(e, fv.call(8, 1.0), 1.0)
+		14:
+			# Airwindows: the algorithm (Surge's streamed registry index), then its parameters in order.
+			var idx := _i(P, pre + "0")
+			if idx in AW_NOOP:
+				return {}
+			if not AW_SURGE.has(idx):
+				notes.append("airwindows algorithm %d not converted" % idx)
+				return {}
+			var algo: String = AW_SURGE[idx]
+			var e := {type = "airwindows", name = algo}
+			var names: Array = AKStreamFx.AW_PARAMS[algo]
+			for i in names.size():
+				if P.p.has(pre + str(i + 1)):
+					e[AKStreamFx.AW_LETTERS[i]] = clampf(fv.call(i + 1, 0.0), 0.0, 1.0)
+			return all_wet.call(e, "airwindows")
+	notes.append("effect %s not converted" % name)
 	return {}
 
 

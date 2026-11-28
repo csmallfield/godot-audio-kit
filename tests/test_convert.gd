@@ -7,6 +7,7 @@
 extends RefCounted
 
 const HELM := "res://tools/patch_convert/helm.gd"
+const SURGE := "res://tools/patch_convert/surge.gd"
 
 
 func _finite(patch: AKPatch, frames := 9600) -> String:
@@ -90,3 +91,193 @@ func test_helm_formant() -> String:
 		if e != "":
 			return "%s: %s" % [s.params, e]
 	return ""
+
+
+## A Surge patch as the XML Surge saves (what the converter reads as patch_xml): params {name: value
+## or [value, {attribute: value}]}, routings {name: [[source id, depth], ...]}.
+func _surge(params: Dictionary, routings := {}) -> Dictionary:
+	var base := {a_osc1_type = 0, a_level_o1 = 1.0, a_volume = 0.890899, volume = 0.0, a_filter1_type = 0, a_filter2_type = 0,
+		a_env1_attack = -8.0, a_env1_decay = 0.0, a_env1_sustain = 1.0, a_env1_release = -5.0}
+	base.merge(params, true)
+	var x := "<?xml version=\"1.0\"?>\n<patch revision=\"21\"><parameters>"
+	for k: String in base:
+		var v: Variant = base[k]
+		var attrs := {}
+		if v is Array:
+			attrs = v[1]
+			v = v[0]
+		x += "<%s type=\"2\" value=\"%s\"" % [k, str(v)]
+		for a: String in attrs:
+			x += " %s=\"%s\"" % [a, attrs[a]]
+		var rs: Array = routings.get(k, [])
+		if rs.is_empty():
+			x += " />"
+		else:
+			x += ">"
+			for r: Array in rs:
+				x += "<modrouting source=\"%d\" depth=\"%s\" muted=\"0\" source_index=\"0\" source_scene=\"0\" />" % [r[0], str(r[1])]
+			x += "</%s>" % k
+	x += "</parameters></patch>"
+	return {name = "t", patch_xml = x}
+
+
+func _fx_of(p: AKPatch, type: String) -> Dictionary:
+	for e: Dictionary in p.effects:
+		if e.type == type:
+			return e
+	return {}
+
+
+## Surge's string oscillator as the note-tuned comb with damping, excited by a one-period burst.
+func test_surge_string() -> String:
+	var S = load(SURGE)
+	if int(S.VERSION) < 3:
+		return "surge.gd VERSION should be bumped past 2"
+	# Burst noise, decay 0.5 (feedback 0.96875), stiffness -0.5 key tracked, balance -1 (string 1 only).
+	var c := _surge({a_osc1_type = 9, a_osc1_param0 = 0, a_osc1_param1 = 1.0, a_osc1_param2 = 0.5, a_osc1_param3 = 0.5,
+		a_osc1_param5 = -1.0, a_osc1_param6 = [-0.5, {deform_type = "128"}]})
+	var p: AKPatch = S.convert(c)
+	if p.comb.is_empty() or absf(float(p.comb.feedback) - 0.96875) > 1e-6 or float(p.comb.get("damp_track", 0.0)) != 1.0 \
+			or absf(float(p.comb.damp_hz) - 3520.0 * pow(2.0, -20.0 / 12.0)) > 0.01 or p.comb.has("cents"):
+		return "string as a comb: %s" % [p.comb]
+	var o: Dictionary = p.oscillators[0]
+	if o.shape != "noise" or int(o.get("level_env", 0)) < 3:
+		return "the exciter should be a noise burst on its own envelope: %s" % [o]
+	var env: Dictionary = p.env3 if int(o.level_env) == 3 else p.envelopes[int(o.level_env) - 4]
+	if int(env.get("sustain", 0)) != -1 or float(env.get("time_key", 0.0)) != 1.0:
+		return "the burst envelope should be a key-scaled one-shot: %s" % [env]
+	var cav: Array = S.caveats(c)
+	if cav.any(func(t: String) -> bool: return t.contains("string approximated as a saw")):
+		return "the string isn't approximated as a saw any more: %s" % [cav]
+	if not cav.any(func(t: String) -> bool: return t.contains("damped note-tuned comb")):
+		return "the comb approximation should be listed: %s" % [cav]
+	# The comb rings past the one-period burst: still sounding 0.1 s in.
+	var b := AKSynth.render_events(p.compile(), [[0, AKSynth.E_ON, 60.0, 0.8], [24000, AKSynth.E_OFF, 60.0, 0.0]], 24000, 48000)
+	var late := 0.0
+	for i in range(4800, 9600):
+		late = maxf(late, absf(b.l[i]))
+	if late < 1e-3:
+		return "the string should ring after its burst (peak %s from 0.1 s)" % late
+	# Fixed stiffness, decay 1 (feedback 1: held at 0.99, listed), balance 0 (two strings: detune, listed).
+	var c2 := _surge({a_osc1_type = 9, a_osc1_param2 = 1.0, a_osc1_param3 = 1.0, a_osc1_param4 = 0.1, a_osc1_param5 = 0.0,
+		a_osc1_param6 = [-1.0, {deform_type = "64"}]})
+	var p2: AKPatch = S.convert(c2)
+	if absf(float(p2.comb.feedback) - 0.99) > 1e-9 or float(p2.comb.get("damp_track", 0.0)) != 0.0 \
+			or absf(float(p2.comb.damp_hz) - 110.0 * pow(2.0, 10.0 / 12.0)) > 0.01 or absf(float(p2.comb.cents) - 5.0) > 1e-6:
+		return "fixed stiffness, full decay: %s" % [p2.comb]
+	var cav2: Array = S.caveats(c2)
+	if not cav2.any(func(t: String) -> bool: return t.contains("held at GAK's comb feedback 0.99")) \
+			or not cav2.any(func(t: String) -> bool: return t.contains("two lines as one comb")):
+		return "held feedback and two strings should be listed: %s" % [cav2]
+	# With another oscillator into the filter it stays a saw (one comb per voice), and says why.
+	var c3 := _surge({a_osc1_type = 9, a_osc2_type = 0, a_level_o2 = 0.5})
+	var p3: AKPatch = S.convert(c3)
+	if not p3.comb.is_empty() or not S.caveats(c3).any(func(t: String) -> bool: return t.contains("one comb per voice")):
+		return "string beside another oscillator: %s / %s" % [p3.comb, S.caveats(c3)]
+	# A decay row becomes a comb.feedback row.
+	var c4 := _surge({a_osc1_type = 9, a_osc1_param2 = 0.5, a_osc1_param5 = -1.0}, {a_osc1_param2 = [[6, 0.2]]})
+	var r4 := _rows(S.convert(c4))
+	if absf(r4.get("mod_wheel>comb.feedback", 0.0) - 0.2 * 0.0625) > 1e-9:
+		return "decay row: %s" % [r4]
+	for cc: Dictionary in [c, c2, c4]:
+		var e := _finite(S.convert(cc))
+		if e != "":
+			return e
+	return ""
+
+
+## Each Surge effect GAK lacked becomes its GAK effect, with the keys from Surge's parameter layout.
+func test_surge_effects() -> String:
+	var S = load(SURGE)
+	# [surge type, {param index: value or [value, attrs]}, gak type, {key: expected}]
+	var cases := [
+		[7, {0: 5.0, 1: -1.0, 3: 0.5, 4: 1.0}, "freqshift", {shift_hz = 50.0, stereo = 1.0, feedback = 0.125}],
+		[4, {0: 1.0, 3: 0.5, 7: 0.5}, "rotary", {speed = 1.0, horn_hz = 2.0, drum_hz = 1.0, dry = 0.5, wet = 0.5}],
+		[8, {0: 3.0, 2: 1.5, 3: 0.2, 4: -12.0, 7: -2.0}, "conditioner", {bass_db = 3.0, width = 1.5, balance = 0.2, threshold_db = -15.0, output_db = 10.0}],
+		[16, {0: 6.0, 10: -3.0, 11: 2.0}, "geq", {band1_db = 6.0, band11_db = -3.0, output_db = 2.0}],
+		[17, {0: 0.0, 2: 1.0, 10: -6.0, 11: 1.0}, "resonator", {freq1_hz = 440.0, gain1_db = 0.0, output_db = -6.0}],
+		[19, {0: 1.0, 1: 1.0, 4: 0.25}, "exciter", {freq_hz = 10000.0, drive = 1.0, mix = 0.25}],
+		[20, {1: -1.0, 3: 2.0, 5: 4, 6: 20.0, 10: 0.5}, "ensemble", {slow_hz = 0.5, fast_hz = 4.0, center_ms = 25.6, dry = 0.5, wet = 0.5}],
+		[21, {0: 0.5, 1: 0.0, 2: 7.0, 3: 12.0, 4: 0.9}, "combulator", {tune_hz = 440.0, offset2 = 7.0, offset3 = 12.0, resonance = 0.9, noise = 0.5}],
+		[22, {2: 0.3, 3: 0.6, 4: 12.0, 5: 0.0, 6: 1.0, 8: 1.0, 11: 0.6}, "granular", {position = 0.3, size = 0.6, pitch = 12.0, density = 0.5, texture = 1.0, freeze = 1.0, dry = 0.4, wet = 0.5}],
+		[23, {0: 0.5, 11: 0.8}, "tape", {drive_db = 6.0, wow = 0.0, flutter = 0.0, dry = 0.2, wet = 0.8}],
+		[24, {0: -30.0, 4: 12.0, 7: 1.0}, "treemonster", {threshold_db = -30.0, pitch = 12.0}],
+		[25, {2: 2, 3: 0.25, 4: 12.0, 7: -3.0, 8: 1.0}, "waveshaper", {curve = "hard", bias = 0.25, drive_db = 12.0, output_db = -3.0}],
+		[26, {9: -6.0, 10: 3.0, 5: [12.0, {deactivated = "0"}]}, "midside", {mid_db = -6.0, side_db = 3.0, side_hp_hz = 880.0}],
+		[27, {0: 1.0, 1: 1.0, 3: 1.0, 4: 1.0, 7: 0.4}, "spring", {decay_s = 0.5 * pow(9.0, 0.95), length_ms = 80.0, tone_hz = 4000.0, chirp = 0.8, dry = 0.6, wet = 0.4}],
+		[28, {0: 3.0, 1: 6.0, 6: 0.5, 10: -1.0}, "bonsai", {boost_db = 6.0, drive_db = 9.0, output_db = -1.0}],
+		[18, {0: -20.0, 1: 5.0, 2: 1.0, 3: 0.7}, "chow", {threshold_db = -20.0, ratio = 5.0, flip = 1.0, dry = 0.3, wet = 0.7}],
+		[15, {0: 0.0, 11: 0.0}, "neuron", {drive = 0.5, dry = 0.0, wet = 1.0}],
+		[13, {1: 69.0, 8: 1.0}, "ring", {freq_hz = 440.0, dry = 0.0, wet = 1.0}],
+		[14, {0: 29, 1: 0.6, 4: 0.8}, "airwindows", {name = "density", a = 0.6, d = 0.8}],
+		[14, {0: 46, 1: 0.3}, "airwindows", {name = "capacitor", a = 0.3}],
+		[14, {0: 43}, "airwindows", {name = "air"}],
+		[14, {0: 42}, "airwindows", {name = "totape6"}],
+		[14, {0: 49}, "airwindows", {name = "galactic"}],
+	]
+	for cs: Array in cases:
+		var prm := {fx1_type = cs[0]}
+		for i: int in cs[1]:
+			prm["fx1_p%d" % i] = cs[1][i]
+		var c := _surge(prm)
+		var p: AKPatch = S.convert(c)
+		var e := _fx_of(p, cs[2])
+		if e.is_empty():
+			return "Surge fx %d should become %s: %s (caveats %s)" % [cs[0], cs[2], p.effects, S.caveats(c)]
+		for k: String in cs[3]:
+			var want: Variant = cs[3][k]
+			if want is String:
+				if String(e.get(k, "")) != want:
+					return "%s.%s: %s, want %s (%s)" % [cs[2], k, e.get(k), want, e]
+			elif not e.has(k) or absf(float(e[k]) - float(want)) > 1e-3 * maxf(1.0, absf(float(want))):
+				return "%s.%s: %s, want %s (%s)" % [cs[2], k, e.get(k), want, e]
+		var name: String = S.FX_NAMES[cs[0]]
+		if S.caveats(c).any(func(t: String) -> bool: return t == "effect %s not converted" % name):
+			return "%s still listed as not converted" % name
+		var err := _finite(p)
+		if err != "":
+			return "%s: %s" % [cs[2], err]
+	# The NoOp Airwindows slots pass the signal (no effect, no caveat); others are listed.
+	var nop := _surge({fx1_type = 14, fx1_p0 = 57})
+	if _fx_of(S.convert(nop), "airwindows").size() > 0 or S.caveats(nop).any(func(t: String) -> bool: return t.contains("airwindows")):
+		return "airwindows NoOp (was Tube) should pass with no caveat"
+	var other := _surge({fx1_type = 14, fx1_p0 = 3})
+	if not S.caveats(other).any(func(t: String) -> bool: return t.contains("airwindows algorithm 3 not converted")):
+		return "an airwindows algorithm GAK lacks should be listed: %s" % [S.caveats(other)]
+	# Vocoder still not converted, and listed.
+	var voc := _surge({fx1_type = 10})
+	if not S.caveats(voc).any(func(t: String) -> bool: return t == "effect vocoder not converted"):
+		return "vocoder should stay listed: %s" % [S.caveats(voc)]
+	return ""
+
+
+## Routings onto effect parameters become fxN.key rows (formerly "effect parameters" caveats).
+func test_surge_effect_modulation() -> String:
+	var S = load(SURGE)
+	# Frequency shifter's shift (x 10 Hz) by the mod wheel, depth 2: +20 Hz on fx1.shift_hz (no low cut).
+	var c := _surge({fx1_type = 7, fx1_p0 = 1.0, fx1_p4 = 1.0, a_lowcut = [-72.0, {deactivated = "1"}]}, {fx1_p0 = [[6, 2.0]]})
+	var p: AKPatch = S.convert(c)
+	var rows := _rows(p)
+	var gi := 0
+	for i in p.effects.size():
+		if p.effects[i].type == "freqshift":
+			gi = i + 1
+	if gi == 0 or absf(rows.get("mod_wheel>fx%d.shift_hz" % gi, 0.0) - 20.0) > 1e-6:
+		return "mod wheel on the shift should be a fx%d.shift_hz row of 20: %s" % [gi, rows]
+	if S.caveats(c).any(func(t: String) -> bool: return t.contains("effect parameters") or t.contains("modulation of fx")):
+		return "the effect modulation is converted: %s" % [S.caveats(c)]
+	# A bipolar LFO on the reverb-free rotary's horn rate (log2 Hz): octaves on a log key, so 0.5 x 2 x the depth.
+	var c2 := _surge({fx1_type = 4, fx1_p0 = 1.0, a_lfo0_shape = 0, a_lfo0_rate = 0.0, a_lfo0_magnitude = 1.0}, {fx1_p0 = [[17, 0.5]]})
+	var r2 := _rows(S.convert(c2))
+	var found := false
+	for k: String in r2:
+		if k.begins_with("lfo1>fx") and k.ends_with(".horn_hz") and absf(r2[k] - 0.5) < 1e-3:
+			found = true
+	if not found:
+		return "lfo on the rotary's horn rate: %s (%s)" % [r2, S.caveats(c2)]
+	# A routing to a parameter with no GAK setting is listed.
+	var c3 := _surge({fx1_type = 23, fx1_p8 = 0.5, fx1_p9 = 0.5}, {fx1_p9 = [[6, 0.3]]})
+	if not S.caveats(c3).any(func(t: String) -> bool: return t.contains("modulation of fx1 (tape) parameter 10 not converted")):
+		return "an unmatched effect routing should be listed: %s" % [S.caveats(c3)]
+	var e := _finite(p)
+	return e
