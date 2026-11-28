@@ -198,8 +198,9 @@ const DRUM_TRIM_DB := {"kick": -3.0, "snare": -3.0, "rim": -8.0, "clap": 0.0, "h
 ## Programs with their own patch (batch 1: the families synthesis does best).
 const REBUILT: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
 	27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51,
-	52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 80, 81, 82, 83, 84,
-	85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103]
+	52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76,
+	77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
+	101, 102, 103]
 
 ## Levels so one C4 note (velocity 1, held 1.5 s) of each program patch peaks near -6 dBFS
 ## (measured by tools/measure_levels.gd; BALANCE_DB is added on top).
@@ -210,9 +211,10 @@ const PROGRAM_TRIM_DB := {0: -6.2, 1: -8.0, 2: -6.5, 3: -10.0, 4: -9.0, 5: -5.3,
 	40: -4.4, 41: -4.5, 42: -2.1, 43: -1.6, 44: -9.6, 45: -0.6, 46: -2.4, 47: -9.0, 48: -6.0, 49: -3.7,
 	50: -7.4, 51: -5.1, 52: 9.9, 53: 8.3, 54: 4.4, 55: -6.8, 56: -5.5, 57: -6.4, 58: -4.7, 59: 10.0,
 	60: -5.9, 61: -9.0, 62: -0.9, 63: -6.2, 64: -2.1, 65: -2.6, 66: -1.9, 67: -4.4, 68: -3.1, 69: -3.7,
-	70: -2.0, 71: -3.1, 80: -7.0, 81: -0.9, 82: -2.7, 83: -5.6, 84: 1.4, 85: 11.2, 86: -4.3, 87: -3.8,
-	88: -3.2, 89: -2.8, 90: -2.2, 91: 14.8, 92: -5.2, 93: -1.5, 94: 5.2, 95: 0.5, 96: -7.0, 97: -7.4,
-	98: -4.8, 99: 3.2, 100: -0.8, 101: 10.1, 102: 0.8, 103: -0.6}
+	70: -2.0, 71: -3.1, 72: -4.1, 73: -2.1, 74: -4.1, 75: -5.7, 76: -3.0, 77: -6.0, 78: -4.2, 79: -1.9,
+	80: -7.0, 81: -0.9, 82: -2.7, 83: -5.6, 84: 1.4, 85: 11.2, 86: -4.3, 87: -3.8, 88: -3.2, 89: -2.8,
+	90: -2.2, 91: 14.8, 92: -5.2, 93: -1.5, 94: 5.2, 95: 0.5, 96: -7.0, 97: -7.4, 98: -4.8, 99: 3.2,
+	100: -0.8, 101: 10.1, 102: 0.8, 103: -0.6}
 
 ## The balance pass, on top of the -6 dBFS peak convention: each program played in a phrase for its
 ## role (a held four-note chord for pads, strings, organs, brass and effects, a melody for the rest)
@@ -225,9 +227,9 @@ const BALANCE_DB := {0: 1.0, 1: 2.0, 2: 3.5, 3: 3.5, 4: 2.0, 5: 2.0, 6: 4.0, 7: 
 	36: 5.0, 37: 3.5, 38: 3.5, 39: 3.5, 42: -2.5, 43: -2.0, 44: 3.0, 45: 5.0, 46: 2.0, 47: 1.0,
 	48: 2.0, 49: 1.5, 50: 2.0, 51: 2.0, 52: 3.0, 53: -2.0, 54: 2.5, 55: 4.0, 56: -2.0, 57: -1.0,
 	58: -3.5, 59: -6.0, 61: 2.0, 62: -1.0, 63: -2.0, 64: 3.0, 65: 2.0, 66: 2.0, 67: 3.0, 68: 2.0,
-	69: 2.0, 71: -1.0, 80: -1.5, 82: 1.5, 83: -1.0, 84: -2.0, 85: -3.5, 86: 2.0, 87: 2.0, 88: 0.5,
-	89: 1.0, 90: -1.0, 91: -3.0, 92: 2.0, 94: -1.5, 95: -1.0, 96: 2.0, 97: 1.0, 98: -0.5, 99: -2.0,
-	100: 0.5, 101: -2.0, 102: -0.5, 103: 1.0}
+	69: 2.0, 71: -1.0, 73: -1.0, 75: 1.0, 77: 1.0, 79: -1.0, 80: -1.5, 82: 1.5, 83: -1.0, 84: -2.0,
+	85: -3.5, 86: 2.0, 87: 2.0, 88: 0.5, 89: 1.0, 90: -1.0, 91: -3.0, 92: 2.0, 94: -1.5, 95: -1.0,
+	96: 2.0, 97: 1.0, 98: -0.5, 99: -2.0, 100: 0.5, 101: -2.0, 102: -0.5, 103: 1.0}
 
 
 ## Whether `program` has its own patch (else it plays its family's).
@@ -280,6 +282,8 @@ static func _program(program: int) -> AKPatch:
 		# ---- solo brass (family 7), reeds (family 8)
 		56, 57, 58, 59, 60: return _solo_brass(program)
 		64, 65, 66, 67, 68, 69, 70, 71: return _reeds(program)
+		# ---- pipes (family 9)
+		72, 73, 74, 75, 76, 77, 78, 79: return _pipes(program)
 		# ---- electric pianos (family 0)
 		4: return _epiano({body_fm = 0.9, tine_fm = 1.1, tine_ratio = 14.0, bark = 0.45, trem = 0.35, chorus = 0.0, drive = 0.35, decay_s = 4.5, warmth_hz = 4200.0})
 		5: return _epiano({body_fm = 1.5, tine_fm = 2.4, tine_ratio = 14.0, bark = 0.2, trem = 0.0, chorus = 0.35, drive = 0.0, decay_s = 3.2, warmth_hz = 0.0, bell = 0.2})
@@ -1644,6 +1648,57 @@ static func _reeds(program: int) -> AKPatch:
 		69: return _woodwind({reed = "double", width = 0.2, cutoff = 2100.0, body = [900.0, 2300.0, 3800.0], breath = 0.022, vib = 0.07, vib_hz = 5.4, scoop = -0.2, body_mix = 0.55})
 		70: return _woodwind({reed = "double", width = 0.22, cutoff = 1300.0, body = [480.0, 1150.0, 2600.0], breath = 0.025, vib = 0.05, vib_hz = 5.0, scoop = -0.2, body_mix = 0.55, release = 0.12})
 		71: return _woodwind({reed = "clarinet", cutoff = 1800.0, body = [1500.0, 3000.0, 4500.0], breath = 0.025, vib = 0.0, scoop = -0.15, body_mix = 0.25})
+	return null
+
+
+## Pipe model (72-79): an edge tone (a sine, a little triangle for the odd harmonics, an octave
+## overblown harder with velocity) around the filters, breath noise pitched by a comb tuned to the
+## note (the air column ringing), a chiff at each note (a noise puff and a high blip), an amplitude
+## and pitch vibrato delayed and deepened by the mod wheel, a scoop where the player bends in.
+static func _flute(o: Dictionary) -> AKPatch:
+	var semis := float(o.get("semis", 0.0))
+	var p := _new([{shape = "sine", level = 0.55, semitones = semis, filter = "none"},
+		{shape = "triangle", level = float(o.get("tri", 0.1)), semitones = semis, filter = "none"},
+		{shape = "sine", level = float(o.get("oct", 0.08)), semitones = semis + 12.0, filter = "none", velocity_sens = 1.0},
+		{shape = "noise", color = "pink", level = float(o.get("breath", 0.05)) * 0.5},
+		{shape = "noise", level = float(o.get("chiff", 0.15)), level_env = 3, velocity_sens = 0.8},
+		{shape = "sine", level = float(o.get("chiff", 0.15)) * 0.3, semitones = semis + 19.0, level_env = 3, filter = "none", drift = 0.0}],
+		{type = "lowpass", cutoff_hz = float(o.get("cutoff", 4000.0)), q = 0.7},
+		{attack_s = float(o.get("attack", 0.05)), decay_s = 0.3, sustain = 0.9, release_s = float(o.get("release", 0.12))})
+	# The comb lifts a steady input by up to 1 / (1 - feedback) at the harmonics: breath levels are low.
+	p.comb = {semitones = semis, feedback = float(o.get("comb", 0.85)), damp_hz = 2500.0, damp_track = 1.0}
+	p.env3 = {attack_s = 0.0, decay_s = float(o.get("chiff_s", 0.035)), sustain = 0.0, release_s = 0.03, curve = "exp"}
+	p.mods = [{source = "key", dest = "cutoff", amount = 0.7}, {source = "velocity", dest = "cutoff", amount = 0.8},
+		{source = "aftertouch", dest = "osc3.level", amount = 0.1}]
+	var scoop := float(o.get("scoop", 0.0))
+	if scoop != 0.0:
+		p.env2 = {attack_s = 0.0, decay_s = float(o.get("scoop_s", 0.05)), sustain = 0.0, release_s = 0.05, curve = "exp"}
+		p.mods.append({source = "env2", dest = "pitch", amount = scoop})
+	_vibrato(p, float(o.get("vib_hz", 5.0)), float(o.get("vib", 0.08)) * 0.5, float(o.get("vib_delay", 0.4)), 0.25)
+	p.mods.append({source = "lfo1", dest = "amp", amount = float(o.get("vib", 0.08))})
+	p.mods.append({source = "lfo1", via = "mod_wheel", dest = "amp", amount = 0.12})
+	if o.has("flutter"):
+		# Muraiki: breath bursts, the air roughening at random.
+		p.lfo2 = {shape = "smooth", rate_hz = 6.0}
+		p.mods.append({source = "lfo2", dest = "osc4.level", amount = float(o.flutter)})
+	p.drift = {cents = 2.0, rate_hz = 0.4}
+	p.velocity_sens = 0.5
+	p.polyphony = 8
+	p.effects = [{type = "eq", low_db = -1.0, low_hz = 150.0, high_db = float(o.get("air", 0.0)), high_hz = 7000.0}, _rev(float(o.get("room", 0.2)), 0.75, 15.0)]
+	p.category = "woodwind"
+	return p
+
+
+static func _pipes(program: int) -> AKPatch:
+	match program:
+		72: return _flute({semis = 12.0, tri = 0.15, oct = 0.05, breath = 0.04, chiff = 0.22, vib = 0.08, vib_hz = 5.4, cutoff = 7000.0, air = 1.5})
+		73: return _flute({tri = 0.12, oct = 0.1, breath = 0.05, chiff = 0.15, vib = 0.1})
+		74: return _flute({tri = 0.22, oct = 0.15, breath = 0.03, chiff = 0.35, chiff_s = 0.025, vib = 0.0, attack = 0.03})
+		75: return _flute({tri = 0.04, oct = 0.04, breath = 0.13, comb = 0.95, chiff = 0.4, chiff_s = 0.05, vib = 0.06, attack = 0.03, scoop = 0.3, scoop_s = 0.08, room = 0.25})
+		76: return _flute({tri = 0.0, oct = 0.0, breath = 0.16, comb = -0.95, chiff = 0.1, vib = 0.0, attack = 0.12, cutoff = 1500.0, release = 0.2, room = 0.18})
+		77: return _flute({tri = 0.08, oct = 0.06, breath = 0.14, chiff = 0.3, chiff_s = 0.05, vib = 0.12, vib_hz = 4.5, vib_delay = 0.6, scoop = -1.0, scoop_s = 0.2, flutter = 0.08, room = 0.28})
+		78: return _flute({semis = 12.0, tri = 0.2, oct = 0.08, breath = 0.03, chiff = 0.2, vib = 0.05, vib_hz = 6.0, scoop = -0.5, scoop_s = 0.03, cutoff = 6000.0})
+		79: return _flute({tri = 0.0, oct = 0.02, breath = 0.04, chiff = 0.08, vib = 0.06, cutoff = 2500.0, attack = 0.06, room = 0.22})
 	return null
 
 

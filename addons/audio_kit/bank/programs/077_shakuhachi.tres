@@ -1,0 +1,140 @@
+[gd_resource type="Resource" script_class="AKPatch" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_u051t"]
+
+[resource]
+resource_name = "gm_077_shakuhachi"
+script = ExtResource("1_u051t")
+category = "woodwind"
+oscillators = Array[Dictionary]([{
+&"filter": "none",
+&"level": 0.55,
+&"semitones": 0.0,
+&"shape": "sine"
+}, {
+&"filter": "none",
+&"level": 0.08,
+&"semitones": 0.0,
+&"shape": "triangle"
+}, {
+&"filter": "none",
+&"level": 0.06,
+&"semitones": 12.0,
+&"shape": "sine",
+&"velocity_sens": 1.0
+}, {
+&"color": "pink",
+&"level": 0.07,
+&"shape": "noise"
+}, {
+&"level": 0.3,
+&"level_env": 3,
+&"shape": "noise",
+&"velocity_sens": 0.8
+}, {
+&"drift": 0.0,
+&"filter": "none",
+&"level": 0.09,
+&"level_env": 3,
+&"semitones": 19.0,
+&"shape": "sine"
+}])
+filter = {
+&"cutoff_hz": 4000.0,
+&"q": 0.7,
+&"type": "lowpass"
+}
+amp_env = {
+&"attack_s": 0.05,
+&"decay_s": 0.3,
+&"release_s": 0.12,
+&"sustain": 0.9
+}
+env2 = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.2,
+&"release_s": 0.05,
+&"sustain": 0.0
+}
+env3 = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.05,
+&"release_s": 0.03,
+&"sustain": 0.0
+}
+lfo1 = {
+&"delay_s": 0.6,
+&"rate_hz": 4.5,
+&"shape": "sine"
+}
+lfo2 = {
+&"rate_hz": 6.0,
+&"shape": "smooth"
+}
+comb = {
+&"damp_hz": 2500.0,
+&"damp_track": 1.0,
+&"feedback": 0.85,
+&"semitones": 0.0
+}
+drift = {
+&"cents": 2.0,
+&"rate_hz": 0.4
+}
+mods = Array[Dictionary]([{
+&"amount": 0.7,
+&"dest": "cutoff",
+&"source": "key"
+}, {
+&"amount": 0.8,
+&"dest": "cutoff",
+&"source": "velocity"
+}, {
+&"amount": 0.1,
+&"dest": "osc3.level",
+&"source": "aftertouch"
+}, {
+&"amount": -1.0,
+&"dest": "pitch",
+&"source": "env2"
+}, {
+&"amount": 0.06,
+&"dest": "pitch",
+&"source": "lfo1"
+}, {
+&"amount": 0.25,
+&"dest": "pitch",
+&"source": "lfo1",
+&"via": "mod_wheel"
+}, {
+&"amount": 0.12,
+&"dest": "amp",
+&"source": "lfo1"
+}, {
+&"amount": 0.12,
+&"dest": "amp",
+&"source": "lfo1",
+&"via": "mod_wheel"
+}, {
+&"amount": 0.08,
+&"dest": "osc4.level",
+&"source": "lfo2"
+}])
+gain_db = -5.0
+seed = 77
+effects = Array[Dictionary]([{
+&"high_db": 0.0,
+&"high_hz": 7000.0,
+&"low_db": -1.0,
+&"low_hz": 150.0,
+&"type": "eq"
+}, {
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.28,
+&"predelay_ms": 15.0,
+&"room": 0.75,
+&"type": "reverb"
+}])
