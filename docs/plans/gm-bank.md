@@ -18,8 +18,8 @@ Goal: replace the starter bank (one patch per General MIDI family) with an origi
 | Piano | 0–3 acoustic, 4–5 electric, 6 harpsichord, 7 clavinet | `_piano` (0–3, 6, 7), `_epiano` (4–5) | done (4–5 batch 1, the rest batch 2) |
 | Chromatic percussion | 8–15 | `_mallet` | done (batch 2) |
 | Organ | 16–19 tonewheel and pipe, 20–23 free reeds | `_organ`, `_reed` | done (batch 1) |
-| Guitar | 24–31 | – | next (the comb, now up to 0.9999) |
-| Bass | 32–37 acoustic and electric, 38–39 synth | `_synth_bass` for 38–39 | 38, 39 done (batch 1); 32–37 next |
+| Guitar | 24–31 | `_string` (`_guitar`) | done (batch 2) |
+| Bass | 32–37 acoustic and electric, 38–39 synth | `_string` (`_bass`) for 32–37, `_synth_bass` for 38–39 | done (38–39 batch 1, 32–37 batch 2) |
 | Strings | 40–47 | – | next |
 | Ensemble | 48–51 strings, 52–55 voices and hit | `_strings` for 48–51 | 48–51 done (batch 1); 52–55 next |
 | Brass | 56–60 solo, 61 section, 62–63 synth | `_brass` for 61–63 | 61–63 done (batch 1); 56–60 next |
@@ -108,8 +108,24 @@ Programs here are committed family by family; Chris listens before anything is m
 | 13 Xylophone | Hard wood tuned to the twelfth (1:3) an octave up, hard mallets, short and dry |
 | 14 Tubular Bells | A tube's modes ((2n+1)² series) placed so modes 4–6 give the key as their virtual pitch (the strike note), long and metallic |
 | 15 Dulcimer | A hammer's burst into a note-tuned comb at 0.9975 plus a partials bank 7 cents off (the course's other string beating), chorus |
+| 24 Acoustic Guitar (nylon) | `_string`: a triangle pluck into a comb at 0.998 damped at 2.6 kHz, a soft finger click, a fret squeak at the key-up, a warm body (resonator at 98/200/420 Hz), a room |
+| 25 Acoustic Guitar (steel) | A saw pluck, comb at 0.9988 damped at 5.5 kHz (bright, long), a pick click, a bigger body with a presence lift |
+| 26 Electric Guitar (jazz) | Dark neck pickup (low-pass 2.2 kHz, comb damped at 2.2 kHz), a warm tape-saturated amp |
+| 27 Electric Guitar (clean) | Single coil: bright comb, chorus and a spring reverb |
+| 28 Electric Guitar (muted) | Palm mute: comb at 0.993 damped at 2 kHz, a 0.8 s decay, the pick up front, a mid lift |
+| 29 Overdriven Guitar | The comb at 0.9993 with a sustain into a soft-clipping tube stage, tape, a cabinet EQ |
+| 30 Distortion Guitar | Comb at 0.9995 into a lopsided fuzz (chow) and a hard clipper, a scooped cabinet |
+| 31 Guitar Harmonics | Touched nodes: a partials bank (1, 1.5, 2, 3) an octave up, ringing; chorus, a dotted echo, a hall |
+| 32 Acoustic Bass | Upright: a triangle finger pluck into a comb at 0.996 damped at 1.1 kHz, a thump, a woody body, a sine under the string, a quick fall |
+| 33 Electric Bass (finger) | Comb at 0.998 damped at 1.8 kHz, a sustaining sine under it, a little sustain |
+| 34 Electric Bass (pick) | Brighter (3.8 kHz damping), a clack on each note |
+| 35 Fretless Bass | Legato with glides, a 0.6-semitone slide into each note, darker and singing |
+| 36 Slap Bass 1 | A thumb slap: bright comb (6 kHz), velocity much brighter, a thump, an exciter, a smile EQ |
+| 37 Slap Bass 2 | Popped: a pulse pluck, brighter still (8 kHz), more click and exciter |
 
 Shared in batch 2: every program gets a velocity-brought upper layer or a velocity → brightness row (`comb.damp` for combs, `cutoff` elsewhere); mallet percussion's mod wheel is a softer mallet (darker), except the vibraphone's motor. Comb excitations use `_burst`, a one-shot stages envelope with `time_key` 0.8, so a low string gets a pluck about as long as a fixed share of its period (full and loud) and a high string a tick; without it high comb notes came out 15 dB louder than low ones. Key-up layers are sample layers on a `trigger = "release"` envelope (`_keyup`), checked by `test_bank_key_up_layers`.
+
+The plucked strings (`_string`) excite their comb with `_pluck`: the wave fades over about one period of the note (`time_key` 1), so the loop takes in one cycle of a saw (or triangle, pulse) and rings it as a string wave. Every plucked program's mod wheel is vibrato; velocity brightens the string (`comb.damp`). The overdriven and distortion guitars' levels are set by their amp's output stage (`output_db`) rather than `PROGRAM_TRIM_DB`, which only changes how hard they're driven (their trims stay 0; `measure_levels.gd` suggests the remainder in dB to take off `output_db`). Compressors were tried on the plucks and taken out: their attack lets the pluck's first peak through while squashing the body, which made the peak-to-loudness gap worse.
 
 Engine fix made on the way: `AKPatch.tail_s()` multiplied a stages amp envelope's `release_s` tail by its `time_key`/`time_velocity` worst case although the engine doesn't scale `release_s`; a mallet's 1.5 s release made 42 s render tails. It now returns 5 × `release_s` there.
 
@@ -117,7 +133,8 @@ Engine fix made on the way: `AKPatch.tail_s()` multiplied a stages amp envelope'
 
 - CPU (native, `gm_listen.gd`): acoustic pianos about 0.8% a voice (the partial banks; held still, no drift, since moving partials cost a third more), the comb instruments 0.5–0.9%, mallets 0.3–0.7%. Pianos have polyphony 24 for the sustain pedal.
 - Levels: every program's C4 within the test window. Comb instruments have key levels flattening what's left of their keyboard slope. Transient-heavy sounds (harpsichord, clavinet, electric grand, honky-tonk) read quiet by loudness at the same peak and carry +3.5 to +4 balance trims; marimba +2, xylophone +3.
-- For Chris's ears: the piano's hammer knock and damper levels, the honky-tonk's detune (13 cents), the harpsichord's brightness, the clavinet's wah range, the tubular bells' strike pitch, the music box wobble.
+- Guitars and basses: 0.5–0.9% a voice (a comb, two bursts and the layers). Plucks read quiet by loudness at the same peak (and K-weighting reads bass low), so the plucked guitars carry +1 to +5 balance, the basses +3.5 to +5; a strummed six-note guitar chord peaks 7–10 dB over one note.
+- For Chris's ears: the guitar bodies, the fret squeaks (level), the distortion guitar's fuzz, the fretless slide, the slaps; the piano's hammer knock and damper levels, the honky-tonk's detune (13 cents), the harpsichord's brightness, the clavinet's wah range, the tubular bells' strike pitch, the music box wobble.
 
 ## Next
 

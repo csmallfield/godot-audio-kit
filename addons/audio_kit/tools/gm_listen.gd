@@ -201,7 +201,7 @@ static func _guitar_phrase(program: int) -> Array:
 		notes.append({time_s = t, note = k, length_s = 0.24, velocity = 0.7})
 		t += 0.25
 	notes.append({time_s = t, note = 64, length_s = 2.0, velocity = 0.9})
-	notes.append({time_s = t + 0.8, mod_wheel = 1.0})
+	notes.append({time_s = t + 0.25, mod_wheel = 1.0})
 	notes.append({time_s = t + 2.0, mod_wheel = 0.0})
 	return notes
 

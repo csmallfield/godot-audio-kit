@@ -196,17 +196,19 @@ const DRUM_TRIM_DB := {"kick": -3.0, "snare": -3.0, "rim": -8.0, "clap": 0.0, "h
 # play their family's patch until their family is rebuilt (docs/plans/gm-bank.md).
 
 ## Programs with their own patch (batch 1: the families synthesis does best).
-const REBUILT: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 38, 39, 48, 49, 50, 51, 61, 62, 63,
+const REBUILT: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 16, 17, 18, 19, 20, 21, 22, 23, 38, 39, 48, 49, 50, 51, 61, 62, 63,
 	80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103]
 
 ## Levels so one C4 note (velocity 1, held 1.5 s) of each program patch peaks near -6 dBFS
 ## (measured by tools/measure_levels.gd; BALANCE_DB is added on top).
 const PROGRAM_TRIM_DB := {0: -6.2, 1: -8.0, 2: -6.5, 3: -10.0, 4: -9.0, 5: -5.3, 6: -3.0, 7: -18.8, 8: -8.2, 9: -11.8,
 	10: -8.1, 11: -7.5, 12: -8.2, 13: -8.1, 14: -13.9, 15: 2.7, 16: -3.3, 17: -5.1, 18: -9.3, 19: -2.2,
-	20: -11.7, 21: -13.3, 22: -9.5, 23: -13.4, 38: -5.2, 39: -12.3, 48: -6.0, 49: -3.7, 50: -7.4,
-	51: -5.1, 61: -9.0, 62: -0.9, 63: -6.2, 80: -7.0, 81: -0.9, 82: -2.7, 83: -5.6, 84: 1.4, 85: 11.2,
-	86: -4.3, 87: -3.8, 88: -3.2, 89: -2.8, 90: -2.2, 91: 14.8, 92: -5.2, 93: -1.5, 94: 5.2, 95: 0.5,
-	96: -7.0, 97: -7.4, 98: -4.8, 99: 3.2, 100: -0.8, 101: 10.1, 102: 0.8, 103: -0.6}
+	20: -11.7, 21: -13.3, 22: -9.5, 23: -13.4, 24: 0.0, 25: -1.6, 26: 1.8, 27: -0.7, 28: -4.0, 29: 0.0,
+	30: 0.0, 31: -3.1, 32: 1.4, 33: -0.8, 34: -2.0, 35: -0.2, 36: -4.0, 37: -4.4, 38: -5.2, 39: -12.3,
+	48: -6.0, 49: -3.7, 50: -7.4, 51: -5.1, 61: -9.0, 62: -0.9, 63: -6.2, 80: -7.0, 81: -0.9, 82: -2.7,
+	83: -5.6, 84: 1.4, 85: 11.2, 86: -4.3, 87: -3.8, 88: -3.2, 89: -2.8, 90: -2.2, 91: 14.8, 92: -5.2,
+	93: -1.5, 94: 5.2, 95: 0.5, 96: -7.0, 97: -7.4, 98: -4.8, 99: 3.2, 100: -0.8, 101: 10.1, 102: 0.8,
+	103: -0.6}
 
 ## The balance pass, on top of the -6 dBFS peak convention: each program played in a phrase for its
 ## role (a held four-note chord for pads, strings, organs, brass and effects, a melody for the rest)
@@ -214,10 +216,12 @@ const PROGRAM_TRIM_DB := {0: -6.2, 1: -8.0, 2: -6.5, 3: -10.0, 4: -9.0, 5: -5.3,
 ## +3.5 (loudness weighting under-reads bass; against the keys in tests/midi/groove_meter_pedal.mid).
 ## Reeds and formant voices, loud for their peak, come down; thin strings come up a little.
 const BALANCE_DB := {0: 1.0, 1: 2.0, 2: 3.5, 3: 3.5, 4: 2.0, 5: 2.0, 6: 4.0, 7: 4.0, 8: 1.0, 12: 2.0, 13: 3.0, 15: 2.5,
-	16: -2.0, 17: -3.0, 18: -1.5, 19: -2.5, 20: -4.0, 21: -3.5, 22: -6.0, 23: -2.5, 38: 3.5, 39: 3.5,
-	48: 2.0, 49: 1.5, 50: 2.0, 51: 2.0, 61: 2.0, 62: -1.0, 63: -2.0, 80: -1.5, 82: 1.5, 83: -1.0,
-	84: -2.0, 85: -3.5, 86: 2.0, 87: 2.0, 88: 0.5, 89: 1.0, 90: -1.0, 91: -3.0, 92: 2.0, 94: -1.5,
-	95: -1.0, 96: 2.0, 97: 1.0, 98: -0.5, 99: -2.0, 100: 0.5, 101: -2.0, 102: -0.5, 103: 1.0}
+	16: -2.0, 17: -3.0, 18: -1.5, 19: -2.5, 20: -4.0, 21: -3.5, 22: -6.0, 23: -2.5, 24: 1.0, 25: 3.0,
+	26: 3.0, 27: 3.0, 28: 5.0, 29: -3.0, 30: -1.0, 31: -1.0, 32: 3.5, 33: 5.0, 34: 5.0, 35: 5.0,
+	36: 5.0, 37: 3.5, 38: 3.5, 39: 3.5, 48: 2.0, 49: 1.5, 50: 2.0, 51: 2.0, 61: 2.0, 62: -1.0,
+	63: -2.0, 80: -1.5, 82: 1.5, 83: -1.0, 84: -2.0, 85: -3.5, 86: 2.0, 87: 2.0, 88: 0.5, 89: 1.0,
+	90: -1.0, 91: -3.0, 92: 2.0, 94: -1.5, 95: -1.0, 96: 2.0, 97: 1.0, 98: -0.5, 99: -2.0, 100: 0.5,
+	101: -2.0, 102: -0.5, 103: 1.0}
 
 
 ## Whether `program` has its own patch (else it plays its family's).
@@ -261,6 +265,9 @@ static func _program(program: int) -> AKPatch:
 		0, 1, 2, 3, 6, 7: return _piano(program)
 		# ---- chromatic percussion (family 1)
 		8, 9, 10, 11, 12, 13, 14, 15: return _mallet(program)
+		# ---- guitars (family 3), acoustic and electric basses (family 4)
+		24, 25, 26, 27, 28, 29, 30, 31: return _guitar(program)
+		32, 33, 34, 35, 36, 37: return _bass(program)
 		# ---- electric pianos (family 0)
 		4: return _epiano({body_fm = 0.9, tine_fm = 1.1, tine_ratio = 14.0, bark = 0.45, trem = 0.35, chorus = 0.0, drive = 0.35, decay_s = 4.5, warmth_hz = 4200.0})
 		5: return _epiano({body_fm = 1.5, tine_fm = 2.4, tine_ratio = 14.0, bark = 0.2, trem = 0.0, chorus = 0.35, drive = 0.0, decay_s = 3.2, warmth_hz = 0.0, bell = 0.2})
@@ -948,6 +955,14 @@ static func _burst(time_s: float) -> Dictionary:
 	return {stages = [{time_s = time_s, level = 0.0, curve = "exp"}], start = 1.0, sustain = -1, time_key = 0.8, time_key_center = 60}
 
 
+## A pluck for a comb string: the excitation fades over `periods` of the note's period (time_key 1),
+## so the loop takes in about one cycle of the excitation's wave and rings it (a smooth string
+## wave rather than a spike train, whose crest reads far louder than it sounds); fewer periods are
+## a sharper, brighter pluck.
+static func _pluck(periods: float) -> Dictionary:
+	return {stages = [{time_s = periods / 261.63, level = 0.0, curve = "power", amount = -1.5}], start = 1.0, sustain = -1, time_key = 1.0, time_key_center = 60}
+
+
 ## A key-up envelope (trigger = "release"): a one-shot from the key-up, for release noises.
 static func _keyup(decay_s: float) -> Dictionary:
 	return {attack_s = 0.0, decay_s = decay_s, sustain = 0.0, release_s = decay_s, curve = "exp", trigger = "release"}
@@ -1221,7 +1236,7 @@ static func _string(o: Dictionary) -> AKPatch:
 	var p := _new(oscs, {type = "lowpass", cutoff_hz = float(o.get("cutoff", 6000.0)), q = 0.6},
 		{attack_s = 0.0, decay_s = float(o.get("decay", 6.0)), sustain = float(o.get("sustain", 0.0)), release_s = float(o.get("release", 0.12)), curve = "exp"})
 	p.comb = {semitones = semis, feedback = float(o.fb), damp_hz = float(o.damp), damp_track = float(o.get("damp_track", 0.6))}
-	p.env3 = _burst(float(o.get("burst", 0.004)))
+	p.env3 = _pluck(float(o.get("periods", 1.0)))
 	p.envelopes = [_keyup(0.02), {attack_s = 0.0, decay_s = 0.8, sustain = 0.3, release_s = 0.1, curve = "exp"}]
 	p.mods = [{source = "velocity", dest = "comb.damp", amount = float(o.get("vel_bright", 1.0))}, {source = "key", dest = "cutoff", amount = 0.4}]
 	var scoop := float(o.get("scoop", 0.0))
@@ -1250,28 +1265,24 @@ static func _string(o: Dictionary) -> AKPatch:
 			fx.append({type = "tape", drive_db = 4.0, hyst = 0.2, wow = 0.0, flutter = 0.0, bump_hz = 110.0, bump_db = 2.0, hf_hz = 5000.0})
 			fx.append({type = "eq", low_db = 1.0, low_hz = 150.0, mid_db = 1.5, mid_hz = 700.0, mid_q = 0.8, high_db = -4.0, high_hz = 4000.0})
 		"clean":
-			fx.append({type = "compressor", threshold_db = -16.0, ratio = 3.0, attack_s = 0.004, release_s = 0.15, makeup_db = 2.0})
 			fx.append({type = "chorus", rate_hz = 0.7, depth_ms = 2.0, delay_ms = 7.0, mix = 0.3})
 			fx.append({type = "spring", decay_s = 1.6, chirp = 0.6, length_ms = 33.0, tone_hz = 4000.0, mix = 0.18})
 		"muted":
-			fx.append({type = "compressor", threshold_db = -16.0, ratio = 4.0, attack_s = 0.002, release_s = 0.08, makeup_db = 3.0})
 			fx.append({type = "eq", low_db = 1.5, low_hz = 130.0, mid_db = 2.0, mid_hz = 1200.0, mid_q = 0.9})
 		"overdrive":
 			# A tube amp pushed: soft clipping after a high-pass, the cabinet's low-pass and mid hump.
-			fx.append({type = "waveshaper", curve = "soft", drive_db = 22.0, pre_hp_hz = 140.0, post_lp_hz = 6500.0, output_db = -15.0})
+			fx.append({type = "waveshaper", curve = "soft", drive_db = 22.0, pre_hp_hz = 140.0, post_lp_hz = 6500.0, output_db = -11.2})
 			fx.append({type = "tape", drive_db = 3.0, hyst = 0.3, wow = 0.0, flutter = 0.0, bump_hz = 120.0, bump_db = 2.0, hf_hz = 7000.0})
 			fx.append({type = "eq", low_db = -1.0, low_hz = 100.0, mid_db = 3.0, mid_hz = 850.0, mid_q = 0.8, high_db = -5.0, high_hz = 5000.0})
 		"distortion":
 			# A lopsided fuzz into a hard clipper, a scooped cabinet, a short room.
 			fx.append({type = "chow", threshold_db = -24.0, ratio = 14.0, drive_db = 24.0, tone_hz = 9000.0})
-			fx.append({type = "waveshaper", curve = "hard", drive_db = 20.0, pre_hp_hz = 180.0, post_lp_hz = 5500.0, output_db = -18.0})
+			fx.append({type = "waveshaper", curve = "hard", drive_db = 20.0, pre_hp_hz = 180.0, post_lp_hz = 5500.0, output_db = -7.7})
 			fx.append({type = "eq", low_db = 2.0, low_hz = 110.0, mid_db = -3.5, mid_hz = 650.0, mid_q = 0.7, high_db = -6.0, high_hz = 5200.0})
 			fx.append({type = "filter", mode = "lowpass", cutoff_hz = 6000.0, slope_db = 12.0})
 		"bass":
-			fx.append({type = "compressor", threshold_db = -18.0, ratio = 4.0, attack_s = 0.006, release_s = 0.12, makeup_db = 3.0})
 			fx.append({type = "eq", low_db = 2.0, low_hz = 90.0, mid_db = -2.0, mid_hz = 450.0, mid_q = 0.9})
 		"slap":
-			fx.append({type = "compressor", threshold_db = -20.0, ratio = 5.0, attack_s = 0.003, release_s = 0.1, makeup_db = 3.0})
 			fx.append({type = "eq", low_db = 3.0, low_hz = 90.0, mid_db = -4.0, mid_hz = 550.0, mid_q = 0.8, high_db = 3.0, high_hz = 3500.0})
 	var room := float(o.get("room", 0.12))
 	if room > 0.0:
@@ -1284,31 +1295,31 @@ static func _string(o: Dictionary) -> AKPatch:
 static func _guitar(program: int) -> AKPatch:
 	match program:
 		24:  # nylon: a thumb's soft pluck (triangle), a warm body, gut strings dying sooner in the highs
-			return _string({fb = 0.998, damp = 2600.0, wave = "triangle", burst = 0.006, noise = 0.04, pick = [1800.0, 0.05], fret = 0.025,
+			return _string({fb = 0.998, damp = 2600.0, wave = "triangle", periods = 1.1, noise = 0.04, pick = [1800.0, 0.05], fret = 0.025,
 				cutoff = 4500.0, body = "nylon", room = 0.16, room_size = 0.6})
 		25:  # steel: a pick, bright wound strings ringing long, a big body, fret squeaks
-			return _string({fb = 0.9988, damp = 5500.0, wave = "saw", burst = 0.004, noise = 0.08, pick = [3200.0, 0.12], fret = 0.04,
+			return _string({fb = 0.9988, damp = 5500.0, wave = "saw", periods = 0.9, noise = 0.08, pick = [3200.0, 0.12], fret = 0.04,
 				cutoff = 8000.0, body = "steel", room = 0.15, room_size = 0.55})
 		26:  # jazz: an archtop's neck pickup, flatwounds: round and dark, a warm amp
-			return _string({fb = 0.998, damp = 2200.0, wave = "saw", burst = 0.005, noise = 0.03, pick = [1500.0, 0.06], fret = 0.02,
+			return _string({fb = 0.998, damp = 2200.0, wave = "saw", periods = 1.0, noise = 0.03, pick = [1500.0, 0.06], fret = 0.02,
 				cutoff = 2200.0, amp = "jazz", room = 0.14})
 		27:  # clean: a single coil, chorus and a spring
-			return _string({fb = 0.9988, damp = 5000.0, wave = "saw", burst = 0.004, noise = 0.05, pick = [3000.0, 0.08], fret = 0.025,
+			return _string({fb = 0.9988, damp = 5000.0, wave = "saw", periods = 0.9, noise = 0.05, pick = [3000.0, 0.08], fret = 0.025,
 				cutoff = 6000.0, amp = "clean", room = 0.0})
 		28:  # muted: the palm on the strings: short, thumpy, the pick up front
-			return _string({fb = 0.985, damp = 1300.0, wave = "saw", burst = 0.004, noise = 0.06, pick = [2200.0, 0.18], fret = 0.0,
-				cutoff = 3000.0, decay = 0.35, release = 0.05, amp = "muted", room = 0.08, vel_bright = 0.5})
+			return _string({fb = 0.993, damp = 2000.0, wave = "saw", periods = 0.9, noise = 0.06, pick = [2200.0, 0.12], fret = 0.0,
+				cutoff = 3500.0, decay = 0.8, release = 0.05, amp = "muted", room = 0.08, vel_bright = 0.5})
 		29:  # overdriven: the string sustains into a pushed tube amp
-			return _string({fb = 0.9993, damp = 4000.0, wave = "saw", burst = 0.004, noise = 0.05, pick = [2500.0, 0.06], fret = 0.03,
+			return _string({fb = 0.9993, damp = 4000.0, wave = "saw", periods = 0.9, noise = 0.05, pick = [2500.0, 0.06], fret = 0.03,
 				cutoff = 5000.0, decay = 8.0, sustain = 0.25, amp = "overdrive", room = 0.12, vel_sens = 0.4})
 		30:  # distortion: fuzz and a hard clipper, a scooped cabinet; long sustain
-			return _string({fb = 0.9995, damp = 4500.0, wave = "saw", burst = 0.004, noise = 0.06, pick = [2500.0, 0.05], fret = 0.03,
+			return _string({fb = 0.9995, damp = 4500.0, wave = "saw", periods = 0.9, noise = 0.06, pick = [2500.0, 0.05], fret = 0.03,
 				cutoff = 5000.0, decay = 10.0, sustain = 0.35, amp = "distortion", room = 0.1, vel_sens = 0.3})
 		31:  # harmonics: touched nodes: the string's octave and twelfth, pure and bell-like, ringing long
 			var p := _new([{shape = "partials", partials = [{ratio = 1.0, level = 1.0}, {ratio = 1.5, level = 0.18}, {ratio = 2.0, level = 0.3}, {ratio = 3.0, level = 0.08}],
 					decay_s = 3.0, damping = 0.8, semitones = 12.0, level = 0.7, drift = 0.0},
 				_layer(_rcp(&"click", {mode = "band", freq_hz = 3500.0, q = 1.5, decay_s = 0.002}), 0.08, 0.3, {velocity_sens = 0.8}),
-				_layer(_rcp(&"click", {mode = "band", freq_hz = 1400.0, q = 4.0, attack_s = 0.004, decay_s = 0.018}), 0.025, 0.5, {level_env = 4})],
+				_layer(_rcp(&"click", {mode = "band", freq_hz = 1400.0, q = 4.0, attack_s = 0.004, decay_s = 0.018}), 0.04, 0.5, {level_env = 4})],
 				{type = "lowpass", cutoff_hz = 6000.0, q = 0.6}, {attack_s = 0.0015, decay_s = 4.0, sustain = 0.0, release_s = 0.5, curve = "exp"})
 			p.envelopes = [_keyup(0.02)]
 			p.mods = [{source = "velocity", dest = "cutoff", amount = 1.0}]
@@ -1325,23 +1336,23 @@ static func _bass(program: int) -> AKPatch:
 	var o: Dictionary
 	match program:
 		32:  # acoustic (upright): a finger's thump on gut, a woody body, a quick fall
-			o = {fb = 0.996, damp = 1100.0, wave = "triangle", burst = 0.007, noise = 0.03, pick = [900.0, 0.12], pick_body = 120.0, fret = 0.03,
+			o = {fb = 0.996, damp = 1100.0, wave = "triangle", periods = 1.2, noise = 0.03, pick = [900.0, 0.12], pick_body = 120.0, fret = 0.03,
 				cutoff = 2000.0, decay = 1.6, body = "upright", amp = "bass", sub = 0.15}
 		33:  # finger: round, a solid fundamental under the string
-			o = {fb = 0.998, damp = 1800.0, wave = "saw", burst = 0.006, noise = 0.03, pick = [1200.0, 0.08], pick_body = 100.0, fret = 0.02,
+			o = {fb = 0.998, damp = 1800.0, wave = "saw", periods = 1.1, noise = 0.03, pick = [1200.0, 0.08], pick_body = 100.0, fret = 0.02,
 				cutoff = 2500.0, decay = 4.0, sustain = 0.2, amp = "bass", sub = 0.25}
 		34:  # pick: brighter, a clack on each note, a grind of mid
-			o = {fb = 0.998, damp = 3800.0, wave = "saw", burst = 0.004, noise = 0.05, pick = [2600.0, 0.16], fret = 0.02,
+			o = {fb = 0.998, damp = 3800.0, wave = "saw", periods = 0.9, noise = 0.05, pick = [2600.0, 0.16], fret = 0.02,
 				cutoff = 4500.0, decay = 3.0, sustain = 0.2, amp = "bass", sub = 0.15}
 		35:  # fretless: a slide into each note (legato glides between them), singing, a little "mwah"
-			o = {fb = 0.9985, damp = 1500.0, wave = "saw", burst = 0.006, noise = 0.02, pick = [1000.0, 0.05], fret = 0.02,
+			o = {fb = 0.9985, damp = 1500.0, wave = "saw", periods = 1.1, noise = 0.02, pick = [1000.0, 0.05], fret = 0.02,
 				cutoff = 2000.0, decay = 5.0, sustain = 0.3, amp = "bass", sub = 0.2, scoop = -0.6, legato = true}
 		36:  # slap 1: the thumb's slap: a bright, clanky string, a smiley EQ
-			o = {fb = 0.997, damp = 6000.0, wave = "saw", burst = 0.003, noise = 0.1, pick = [1800.0, 0.25], pick_body = 160.0, fret = 0.04,
-				cutoff = 7000.0, decay = 1.8, amp = "slap", sub = 0.2, vel_bright = 1.4}
+			o = {fb = 0.997, damp = 6000.0, wave = "saw", periods = 0.7, noise = 0.1, pick = [1800.0, 0.15], pick_body = 160.0, fret = 0.04,
+				cutoff = 7000.0, decay = 1.2, sustain = 0.25, amp = "slap", sub = 0.2, vel_bright = 1.4}
 		37:  # slap 2: popped: brighter and more metallic, the string snapping on the frets
-			o = {fb = 0.9975, damp = 8000.0, wave = "pulse", width = 0.2, burst = 0.003, noise = 0.12, pick = [3500.0, 0.3], pick_body = 200.0, fret = 0.05,
-				cutoff = 9000.0, decay = 1.4, amp = "slap", sub = 0.15, vel_bright = 1.8}
+			o = {fb = 0.9975, damp = 8000.0, wave = "pulse", width = 0.2, periods = 0.7, noise = 0.12, pick = [3500.0, 0.18], pick_body = 200.0, fret = 0.05,
+				cutoff = 9000.0, decay = 1.0, sustain = 0.2, amp = "slap", sub = 0.15, vel_bright = 1.8}
 	o.category = "bass"
 	o.poly = 8
 	o.vel_sens = float(o.get("vel_sens", 0.55))
