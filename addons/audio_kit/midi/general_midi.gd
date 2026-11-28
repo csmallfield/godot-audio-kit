@@ -200,7 +200,7 @@ const REBUILT: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 1
 	27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51,
 	52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76,
 	77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
-	101, 102, 103]
+	101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119]
 
 ## Levels so one C4 note (velocity 1, held 1.5 s) of each program patch peaks near -6 dBFS
 ## (measured by tools/measure_levels.gd; BALANCE_DB is added on top).
@@ -214,7 +214,9 @@ const PROGRAM_TRIM_DB := {0: -6.2, 1: -8.0, 2: -6.5, 3: -10.0, 4: -9.0, 5: -5.3,
 	70: -2.0, 71: -3.1, 72: -4.1, 73: -2.1, 74: -4.1, 75: -5.7, 76: -3.0, 77: -6.0, 78: -4.2, 79: -1.9,
 	80: -7.0, 81: -0.9, 82: -2.7, 83: -5.6, 84: 1.4, 85: 11.2, 86: -4.3, 87: -3.8, 88: -3.2, 89: -2.8,
 	90: -2.2, 91: 14.8, 92: -5.2, 93: -1.5, 94: 5.2, 95: 0.5, 96: -7.0, 97: -7.4, 98: -4.8, 99: 3.2,
-	100: -0.8, 101: 10.1, 102: 0.8, 103: -0.6}
+	100: -0.8, 101: 10.1, 102: 0.8, 103: -0.6, 104: -1.2, 105: -1.5, 106: -2.8, 107: -2.2, 108: -3.6,
+	109: -5.6, 110: -5.0, 111: -2.2, 112: -9.4, 113: 7.7, 114: -4.8, 115: -7.0, 116: -11.4, 117: -7.9,
+	118: -1.5, 119: -2.1}
 
 ## The balance pass, on top of the -6 dBFS peak convention: each program played in a phrase for its
 ## role (a held four-note chord for pads, strings, organs, brass and effects, a melody for the rest)
@@ -229,7 +231,8 @@ const BALANCE_DB := {0: 1.0, 1: 2.0, 2: 3.5, 3: 3.5, 4: 2.0, 5: 2.0, 6: 4.0, 7: 
 	58: -3.5, 59: -6.0, 61: 2.0, 62: -1.0, 63: -2.0, 64: 3.0, 65: 2.0, 66: 2.0, 67: 3.0, 68: 2.0,
 	69: 2.0, 71: -1.0, 73: -1.0, 75: 1.0, 77: 1.0, 79: -1.0, 80: -1.5, 82: 1.5, 83: -1.0, 84: -2.0,
 	85: -3.5, 86: 2.0, 87: 2.0, 88: 0.5, 89: 1.0, 90: -1.0, 91: -3.0, 92: 2.0, 94: -1.5, 95: -1.0,
-	96: 2.0, 97: 1.0, 98: -0.5, 99: -2.0, 100: 0.5, 101: -2.0, 102: -0.5, 103: 1.0}
+	96: 2.0, 97: 1.0, 98: -0.5, 99: -2.0, 100: 0.5, 101: -2.0, 102: -0.5, 103: 1.0, 104: 3.0, 105: 5.0,
+	106: 5.0, 107: 4.0, 108: -2.0, 109: 1.0, 112: 2.5, 113: 2.0, 115: 5.0, 116: 3.0, 117: 3.0}
 
 
 ## Whether `program` has its own patch (else it plays its family's).
@@ -314,6 +317,9 @@ static func _program(program: int) -> AKPatch:
 		88, 89, 90, 91, 92, 93, 94, 95: return _pad(program)
 		# ---- synth effects (family 12)
 		96, 97, 98, 99, 100, 101, 102, 103: return _fx(program)
+		# ---- ethnic (family 13), percussive (family 14)
+		104, 105, 106, 107, 108, 109, 110, 111: return _ethnic(program)
+		112, 113, 114, 115, 116, 117, 118, 119: return _percussive(program)
 	return null
 
 
@@ -1700,6 +1706,156 @@ static func _pipes(program: int) -> AKPatch:
 		78: return _flute({semis = 12.0, tri = 0.2, oct = 0.08, breath = 0.03, chiff = 0.2, vib = 0.05, vib_hz = 6.0, scoop = -0.5, scoop_s = 0.03, cutoff = 6000.0})
 		79: return _flute({tri = 0.0, oct = 0.02, breath = 0.04, chiff = 0.08, vib = 0.06, cutoff = 2500.0, attack = 0.06, room = 0.22})
 	return null
+
+
+## Ethnic family (104-111): plucked strings on the comb model with their own bridges and bodies,
+## a lamellophone, a bagpipe with drones, a fiddle on the bowed model, a shehnai on the woodwind one.
+static func _ethnic(program: int) -> AKPatch:
+	match program:
+		104:  # sitar: steel strings ringing bright and long (the comb damped hardly at all); the jawari
+			# bridge's buzz: a resonant bell boost on the string sweeping down through each note (filter 2
+			# in series) and a fold of its highs; the sympathetic strings (three combs tuned to a drone
+			# on C) shimmering behind
+			var p := _string({fb = 0.9993, damp = 24000.0, damp_track = 0.0, wave = "saw", periods = 0.7, noise = 0.06, pick = [3200.0, 0.12], fret = 0.03,
+				cutoff = 6500.0, decay = 7.0, release = 0.5, room = 0.0})
+			p.filter2 = {type = "bandshelf", cutoff_hz = 900.0, q = 2.2, gain_db = 12.0}
+			p.env2 = {attack_s = 0.0, decay_s = 0.8, sustain = 0.2, release_s = 0.3, curve = "exp"}
+			p.mods.append({source = "env2", dest = "cutoff2", amount = 2.5})
+			p.mods.append({source = "key", dest = "cutoff2", amount = 0.5})
+			p.mods.append({source = "velocity", dest = "cutoff2", amount = 0.5})
+			p.effects = [{type = "waveshaper", curve = "fold", drive_db = 10.0, pre_hp_hz = 1200.0, post_lp_hz = 5500.0, output_db = -4.0, mix = 0.3},
+				{type = "combulator", tune_hz = 130.8, offset2 = 7.0, offset3 = 12.0, resonance = 0.97, tone_hz = 5000.0, mix = 0.2},
+				{type = "eq", low_db = -2.0, low_hz = 150.0, mid_db = -2.0, mid_hz = 500.0, mid_q = 0.9}, _rev(0.18, 0.6, 15.0)]
+			p.key_levels = [[24, -1.5], [60, 0.0], [108, 5.0]]
+			return p
+		105:  # banjo: a bright twang over a drum head: short, a high body ("plunk"), metal picks
+			var p := _string({fb = 0.996, damp = 7500.0, wave = "saw", periods = 0.6, noise = 0.08, pick = [4000.0, 0.15], fret = 0.02,
+				cutoff = 9000.0, decay = 1.1, release = 0.15, room = 0.0})
+			p.effects = [{type = "resonator", freq1_hz = 450.0, freq2_hz = 1100.0, freq3_hz = 2600.0, q1 = 4.0, q2 = 3.0, q3 = 2.0, gain2_db = 2.0, mix = 0.4},
+				{type = "eq", low_db = -4.0, low_hz = 180.0, high_db = 2.0, high_hz = 5000.0}, _rev(0.1, 0.45)]
+			return p
+		106:  # shamisen: a big plectrum slapping the skin with the string, the sawari's buzz (a bell boost
+			# sweeping down, a fold), a skin body
+			var p := _string({fb = 0.995, damp = 9000.0, wave = "pulse", width = 0.3, periods = 0.7, noise = 0.08, pick = [1500.0, 0.3], pick_body = 220.0, fret = 0.02,
+				cutoff = 6000.0, decay = 1.3, release = 0.15, room = 0.0})
+			p.filter2 = {type = "bandshelf", cutoff_hz = 1200.0, q = 2.0, gain_db = 8.0}
+			p.env2 = {attack_s = 0.0, decay_s = 0.35, sustain = 0.3, release_s = 0.2, curve = "exp"}
+			p.mods.append({source = "env2", dest = "cutoff2", amount = 1.8})
+			p.mods.append({source = "key", dest = "cutoff2", amount = 0.5})
+			p.effects = [{type = "waveshaper", curve = "fold", drive_db = 12.0, pre_hp_hz = 1500.0, post_lp_hz = 6000.0, output_db = -6.0, mix = 0.2},
+				{type = "resonator", freq1_hz = 280.0, freq2_hz = 800.0, freq3_hz = 2000.0, q1 = 4.0, q2 = 3.0, q3 = 2.0, mix = 0.35}, _rev(0.14, 0.5)]
+			return p
+		107:  # koto: silk strings plucked with picks, ringing, a long wooden body
+			var p := _string({fb = 0.998, damp = 3800.0, wave = "triangle", periods = 0.8, noise = 0.05, pick = [2500.0, 0.12], fret = 0.0,
+				cutoff = 6000.0, decay = 5.0, release = 0.6, room = 0.0})
+			# Oshide: the left hand pressing the string behind the bridge, the pitch rising a little after
+			# the pluck and easing back.
+			p.env2 = {attack_s = 0.18, decay_s = 0.6, sustain = 0.0, release_s = 0.2}
+			p.mods.append({source = "env2", dest = "pitch", amount = 0.15})
+			p.effects = [{type = "resonator", freq1_hz = 160.0, freq2_hz = 420.0, freq3_hz = 1300.0, q1 = 3.0, q2 = 2.5, q3 = 2.0, mix = 0.3},
+				{type = "eq", mid_db = 2.0, mid_hz = 2000.0, mid_q = 0.9}, _rev(0.22, 0.7, 15.0)]
+			return p
+		108:  # kalimba: thumbed steel tines (a cantilever's modes), a box, a little rattle
+			var p := _new([{shape = "modal", modes = _modes([[1.0, 1.0], [6.267, 0.15], [17.55, 0.05]]), decay_s = 1.2, damping = 0.9, level = 0.75, drift = 0.0, hardness = 0.6},
+				{shape = "modal", modes = _modes([[6.267, 1.0], [17.55, 0.4]]), decay_s = 0.25, level = 0.2, velocity_sens = 1.0, drift = 0.0},
+				_layer(_rcp(&"click", {mode = "band", freq_hz = 2200.0, q = 1.5, decay_s = 0.003, body_hz = 300.0, body = 0.3}), 0.08, 0.3, {velocity_sens = 0.8})],
+				{type = "lowpass", cutoff_hz = 4000.0, q = 0.6}, {attack_s = 0.001, decay_s = 3.0, sustain = 0.0, release_s = 0.8, curve = "exp"})
+			p.mods = [{source = "velocity", dest = "cutoff", amount = 1.2}, {source = "key", dest = "cutoff", amount = 0.5}, {source = "mod_wheel", dest = "cutoff", amount = -1.5}]
+			p.velocity_sens = 0.7
+			p.polyphony = 12
+			p.effects = [{type = "resonator", freq1_hz = 350.0, freq2_hz = 900.0, freq3_hz = 2400.0, q1 = 3.0, q2 = 3.0, q3 = 2.0, mix = 0.3}, _rev(0.18, 0.55)]
+			p.category = "bell"
+			return p
+		109:  # bagpipe: a nasal chanter over two drones (A2 and A1, fixed), one voice played legato
+			var p := _woodwind({reed = "double", width = 0.14, cutoff = 3500.0, body = [1200.0, 2600.0, 4200.0], breath = 0.02, vib = 0.0, scoop = 0.0, body_mix = 0.5, release = 0.05})
+			p.oscillators.append({shape = "saw", fixed_hz = 110.0, level = 0.18, filter = "none", drift = 0.3})
+			p.oscillators.append({shape = "saw", fixed_hz = 55.0, level = 0.16, filter = "none", drift = 0.3})
+			p.mode = "legato"
+			p.polyphony = 1
+			return p
+		110:  # fiddle: the violin played folk: quicker bow, scratchier, less vibrato, brighter
+			return _bowed({cutoff = 4800.0, hp = 190.0, attack = 0.035, body = [290.0, 480.0, 2900.0], vib = 0.07, vib_delay = 0.5, hair = 0.05, room = 0.14})
+		111:  # shehnai: a small, very nasal double reed, a wide vibrato and bends into notes
+			return _woodwind({reed = "double", width = 0.1, cutoff = 3800.0, body = [1300.0, 2700.0, 4300.0], breath = 0.03, vib = 0.18, vib_hz = 5.8, vib_delay = 0.25,
+				scoop = -0.8, body_mix = 0.6})
+	return null
+
+
+## Percussive family (112-119): pitched percussion from modal banks, strike layers and pitch drops;
+## a reverse cymbal from a swelling noise cluster.
+static func _percussive(program: int) -> AKPatch:
+	var p: AKPatch
+	match program:
+		112:  # tinkle bell: small bells, two banks a little apart (a few bells shaken), bright, short-ish
+			p = _new([{shape = "modal", material = "bell", decay_s = 1.4, damping = 0.5, semitones = 12.0, level = 0.5, drift = 0.0},
+				{shape = "modal", material = "bell", decay_s = 1.0, damping = 0.5, semitones = 12.0, cents = 23.0, level = 0.35, drift = 0.0},
+				_layer(_rcp(&"click", {mode = "band", freq_hz = 7000.0, q = 2.0, decay_s = 0.002}), 0.1, 0.4)],
+				{type = "highpass", cutoff_hz = 400.0, q = 0.6}, {attack_s = 0.001, decay_s = 3.0, sustain = 0.0, release_s = 1.0, curve = "exp"})
+			# The mod wheel shakes them: a jingle of fast random tremolo.
+			p.lfo2 = {shape = "smooth", rate_hz = 16.0}
+			p.mods = [{source = "lfo2", via = "mod_wheel", dest = "amp", amount = 0.6}, {source = "velocity", dest = "cutoff", amount = -0.8}]
+			p.effects = [{type = "chorus", rate_hz = 1.2, depth_ms = 1.0, delay_ms = 4.0, mix = 0.2}, _rev(0.25, 0.7, 12.0)]
+		113:  # agogo: a struck cone bell: metal modes, a hard stick
+			p = _new([{shape = "modal", modes = _modes([[1.0, 1.0], [1.52, 0.5], [2.71, 0.35], [3.87, 0.2], [5.2, 0.1]]), decay_s = 0.6, damping = 0.6, level = 0.7, drift = 0.0},
+				_layer(_rcp(&"click", {mode = "band", freq_hz = 4500.0, q = 2.0, decay_s = 0.002, body_hz = 600.0, body = 0.2}), 0.15, 0.4)],
+				{type = "bandpass", cutoff_hz = 1500.0, q = 0.5}, {attack_s = 0.001, decay_s = 1.5, sustain = 0.0, release_s = 0.4, curve = "exp"})
+			p.mods = [{source = "key", dest = "cutoff", amount = 0.8}, {source = "velocity", dest = "cutoff", amount = 0.6}, {source = "mod_wheel", dest = "cutoff", amount = -1.2}]
+			p.effects = [_rev(0.14, 0.5)]
+		114:  # steel drums: a pan's note tuned with its octave and twelfth, a soft rubber stick, the pitch
+			# settling at the strike, several pans (chorus)
+			p = _new([{shape = "modal", modes = _modes([[1.0, 1.0], [2.0, 0.6], [3.0, 0.3], [4.02, 0.12], [5.1, 0.06]]), decay_s = 1.1, damping = 0.7, level = 0.7, drift = 0.0},
+				{shape = "modal", modes = _modes([[2.0, 1.0], [3.0, 0.8], [4.02, 0.4]]), decay_s = 0.2, level = 0.25, velocity_sens = 1.0, drift = 0.0},
+				_layer(_rcp(&"click", {mode = "low", freq_hz = 1500.0, q = 0.7, decay_s = 0.004}), 0.06, 0.4)],
+				{type = "lowpass", cutoff_hz = 4500.0, q = 0.6}, {attack_s = 0.001, decay_s = 3.0, sustain = 0.0, release_s = 0.8, curve = "exp"})
+			p.env2 = {attack_s = 0.0, decay_s = 0.04, sustain = 0.0, release_s = 0.05, curve = "exp"}
+			p.mods = [{source = "env2", dest = "pitch", amount = 0.3}, {source = "velocity", dest = "cutoff", amount = 1.0}, {source = "mod_wheel", dest = "cutoff", amount = -1.5}]
+			p.effects = [{type = "chorus", rate_hz = 0.6, depth_ms = 2.0, delay_ms = 8.0, mix = 0.3}, _rev(0.16, 0.6)]
+		115:  # woodblock: a hollow block: a short wood mode bank, a hard stick
+			p = _new([{shape = "modal", modes = _modes([[1.0, 1.0], [2.42, 0.5], [3.9, 0.25]]), decay_s = 0.06, damping = 0.5, level = 0.8, drift = 0.0},
+				_layer(_rcp(&"click", {mode = "band", freq_hz = 3000.0, q = 1.5, decay_s = 0.0015}), 0.2, 0.4)],
+				{type = "lowpass", cutoff_hz = 7000.0, q = 0.6}, {attack_s = 0.0005, decay_s = 0.4, sustain = 0.0, release_s = 0.1, curve = "exp"})
+			# Velocity hits harder (brighter); the mod wheel muffles it (a hand on the block).
+			p.mods = [{source = "velocity", dest = "cutoff", amount = 0.8}, {source = "mod_wheel", dest = "cutoff", amount = -2.2}]
+			p.effects = [_rev(0.1, 0.4)]
+		116:  # taiko: a huge drum two octaves down: a membrane's modes, a heavy strike, the pitch falling,
+			# a hall
+			p = _new([{shape = "modal", material = "skin", decay_s = 0.9, damping = 0.8, semitones = -24.0, level = 0.7, drift = 0.0},
+				{shape = "noise", color = "red", level = 0.5, level_env = 3},
+				_layer(_rcp(&"click", {mode = "low", freq_hz = 700.0, q = 0.7, decay_s = 0.015, body_hz = 55.0, body = 0.8}), 0.35, 0.2, {velocity_sens = 0.8})],
+				{type = "lowpass", cutoff_hz = 1200.0, q = 0.6}, {attack_s = 0.001, decay_s = 3.0, sustain = 0.0, release_s = 1.2, curve = "exp"})
+			p.env2 = {attack_s = 0.0, decay_s = 0.12, sustain = 0.0, release_s = 0.1, curve = "exp"}
+			p.env3 = {attack_s = 0.0, decay_s = 0.05, sustain = 0.0, release_s = 0.05, curve = "exp"}
+			# The mod wheel strikes nearer the rim: brighter, the upper modes out.
+			p.mods = [{source = "env2", dest = "pitch", amount = 2.0}, {source = "velocity", dest = "cutoff", amount = 1.0}, {source = "mod_wheel", dest = "cutoff", amount = 1.8}]
+			p.effects = [{type = "eq", low_db = 3.0, low_hz = 80.0}, _rev(0.3, 0.88, 20.0)]
+		117:  # melodic tom: a tom an octave down, the pitch dropping after the hit
+			p = _new([{shape = "modal", material = "skin", decay_s = 0.45, damping = 0.9, semitones = -12.0, level = 0.7, drift = 0.0},
+				_layer(_rcp(&"click", {mode = "low", freq_hz = 3000.0, q = 0.7, decay_s = 0.006}), 0.15, 0.3)],
+				{type = "lowpass", cutoff_hz = 2500.0, q = 0.6}, {attack_s = 0.001, decay_s = 1.5, sustain = 0.0, release_s = 0.5, curve = "exp"})
+			p.env2 = {attack_s = 0.0, decay_s = 0.15, sustain = 0.0, release_s = 0.1, curve = "exp"}
+			# The mod wheel deepens the drop (a slacker head).
+			p.mods = [{source = "env2", dest = "pitch", amount = 4.0}, {source = "env2", via = "mod_wheel", dest = "pitch", amount = 6.0},
+				{source = "velocity", dest = "cutoff", amount = 1.0}]
+			p.effects = [_rev(0.16, 0.6)]
+		118:  # synth drum: the hexagonal pads' sweep: a triangle diving an octave and a half, noise
+			p = _new([{shape = "triangle", semitones = -12.0, level = 0.7}, {shape = "noise", level = 0.25, level_env = 3}],
+				{type = "lowpass", cutoff_hz = 3000.0, q = 1.0}, {attack_s = 0.001, decay_s = 0.6, sustain = 0.0, release_s = 0.3, curve = "exp"})
+			p.env2 = {attack_s = 0.0, decay_s = 0.25, sustain = 0.0, release_s = 0.2, curve = "exp"}
+			p.env3 = {attack_s = 0.0, decay_s = 0.06, sustain = 0.0, release_s = 0.05, curve = "exp"}
+			p.mods = [{source = "env2", dest = "pitch", amount = 18.0}, {source = "env2", dest = "cutoff", amount = 1.5}, {source = "mod_wheel", dest = "q", amount = 1.5}]
+			p.effects = [{type = "phaser", rate_hz = 0.5, stages = 4, mix = 0.2}, _rev(0.15, 0.55)]
+		119:  # reverse cymbal: a metallic noise cluster swelling up over 1.5 s and stopping dead
+			p = _new([{shape = "noise", level = 0.4}, {shape = "square", ratio = 1.0, fixed_hz = 2810.0, level = 0.08},
+				{shape = "square", fixed_hz = 3770.0, level = 0.08}, {shape = "square", fixed_hz = 5230.0, level = 0.07}, {shape = "square", fixed_hz = 6510.0, level = 0.06}],
+				{type = "highpass", cutoff_hz = 3000.0, q = 0.7},
+				{stages = [{time_s = 1.5, level = 1.0, curve = "power", amount = 3.0}, {time_s = 0.02, level = 0.0}], start = 0.0, sustain = -1})
+			p.env2 = {stages = [{time_s = 1.5, level = 1.0, curve = "power", amount = 2.0}], start = 0.0, sustain = -1}
+			p.mods = [{source = "env2", dest = "cutoff", amount = 1.2}, {source = "key", dest = "cutoff", amount = 0.5}, {source = "mod_wheel", dest = "cutoff", amount = -1.5}]
+			p.effects = [_rev(0.2, 0.7)]
+	p.velocity_sens = 0.7
+	p.polyphony = 12
+	p.category = "perc"
+	return p
 
 
 ## Families every program of which is rebuilt: they need no family patch.

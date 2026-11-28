@@ -28,8 +28,8 @@ Goal: replace the starter bank (one patch per General MIDI family) with an origi
 | Synth lead | 80–87 | `_lead` | done (batch 1) |
 | Synth pad | 88–95 | `_pad` | done (batch 1) |
 | Synth effects | 96–103 | `_fx` | done (batch 1) |
-| Ethnic | 104–111 | – | next |
-| Percussive | 112–119 | – | next |
+| Ethnic | 104–111 | `_ethnic` (`_string`, `_bowed`, `_woodwind`, a modal kalimba) | done (batch 3) |
+| Percussive | 112–119 | `_percussive` (modal banks, pitch drops, a noise swell) | done (batch 3) |
 | Sound effects | 120–127 | – | next |
 | Drums | channel 10, notes 35–81 | `drum_recipe` (17 lanes + `perc`) | lanes from the starter bank; the full per-note map is next |
 
@@ -162,12 +162,34 @@ Engine fix made on the way: `AKPatch.tail_s()` multiplied a stages amp envelope'
 - Pipes: 0.8–1.5% a voice (the comb and two noises); no balance trims beyond ±1.
 - For Chris's ears: the flutes' breath and chiff levels, the shakuhachi bend; the brass blat and scoop, the muted trumpet's mute, the sax growl, the oboe's nasality; the bowed attack (scratch level, the flat landing), the choir's men-to-women crossfade around C4, the orchestra hit's chord (root, fifth, octaves); the fret squeaks (level), the distortion guitar's fuzz, the fretless slide, the slaps; the piano's hammer knock and damper levels, the honky-tonk's detune (13 cents), the harpsichord's brightness, the clavinet's wah range, the tubular bells' strike pitch, the music box wobble.
 
+### Batch 3 (the last three families and the drums): in progress
+
+| Program | Design |
+| --- | --- |
+| 104 Sitar | `_string` with the comb damped hardly at all (bright, long steel strings); the jawari: a +12 dB bell (filter 2, in series) sweeping down from about 5 kHz through each note and a fold of the highs; the sympathetic strings: a `combulator` on C, G, C behind |
+| 105 Banjo | A short, bright saw pluck (comb 0.996), metal picks, a drum-head body (resonator at 450/1100/2600 Hz), low cut |
+| 106 Shamisen | A pulse pluck with a big plectrum click and skin thump, the sawari buzz (a bell sweeping down, a fold), a skin body |
+| 107 Koto | A triangle pluck into a long comb (silk strings), picks, a long wooden body; oshide: the pitch rising 0.15 semitone after the pluck and easing back |
+| 108 Kalimba | Modal tines (1 : 6.27 : 17.55), velocity bringing the upper modes, a thumb click, a box resonance; the mod wheel darkens |
+| 109 Bagpipe | `_woodwind` double reed (narrow pulse) with two saw drones fixed at A2 and A1, legato, one voice |
+| 110 Fiddle | `_bowed` played folk: a quicker, scratchier bow, brighter, less vibrato, a small room |
+| 111 Shanai | `_woodwind`: a very narrow pulse (small double reed), nasal resonances, wide vibrato, a big scoop into each note |
+| 112 Tinkle Bell | Two `bell` modal banks 23 cents apart an octave up (a few bells), a tiny click; the mod wheel shakes them (a fast random tremolo) |
+| 113 Agogo | A cone bell's modes (1, 1.52, 2.71, 3.87, 5.2) through a key-tracked band-pass, a stick click; the mod wheel softens the stick |
+| 114 Steel Drums | Modes 1 : 2 : 3 : 4.02, velocity bringing a brighter bank, the pitch settling 0.3 semitone at the strike, several pans (chorus) |
+| 115 Woodblock | A short wood mode bank and a hard stick; the mod wheel muffles it |
+| 116 Taiko Drum | `skin` modes two octaves down, a red-noise thud and a heavy strike, the pitch falling 2 semitones, a hall; the mod wheel strikes nearer the rim |
+| 117 Melodic Tom | `skin` an octave down, the pitch dropping 4 semitones (the mod wheel deepens the drop) |
+| 118 Synth Drum | A triangle diving 18 semitones with a noise tick, phaser; the mod wheel sharpens the filter |
+| 119 Reverse Cymbal | Noise and four fixed squares (a cymbal's cluster) swelling over 1.5 s on a one-shot stages envelope and stopping dead; the mod wheel darkens |
+
+Shared in batch 3: the ethnic plucks reuse `_string` (the comb, a pluck, the pick's click, fret squeaks, vibrato on the mod wheel), the fiddle `_bowed`, the bagpipe and shanai `_woodwind`. Filter 2 in parallel only takes the oscillators, not the comb's output (`synth_core.gd`: route 2 feeds `mix2` before the comb), so the sitar and shamisen put their jawari bell in series. The comb's damping one-pole is clamped at 0.49 × the sample rate and linear interpolation of the period loses highs too, so even a damping of 24 kHz lets a sitar's upper harmonics fade within a second: the bell and fold keep the buzz.
+
 ## Next
 
 Batch 2 so far: pianos, chromatic percussion, guitars, basses, strings, voices, solo brass, reeds and pipes (five commits on `gm-bank`). Left, in order:
 
-1. **Ethnic 104–111**: sitar (`_string` with a band-pass sweeping down each note in parallel for the jawari, a light fold, a `combulator` tuned to a drone for the sympathetic strings), banjo (a short bright `_string`, a high drum-head body), shamisen (a pulse pluck with a big plectrum click, a fold for the sawari), koto (a triangle pluck, a long wooden body), kalimba (modal tines 1 : 6.27 : 17.55, a box), bagpipe (`_woodwind` double reed with two `fixed_hz` saw drones at 110 and 55 Hz, legato, polyphony 1), fiddle (`_bowed`, quicker, scratchier, less vibrato), shehnai (`_woodwind`, a narrow pulse, wide vibrato, big scoop).
-2. **Percussive 112–119**: tinkle bell (two `bell` modal banks 23 cents apart, an octave up), agogo (cone-bell modes), steel drums (modes 1 : 2 : 3 : 4.02, a pitch settle, chorus), woodblock, taiko (`skin` two octaves down, a pitch drop, a hall), melodic tom (`skin` an octave down, pitch drop), synth drum (a triangle diving 18 semitones), reverse cymbal (a noise and fixed-square cluster swelling over a one-shot stages envelope). Give each a mod-wheel row.
+1. ~~Ethnic 104–111~~ and 2. ~~Percussive 112–119~~: done (batch 3, above).
 3. **Sound effects 120–127**: fret noise (noise grains through a sweeping band-pass), breath (pink noise through formants), seashore (slow smooth-random swells, grain foam), bird tweet (a drawn pitch LFO and a gate), telephone (FM bell, 20 Hz and 0.25 Hz square gates), helicopter (red noise and a low pulse chopped by a saw LFO whose rate follows the key), applause (grains of a clap recipe), gunshot (a crack, a falling boom, an echo).
 4. **Drums**: a recipe per GM note 35–81 named after the GM drum name (library recipes where they fit), hi-hat choke group, levels; replace `DRUM_LANES` and update `make_bank`, `make_bank()`'s drum entries, the import's lane naming (`midi.gd`), `test_import_structure` (its `drums.kick`/`drums.snare`/`drums.hat` lanes and `drums/kick.tres`) and `test_bank_is_complete_and_fresh`'s lane checks.
 5. Then: a test that the drum map covers 35–81 with distinct recipes, the docs' drum paragraph, and the families' `FAMILY_TRIM_DB`/`family_patch` cleanup once every family is rebuilt.

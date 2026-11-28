@@ -1,0 +1,82 @@
+[gd_resource type="Resource" script_class="AKPatch" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_4b6kh"]
+
+[resource]
+resource_name = "gm_119_reverse_cymbal"
+script = ExtResource("1_4b6kh")
+category = "perc"
+oscillators = Array[Dictionary]([{
+&"level": 0.4,
+&"shape": "noise"
+}, {
+&"fixed_hz": 2810.0,
+&"level": 0.08,
+&"ratio": 1.0,
+&"shape": "square"
+}, {
+&"fixed_hz": 3770.0,
+&"level": 0.08,
+&"shape": "square"
+}, {
+&"fixed_hz": 5230.0,
+&"level": 0.07,
+&"shape": "square"
+}, {
+&"fixed_hz": 6510.0,
+&"level": 0.06,
+&"shape": "square"
+}])
+filter = {
+&"cutoff_hz": 3000.0,
+&"q": 0.7,
+&"type": "highpass"
+}
+amp_env = {
+&"stages": [{
+&"amount": 3.0,
+&"curve": "power",
+&"level": 1.0,
+&"time_s": 1.5
+}, {
+&"level": 0.0,
+&"time_s": 0.02
+}],
+&"start": 0.0,
+&"sustain": -1
+}
+env2 = {
+&"stages": [{
+&"amount": 2.0,
+&"curve": "power",
+&"level": 1.0,
+&"time_s": 1.5
+}],
+&"start": 0.0,
+&"sustain": -1
+}
+mods = Array[Dictionary]([{
+&"amount": 1.2,
+&"dest": "cutoff",
+&"source": "env2"
+}, {
+&"amount": 0.5,
+&"dest": "cutoff",
+&"source": "key"
+}, {
+&"amount": -1.5,
+&"dest": "cutoff",
+&"source": "mod_wheel"
+}])
+polyphony = 12
+velocity_sens = 0.7
+gain_db = -2.1
+seed = 119
+effects = Array[Dictionary]([{
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.2,
+&"predelay_ms": 15.0,
+&"room": 0.7,
+&"type": "reverb"
+}])

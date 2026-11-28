@@ -103,6 +103,10 @@ static func phrase(program: int, category: String) -> Array:
 		6:
 			if program >= 52:
 				return _voice_phrase(program)
+		13:
+			return _ethnic_phrase(program)
+		14:
+			return _percussive_phrase(program)
 	match category:
 		"organ":
 			var notes := []
@@ -311,4 +315,57 @@ static func _wind_phrase(program: int) -> Array:
 	notes.append({time_s = t, note = base + 2, length_s = 2.4, velocity = 0.85})
 	notes.append({time_s = t + 0.9, mod_wheel = 1.0})
 	notes.append({time_s = t + 2.4, mod_wheel = 0.0})
+	return notes
+
+
+## Ethnic: the plucked strings play a melody in their range with a held note (the mod wheel's
+## vibrato) and a quick run; the kalimba plays as the mallets; pipes, fiddle and shehnai as winds.
+static func _ethnic_phrase(program: int) -> Array:
+	if program == 108:
+		return _mallet_phrase(program)
+	if program >= 109:
+		return _wind_phrase(program)
+	var notes := []
+	var base: int = {104: 50, 105: 55, 106: 52, 107: 57}.get(program, 52)
+	var t := 0.0
+	for st in [[0, 0.3], [3, 0.3], [5, 0.3], [7, 0.9], [8, 0.3], [7, 0.3], [5, 0.3], [3, 0.3], [0, 1.2]]:
+		notes.append({time_s = t, note = base + int(st[0]), length_s = float(st[1]) * 1.6, velocity = 0.8})
+		t += float(st[1])
+	for i in 12:
+		notes.append({time_s = t, note = base + [0, 7, 12, 7][i % 4] + (12 if i >= 8 else 0), length_s = 0.15, velocity = 0.5 + 0.04 * i})
+		t += 0.13
+	t += 0.2
+	notes.append({time_s = t, note = base + 12, length_s = 2.4, velocity = 0.95})
+	notes.append({time_s = t + 0.7, mod_wheel = 1.0})
+	notes.append({time_s = t + 2.4, mod_wheel = 0.0})
+	notes.append({time_s = t + 2.6, note = base - 12, length_s = 1.5, velocity = 0.8})
+	return notes
+
+
+## Percussive: strikes across the range, soft then hard, a rhythm, and a strike with the mod wheel
+## up; the reverse cymbal swells on a few keys.
+static func _percussive_phrase(program: int) -> Array:
+	var notes := []
+	var t := 0.0
+	if program == 119:
+		for k in [60, 72, 48]:
+			notes.append({time_s = t, note = k, length_s = 2.0, velocity = 0.8})
+			t += 2.2
+		notes.append({time_s = t - 1.0, mod_wheel = 1.0})
+		notes.append({time_s = t, note = 60, length_s = 2.0, velocity = 1.0})
+		return notes
+	var base: int = {112: 72, 113: 67, 114: 60, 115: 72, 116: 60, 117: 55, 118: 55}.get(program, 60)
+	for v in [0.4, 1.0]:
+		for k in [-12, 0, 7, 12]:
+			notes.append({time_s = t, note = base + k, length_s = 0.3, velocity = v})
+			t += 0.45
+	for i in 16:
+		notes.append({time_s = t, note = base + [0, 0, 7, 0, 3, 0, 7, 10][i % 8], length_s = 0.1, velocity = 1.0 if i % 4 == 0 else 0.6})
+		t += 0.15
+	t += 0.3
+	notes.append({time_s = t, mod_wheel = 1.0})
+	for k in [0, 7, 12]:
+		notes.append({time_s = t, note = base + k, length_s = 0.5, velocity = 0.9})
+		t += 0.6
+	notes.append({time_s = t + 1.0, mod_wheel = 0.0})
 	return notes
