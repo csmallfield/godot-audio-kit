@@ -196,8 +196,10 @@ const DRUM_TRIM_DB := {"kick": -3.0, "snare": -3.0, "rim": -8.0, "clap": 0.0, "h
 # play their family's patch until their family is rebuilt (docs/plans/gm-bank.md).
 
 ## Programs with their own patch (batch 1: the families synthesis does best).
-const REBUILT: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 16, 17, 18, 19, 20, 21, 22, 23, 38, 39, 48, 49, 50, 51, 61, 62, 63,
-	80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103]
+const REBUILT: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
+	27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51,
+	52, 53, 54, 55, 61, 62, 63, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97,
+	98, 99, 100, 101, 102, 103]
 
 ## Levels so one C4 note (velocity 1, held 1.5 s) of each program patch peaks near -6 dBFS
 ## (measured by tools/measure_levels.gd; BALANCE_DB is added on top).
@@ -205,10 +207,11 @@ const PROGRAM_TRIM_DB := {0: -6.2, 1: -8.0, 2: -6.5, 3: -10.0, 4: -9.0, 5: -5.3,
 	10: -8.1, 11: -7.5, 12: -8.2, 13: -8.1, 14: -13.9, 15: 2.7, 16: -3.3, 17: -5.1, 18: -9.3, 19: -2.2,
 	20: -11.7, 21: -13.3, 22: -9.5, 23: -13.4, 24: 0.0, 25: -1.6, 26: 1.8, 27: -0.7, 28: -4.0, 29: 0.0,
 	30: 0.0, 31: -3.1, 32: 1.4, 33: -0.8, 34: -2.0, 35: -0.2, 36: -4.0, 37: -4.4, 38: -5.2, 39: -12.3,
-	48: -6.0, 49: -3.7, 50: -7.4, 51: -5.1, 61: -9.0, 62: -0.9, 63: -6.2, 80: -7.0, 81: -0.9, 82: -2.7,
-	83: -5.6, 84: 1.4, 85: 11.2, 86: -4.3, 87: -3.8, 88: -3.2, 89: -2.8, 90: -2.2, 91: 14.8, 92: -5.2,
-	93: -1.5, 94: 5.2, 95: 0.5, 96: -7.0, 97: -7.4, 98: -4.8, 99: 3.2, 100: -0.8, 101: 10.1, 102: 0.8,
-	103: -0.6}
+	40: -4.4, 41: -4.5, 42: -2.1, 43: -1.6, 44: -9.6, 45: -0.6, 46: -2.4, 47: -9.0, 48: -6.0, 49: -3.7,
+	50: -7.4, 51: -5.1, 52: 9.9, 53: 8.3, 54: 4.4, 55: -6.8, 61: -9.0, 62: -0.9, 63: -6.2, 80: -7.0,
+	81: -0.9, 82: -2.7, 83: -5.6, 84: 1.4, 85: 11.2, 86: -4.3, 87: -3.8, 88: -3.2, 89: -2.8, 90: -2.2,
+	91: 14.8, 92: -5.2, 93: -1.5, 94: 5.2, 95: 0.5, 96: -7.0, 97: -7.4, 98: -4.8, 99: 3.2, 100: -0.8,
+	101: 10.1, 102: 0.8, 103: -0.6}
 
 ## The balance pass, on top of the -6 dBFS peak convention: each program played in a phrase for its
 ## role (a held four-note chord for pads, strings, organs, brass and effects, a melody for the rest)
@@ -218,7 +221,8 @@ const PROGRAM_TRIM_DB := {0: -6.2, 1: -8.0, 2: -6.5, 3: -10.0, 4: -9.0, 5: -5.3,
 const BALANCE_DB := {0: 1.0, 1: 2.0, 2: 3.5, 3: 3.5, 4: 2.0, 5: 2.0, 6: 4.0, 7: 4.0, 8: 1.0, 12: 2.0, 13: 3.0, 15: 2.5,
 	16: -2.0, 17: -3.0, 18: -1.5, 19: -2.5, 20: -4.0, 21: -3.5, 22: -6.0, 23: -2.5, 24: 1.0, 25: 3.0,
 	26: 3.0, 27: 3.0, 28: 5.0, 29: -3.0, 30: -1.0, 31: -1.0, 32: 3.5, 33: 5.0, 34: 5.0, 35: 5.0,
-	36: 5.0, 37: 3.5, 38: 3.5, 39: 3.5, 48: 2.0, 49: 1.5, 50: 2.0, 51: 2.0, 61: 2.0, 62: -1.0,
+	36: 5.0, 37: 3.5, 38: 3.5, 39: 3.5, 42: -2.5, 43: -2.0, 44: 3.0, 45: 5.0, 46: 2.0, 47: 1.0,
+	48: 2.0, 49: 1.5, 50: 2.0, 51: 2.0, 52: 3.0, 53: -2.0, 54: 2.5, 55: 4.0, 61: 2.0, 62: -1.0,
 	63: -2.0, 80: -1.5, 82: 1.5, 83: -1.0, 84: -2.0, 85: -3.5, 86: 2.0, 87: 2.0, 88: 0.5, 89: 1.0,
 	90: -1.0, 91: -3.0, 92: 2.0, 94: -1.5, 95: -1.0, 96: 2.0, 97: 1.0, 98: -0.5, 99: -2.0, 100: 0.5,
 	101: -2.0, 102: -0.5, 103: 1.0}
@@ -268,6 +272,9 @@ static func _program(program: int) -> AKPatch:
 		# ---- guitars (family 3), acoustic and electric basses (family 4)
 		24, 25, 26, 27, 28, 29, 30, 31: return _guitar(program)
 		32, 33, 34, 35, 36, 37: return _bass(program)
+		# ---- strings (family 5), voices and the orchestra hit (family 6)
+		40, 41, 42, 43, 44, 45, 46, 47: return _orchestral(program)
+		52, 53, 54, 55: return _voices(program)
 		# ---- electric pianos (family 0)
 		4: return _epiano({body_fm = 0.9, tine_fm = 1.1, tine_ratio = 14.0, bark = 0.45, trem = 0.35, chorus = 0.0, drive = 0.35, decay_s = 4.5, warmth_hz = 4200.0})
 		5: return _epiano({body_fm = 1.5, tine_fm = 2.4, tine_ratio = 14.0, bark = 0.2, trem = 0.0, chorus = 0.35, drive = 0.0, decay_s = 3.2, warmth_hz = 0.0, bell = 0.2})
@@ -1361,6 +1368,174 @@ static func _bass(program: int) -> AKPatch:
 	var p := _string(o)
 	if program == 36 or program == 37:
 		p.effects.insert(0, {type = "exciter", freq_hz = 2500.0, drive = 0.5, mix = 0.3 if program == 36 else 0.45})
+	return p
+
+
+## Bowed string model (violin, viola, cello, contrabass): a saw (the bowed string's Helmholtz
+## motion) with a little narrow pulse (bow pressure's grit), bow hair (pink noise) and a bite of
+## scratch at each stroke; a 24 dB low-pass brighter with velocity and aftertouch, swelling with the
+## bow; the finger landing a touch flat; delayed vibrato with drift and slop (the mod wheel deepens
+## it); a body (resonator: the instrument's air and wood modes and the bridge hill) and a hall.
+static func _bowed(o: Dictionary) -> AKPatch:
+	var p := _new([{shape = "saw", level = 0.5}, {shape = "pulse", width = 0.12, cents = 3.0, level = 0.12},
+		{shape = "noise", color = "pink", level = float(o.get("hair", 0.03))},
+		{shape = "noise", level = 0.15, level_env = 3, velocity_sens = 1.0}],
+		{type = "lowpass", cutoff_hz = float(o.cutoff), q = 0.6, slope_db = 24.0},
+		{attack_s = float(o.attack), decay_s = 0.4, sustain = 0.9, release_s = float(o.get("release", 0.25))})
+	p.filter2 = {type = "highpass", cutoff_hz = float(o.hp), q = 0.6}
+	p.env2 = {attack_s = float(o.attack) * 2.0, decay_s = 0.8, sustain = 0.6, release_s = 0.3}
+	p.env3 = {attack_s = 0.0, decay_s = 0.06, sustain = 0.0, release_s = 0.05, curve = "exp"}
+	p.mods = [{source = "velocity", dest = "cutoff", amount = 0.9}, {source = "key", dest = "cutoff", amount = 0.5},
+		{source = "env2", dest = "cutoff", amount = 0.6}, {source = "aftertouch", dest = "cutoff", amount = 0.8},
+		{source = "env3", dest = "pitch", amount = -0.25}]
+	_vibrato(p, float(o.get("vib_hz", 5.6)), float(o.get("vib", 0.13)), float(o.get("vib_delay", 0.35)), 0.3)
+	p.mods.append({source = "lfo1", dest = "amp", amount = 0.04})
+	p.drift = {cents = 4.0, rate_hz = 0.6}
+	p.slop = {pitch_cents = 3.0, env_time = 0.1}
+	p.velocity_sens = 0.5
+	p.polyphony = 8
+	var b: Array = o.body
+	p.effects = [{type = "resonator", freq1_hz = float(b[0]), freq2_hz = float(b[1]), freq3_hz = float(b[2]), q1 = 3.0, q2 = 2.5, q3 = 1.2,
+			gain1_db = 1.0, gain3_db = 2.0, mix = 0.4},
+		{type = "eq", low_db = -1.0, low_hz = float(o.hp) * 1.2, high_db = -3.0, high_hz = 7000.0}, _rev(float(o.get("room", 0.22)), 0.8, 18.0)]
+	p.category = "strings"
+	return p
+
+
+## Strings family (40-47): the four bowed solos, a tremolo section, pizzicato, harp, timpani.
+static func _orchestral(program: int) -> AKPatch:
+	match program:
+		40: return _bowed({cutoff = 3800.0, hp = 190.0, attack = 0.07, body = [290.0, 480.0, 2800.0], vib = 0.14})
+		41: return _bowed({cutoff = 3000.0, hp = 130.0, attack = 0.09, body = [230.0, 390.0, 2200.0], vib = 0.13, hair = 0.035})
+		42: return _bowed({cutoff = 2400.0, hp = 60.0, attack = 0.11, body = [110.0, 210.0, 1500.0], vib = 0.12, vib_hz = 5.3, hair = 0.035})
+		43: return _bowed({cutoff = 1500.0, hp = 35.0, attack = 0.15, body = [62.0, 120.0, 900.0], vib = 0.1, vib_hz = 5.0, hair = 0.04, release = 0.35, room = 0.24})
+		44:  # tremolo strings: a section, each player's bow reversing fast and unevenly
+			var p := _strings({attack_s = 0.12, release_s = 0.5, cutoff_hz = 3200.0, octave = 0.15, stack = 2, unison = 2, vib = 0.05, reverb = 0.28})
+			p.lfos = [{shape = "smooth", rate_hz = 13.0}, {shape = "triangle", rate_hz = 12.0}]
+			p.oscillators.append({shape = "noise", color = "pink", level = 0.04})
+			p.mods.append({source = "lfo3", dest = "amp", amount = 0.35})
+			p.mods.append({source = "lfo4", dest = "amp", amount = 0.25})
+			p.mods.append({source = "lfo4", dest = "osc3.level", amount = 0.03})
+			return p
+		45:  # pizzicato: plucked section strings, short, woody, a hall
+			var p := _string({fb = 0.995, damp = 2200.0, wave = "triangle", periods = 1.2, noise = 0.03, pick = [1200.0, 0.06], fret = 0.0,
+				cutoff = 3500.0, decay = 0.7, release = 0.3, vel_sens = 0.6, room = 0.0, category = "pluck"})
+			p.effects = [{type = "resonator", freq1_hz = 200.0, freq2_hz = 450.0, freq3_hz = 1200.0, q1 = 2.5, q2 = 2.0, q3 = 1.5, mix = 0.35},
+				{type = "chorus", rate_hz = 0.4, depth_ms = 3.0, delay_ms = 10.0, mix = 0.35}, _rev(0.26, 0.82, 20.0)]
+			p.slop = {pitch_cents = 6.0, env_time = 0.15, level_db = 1.0}
+			return p
+		46:  # harp: finger plucks ringing long (no dampers but the hand), a soundbox, a hall
+			var p := _string({fb = 0.9992, damp = 2800.0, damp_track = 0.8, wave = "triangle", periods = 1.3, noise = 0.02, pick = [1500.0, 0.05], fret = 0.0,
+				cutoff = 5000.0, decay = 8.0, release = 1.6, vel_sens = 0.7, vel_bright = 0.8, room = 0.0, category = "pluck"})
+			p.effects = [{type = "resonator", freq1_hz = 150.0, freq2_hz = 320.0, freq3_hz = 900.0, q1 = 2.0, q2 = 2.0, q3 = 1.5, mix = 0.25},
+				{type = "eq", low_db = 1.0, low_hz = 120.0, high_db = -2.0, high_hz = 6000.0}, _rev(0.28, 0.85, 20.0)]
+			p.polyphony = 24
+			return p
+		47:
+			return _timpani()
+	return null
+
+
+## Timpani: a tuned membrane's modes (the kettle's air pulls the head's modes near 1 : 1.5 : 2 :
+## 2.44 : 2.94, so it has a pitch), a short low thud (the head's fundamental mode, damped by the
+## kettle), a felt mallet's strike, the pitch a little sharp at the strike settling as the head
+## relaxes; velocity brings the upper modes and the thud; a hall. The mod wheel is a harder mallet.
+static func _timpani() -> AKPatch:
+	var p := _new([{shape = "modal", modes = _modes([[1.0, 1.0], [1.5, 0.55], [1.98, 0.4], [2.44, 0.25], [2.94, 0.15], [3.42, 0.08]]),
+			decay_s = 2.2, damping = 0.9, level = 0.7, drift = 0.0},
+		{shape = "modal", modes = _modes([[0.62, 1.0, 0.12], [1.5, 0.3, 0.3], [2.44, 0.4, 0.2], [3.9, 0.25, 0.1]]), level = 0.4, velocity_sens = 1.0, drift = 0.0},
+		_layer(_rcp(&"click", {mode = "low", freq_hz = 900.0, q = 0.8, attack_s = 0.001, decay_s = 0.012, body_hz = 60.0, body = 0.6}), 0.2, 0.2, {velocity_sens = 0.8})],
+		{type = "lowpass", cutoff_hz = 1800.0, q = 0.6}, {attack_s = 0.001, decay_s = 4.0, sustain = 0.0, release_s = 1.2, curve = "exp"})
+	p.env2 = {attack_s = 0.0, decay_s = 0.15, sustain = 0.0, release_s = 0.1, curve = "exp"}
+	p.mods = [{source = "env2", dest = "pitch", amount = 0.35}, {source = "env2", via = "velocity", dest = "pitch", amount = 0.25},
+		{source = "velocity", dest = "cutoff", amount = 1.3}, {source = "mod_wheel", dest = "cutoff", amount = 1.2}]
+	p.velocity_sens = 0.75
+	p.polyphony = 8
+	p.effects = [{type = "eq", low_db = 2.0, low_hz = 90.0, mid_db = -2.0, mid_hz = 500.0, mid_q = 0.8}, _rev(0.28, 0.86, 20.0)]
+	p.category = "perc"
+	return p
+
+
+## Voices model (52-55): a buzzy source (a stacked saw and a pulse: the glottis) through two formant
+## filters in parallel, a tenor's and a soprano's, the source's level crossfading from one to the
+## other up the keyboard (men low, women high); breath, delayed vibrato with drift, slop, ensemble
+## and a hall. `vowel` 0 a .. 1 u; the mod wheel moves the vowel.
+static func _choir(o: Dictionary) -> AKPatch:
+	var stack := int(o.get("stack", 3))
+	var low_ks := {break_key = 60, left_db_oct = 0.0, right_db_oct = -9.0, left_curve = "lin", right_curve = "lin"}
+	var high_ks := {break_key = 60, left_db_oct = -9.0, right_db_oct = 0.0, left_curve = "lin", right_curve = "lin"}
+	var wave := String(o.get("wave", "saw"))
+	var p := _new([{shape = wave, level = 0.45, stack = stack, stack_cents = float(o.get("spread_cents", 14.0)), filter = "1", key_scaling = low_ks, width = 0.3},
+		{shape = wave, level = 0.45, stack = stack, stack_cents = float(o.get("spread_cents", 14.0)), filter = "2", key_scaling = high_ks, width = 0.3},
+		{shape = "noise", color = "pink", level = float(o.get("breath", 0.025))}],
+		{type = "formant", vowel = float(o.vowel), formant_set = "tenor", formant_shift = 0.0, formant_q = float(o.get("q", 1.0))},
+		{attack_s = float(o.get("attack", 0.3)), decay_s = 0.6, sustain = 0.9, release_s = float(o.get("release", 0.5))})
+	p.filter2 = {type = "formant", vowel = float(o.vowel), formant_set = "soprano", formant_shift = 0.0, formant_q = float(o.get("q", 1.0))}
+	p.filter_routing = "parallel"
+	p.unison = int(o.get("unison", 2))
+	p.detune_cents = 10.0
+	p.spread = 0.8
+	p.lfo2 = {shape = "smooth", rate_hz = 0.25, free = true}
+	p.mods = [{source = "lfo2", dest = "vowel", amount = 0.06}, {source = "lfo2", dest = "vowel2", amount = 0.06},
+		{source = "mod_wheel", dest = "vowel", amount = float(o.get("wheel", 0.5))}, {source = "mod_wheel", dest = "vowel2", amount = float(o.get("wheel", 0.5))}]
+	_vibrato(p, float(o.get("vib_hz", 5.0)), float(o.get("vib", 0.1)), 0.4, 0.0)
+	p.drift = {cents = 5.0, rate_hz = 0.4}
+	p.slop = {pitch_cents = 6.0, env_time = 0.15, level_db = 1.0}
+	p.velocity_sens = 0.4
+	p.polyphony = 16
+	p.key_levels = o.get("keys", [[36, 4.0], [60, 0.0], [84, 8.0], [108, 12.0]])
+	var fx: Array[Dictionary] = []
+	if o.has("ensemble"):
+		fx.append({type = "ensemble", slow_hz = 0.5, slow_depth = 0.5, fast_hz = 5.5, fast_depth = 0.2, mix = float(o.ensemble)})
+	fx.append({type = "eq", low_db = -2.0, low_hz = 140.0, high_db = float(o.get("air", 0.0)), high_hz = 7000.0})
+	fx.append(_rev(float(o.get("room", 0.3)), 0.88, 25.0))
+	p.effects = fx
+	p.category = "voice"
+	return p
+
+
+static func _voices(program: int) -> AKPatch:
+	match program:
+		52: return _choir({vowel = 0.0, stack = 3, unison = 2, breath = 0.025, attack = 0.3, ensemble = 0.35, room = 0.32, keys = [[36, 3.0], [60, 0.0], [84, 6.0], [108, 10.0]]})
+		53: return _choir({vowel = 0.88, stack = 2, unison = 2, breath = 0.03, attack = 0.35, q = 1.15, wave = "pulse", ensemble = 0.3, room = 0.32, air = -3.0, vib = 0.08, keys = [[36, 4.0], [60, 0.0], [84, 8.0], [108, 12.0]]})
+		54:  # synth voice: a vocoder-ish robot choir: wide unison, no vibrato, a fast ensemble, the vowel on an envelope
+			var p := _choir({vowel = 0.15, stack = 2, unison = 3, breath = 0.0, attack = 0.08, q = 0.9, ensemble = 0.5, room = 0.22, vib = 0.0, wheel = 0.7, air = 2.0, spread_cents = 20.0, keys = [[36, 2.0], [60, 0.0], [84, -1.0], [108, -4.0]]})
+			p.drift = {}
+			p.slop = {}
+			# The carrier itself, under the formants: steadier across the keyboard, more machine.
+			p.oscillators.append({shape = "saw", level = 0.1, filter = "none"})
+			p.env2 = {attack_s = 0.0, decay_s = 0.5, sustain = 0.3, release_s = 0.3, curve = "exp"}
+			p.mods.append({source = "env2", dest = "vowel", amount = 0.35})
+			p.mods.append({source = "env2", dest = "vowel2", amount = 0.35})
+			return p
+		55:
+			return _orchestra_hit()
+	return null
+
+
+## Orchestra hit: a whole orchestra stabbing one chord (root, fifth, octave, an octave below):
+## brass saws through a snapping filter, strings, a low thump falling in pitch, a cymbal's noise,
+## all gone in half a second into a big hall.
+static func _orchestra_hit() -> AKPatch:
+	var p := _new([{shape = "saw", level = 0.4, stack = 3, stack_cents = 14.0}, {shape = "saw", semitones = 7.0, level = 0.28, stack = 2, stack_cents = 12.0},
+		{shape = "saw", semitones = 12.0, level = 0.25}, {shape = "saw", semitones = -12.0, level = 0.3},
+		{shape = "sine", semitones = -24.0, level = 0.5, level_env = 3, filter = "none", drift = 0.0},
+		{shape = "noise", level = 0.25, level_env = 3, filter = "2"}],
+		{type = "ladder", cutoff_hz = 900.0, resonance = 0.1, drive = 1.5},
+		{attack_s = 0.004, decay_s = 0.35, sustain = 0.0, release_s = 0.25, curve = "exp"})
+	p.filter2 = {type = "highpass", cutoff_hz = 5000.0, q = 0.7}
+	p.filter_routing = "parallel"
+	for i in 4:
+		p.oscillators[i].filter = "1"
+	p.env2 = {attack_s = 0.0, decay_s = 0.2, sustain = 0.0, release_s = 0.2, curve = "exp"}
+	p.env3 = {attack_s = 0.0, decay_s = 0.12, sustain = 0.0, release_s = 0.1, curve = "exp"}
+	p.mods = [{source = "env2", dest = "cutoff", amount = 2.8}, {source = "velocity", dest = "cutoff", amount = 1.0},
+		{source = "env3", dest = "osc5.pitch", amount = 12.0}, {source = "key", dest = "cutoff", amount = 0.4},
+		{source = "mod_wheel", dest = "cutoff", amount = 1.0}]
+	p.velocity_sens = 0.6
+	p.polyphony = 8
+	p.effects = [{type = "eq", low_db = 2.0, low_hz = 100.0, mid_db = 2.0, mid_hz = 1500.0, mid_q = 0.8}, _rev(0.4, 0.9, 20.0)]
+	p.category = "brass"
 	return p
 
 

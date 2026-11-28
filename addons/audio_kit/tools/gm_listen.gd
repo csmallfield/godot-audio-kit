@@ -95,6 +95,11 @@ static func phrase(program: int, category: String) -> Array:
 		4:
 			if program < 38:
 				return _bass_phrase(program)
+		5:
+			return _orchestral_phrase(program)
+		6:
+			if program >= 52:
+				return _voice_phrase(program)
 	match category:
 		"organ":
 			var notes := []
@@ -220,4 +225,68 @@ static func _bass_phrase(_program: int) -> Array:
 		t += 0.16
 	notes.append({time_s = t, note = 33, length_s = 2.0, velocity = 0.9})
 	notes.append({time_s = t + 0.8, mod_wheel = 1.0})
+	return notes
+
+
+## Strings: bowed solos play a slow melody in their range (vibrato blooming on held notes, the mod
+## wheel deepening it), double stops; tremolo holds a chord; pizzicato and harp run arpeggios; the
+## timpani strikes, rolls and plays soft and loud.
+static func _orchestral_phrase(program: int) -> Array:
+	var notes := []
+	var t := 0.0
+	var base: int = {40: 67, 41: 60, 42: 48, 43: 36}.get(program, 60)
+	if program <= 43:
+		for st in [[0, 0.5], [2, 0.5], [4, 1.0], [7, 0.5], [5, 0.5], [4, 1.5], [0, 2.0]]:
+			notes.append({time_s = t, note = base + int(st[0]), length_s = float(st[1]) - 0.03, velocity = 0.75})
+			t += float(st[1])
+		notes.append({time_s = t - 1.5, mod_wheel = 1.0})
+		notes.append({time_s = t, mod_wheel = 0.0})
+		notes.append({time_s = t, note = base, length_s = 1.5, velocity = 0.8})
+		notes.append({time_s = t, note = base + 7, length_s = 1.5, velocity = 0.8})
+		return notes
+	if program == 44:
+		for k in [48, 55, 60, 64]:
+			notes.append({time_s = 0.0, note = k, length_s = 3.0, velocity = 0.8})
+		for k in [50, 57, 62, 65]:
+			notes.append({time_s = 3.2, note = k, length_s = 2.0, velocity = 0.6})
+		return notes
+	if program == 47:
+		for v in [0.5, 1.0]:
+			for k in [41, 48]:
+				notes.append({time_s = t, note = k, length_s = 0.5, velocity = v})
+				t += 0.9
+		for i in 24:
+			notes.append({time_s = t, note = 43, length_s = 0.06, velocity = 0.4 + 0.025 * i})
+			t += 0.07
+		notes.append({time_s = t, note = 36, length_s = 0.5, velocity = 1.0})
+		return notes
+	for c in [[48, 55, 60, 64, 67, 72], [45, 52, 57, 60, 64, 69], [41, 48, 53, 57, 60, 65], [43, 50, 55, 59, 62, 67]]:
+		for k in c:
+			notes.append({time_s = t, note = k, length_s = 0.4, velocity = 0.75})
+			t += 0.12
+	for k in [36, 48, 60, 72, 84]:
+		notes.append({time_s = t, note = k, length_s = 1.0, velocity = 0.8})
+		t += 0.6
+	return notes
+
+
+## Voices: a held chord swelling, a slow melody, the mod wheel moving the vowel; the hit stabs.
+static func _voice_phrase(program: int) -> Array:
+	var notes := []
+	if program == 55:
+		var t := 0.0
+		for k in [60, 60, 63, 58, 48, 72]:
+			notes.append({time_s = t, note = k, length_s = 0.2, velocity = 0.9})
+			t += 0.6
+		return notes
+	for k in [48, 55, 60, 64]:
+		notes.append({time_s = 0.0, note = k, length_s = 3.0, velocity = 0.8})
+	for k in 9:
+		notes.append({time_s = 1.2 + 0.2 * k, mod_wheel = minf(1.0, k / 4.0) if k <= 4 else maxf(0.0, (8 - k) / 4.0)})
+	var t := 3.3
+	for k in [67, 69, 71, 72, 74, 72]:
+		notes.append({time_s = t, note = k, length_s = 0.55, velocity = 0.75})
+		t += 0.6
+	notes.append({time_s = t, note = 79, length_s = 1.0, velocity = 0.75})
+	notes.append({time_s = t, note = 43, length_s = 1.0, velocity = 0.75})
 	return notes

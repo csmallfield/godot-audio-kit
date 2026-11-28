@@ -20,8 +20,8 @@ Goal: replace the starter bank (one patch per General MIDI family) with an origi
 | Organ | 16–19 tonewheel and pipe, 20–23 free reeds | `_organ`, `_reed` | done (batch 1) |
 | Guitar | 24–31 | `_string` (`_guitar`) | done (batch 2) |
 | Bass | 32–37 acoustic and electric, 38–39 synth | `_string` (`_bass`) for 32–37, `_synth_bass` for 38–39 | done (38–39 batch 1, 32–37 batch 2) |
-| Strings | 40–47 | – | next |
-| Ensemble | 48–51 strings, 52–55 voices and hit | `_strings` for 48–51 | 48–51 done (batch 1); 52–55 next |
+| Strings | 40–47 | `_orchestral` (`_bowed`, `_strings`, `_string`, `_timpani`) | done (batch 2) |
+| Ensemble | 48–51 strings, 52–55 voices and hit | `_strings` for 48–51, `_voices` (`_choir`, `_orchestra_hit`) for 52–55 | done (48–51 batch 1, 52–55 batch 2) |
 | Brass | 56–60 solo, 61 section, 62–63 synth | `_brass` for 61–63 | 61–63 done (batch 1); 56–60 next |
 | Reed | 64–71 | – | next |
 | Pipe | 72–79 | – | next |
@@ -122,6 +122,18 @@ Programs here are committed family by family; Chris listens before anything is m
 | 35 Fretless Bass | Legato with glides, a 0.6-semitone slide into each note, darker and singing |
 | 36 Slap Bass 1 | A thumb slap: bright comb (6 kHz), velocity much brighter, a thump, an exciter, a smile EQ |
 | 37 Slap Bass 2 | Popped: a pulse pluck, brighter still (8 kHz), more click and exciter |
+| 40 Violin | `_bowed`: a saw (Helmholtz motion) with a narrow pulse (bow grit), bow hair (pink noise) and a scratch at each stroke (velocity), a 24 dB low-pass swelling with the bow and opened by velocity and aftertouch, the finger landing a quarter-tone flat for 60 ms, delayed vibrato with drift and slop (the mod wheel deepens it), a body resonator (290/480 Hz and the 2.8 kHz bridge hill), a hall |
+| 41 Viola | The same, darker, body 230/390/2200 Hz |
+| 42 Cello | Body 110/210/1500 Hz, slower bow, slower vibrato |
+| 43 Contrabass | Body 62/120/900 Hz, slowest, little vibrato |
+| 44 Tremolo Strings | The ensemble model with two amp LFOs (a smooth random at 13 Hz and a triangle at 12) and bow noise: uneven fast bowing |
+| 45 Pizzicato Strings | `_string`: a triangle pluck into a comb at 0.995 damped at 2.2 kHz, short, a body, a chorus for the section, slop, a hall |
+| 46 Orchestral Harp | `_string`: a finger pluck into a comb at 0.9992, a 1.6 s release (strings ring on), a soundbox, a hall; polyphony 24 |
+| 47 Timpani | Modal: a tuned membrane's modes (1, 1.5, 1.98, 2.44, 2.94 ...), a second bank brought by velocity (a short low thud and upper modes), a felt strike, the pitch 0.35–0.6 semitone sharp at the strike settling over 150 ms, a hall; the mod wheel is a harder mallet |
+| 52 Choir Aahs | `_choir`: stacked saws through two formant filters in parallel, tenor and soprano, the source crossfading between them up the keyboard (men low, women high), breath, delayed vibrato, drift and slop, ensemble, a hall; the mod wheel moves the vowel |
+| 53 Voice Oohs | The same on "oo" with pulses, softer and darker |
+| 54 Synth Voice | Robotic: wide unison, no vibrato or drift, the vowel opening on an envelope, the raw carrier under the formants, a fast ensemble |
+| 55 Orchestra Hit | Root, fifth and octaves of stacked saws through a snapping ladder, a low thump falling in pitch, a cymbal's noise (high-passed), gone in half a second into a big hall |
 
 Shared in batch 2: every program gets a velocity-brought upper layer or a velocity → brightness row (`comb.damp` for combs, `cutoff` elsewhere); mallet percussion's mod wheel is a softer mallet (darker), except the vibraphone's motor. Comb excitations use `_burst`, a one-shot stages envelope with `time_key` 0.8, so a low string gets a pluck about as long as a fixed share of its period (full and loud) and a high string a tick; without it high comb notes came out 15 dB louder than low ones. Key-up layers are sample layers on a `trigger = "release"` envelope (`_keyup`), checked by `test_bank_key_up_layers`.
 
@@ -134,7 +146,8 @@ Engine fix made on the way: `AKPatch.tail_s()` multiplied a stages amp envelope'
 - CPU (native, `gm_listen.gd`): acoustic pianos about 0.8% a voice (the partial banks; held still, no drift, since moving partials cost a third more), the comb instruments 0.5–0.9%, mallets 0.3–0.7%. Pianos have polyphony 24 for the sustain pedal.
 - Levels: every program's C4 within the test window. Comb instruments have key levels flattening what's left of their keyboard slope. Transient-heavy sounds (harpsichord, clavinet, electric grand, honky-tonk) read quiet by loudness at the same peak and carry +3.5 to +4 balance trims; marimba +2, xylophone +3.
 - Guitars and basses: 0.5–0.9% a voice (a comb, two bursts and the layers). Plucks read quiet by loudness at the same peak (and K-weighting reads bass low), so the plucked guitars carry +1 to +5 balance, the basses +3.5 to +5; a strummed six-note guitar chord peaks 7–10 dB over one note.
-- For Chris's ears: the guitar bodies, the fret squeaks (level), the distortion guitar's fuzz, the fretless slide, the slaps; the piano's hammer knock and damper levels, the honky-tonk's detune (13 cents), the harpsichord's brightness, the clavinet's wah range, the tubular bells' strike pitch, the music box wobble.
+- Strings and voices: bowed solos 0.4% a voice, choirs about 1% (two stacked sources, unison 2, two formant filters), tremolo strings 1.1%. Formant voices lose level away from their formants; key levels even them out. The bowed solos sit loud in the chord phrase and carry −2 to −2.5 (cello, contrabass); pizzicato +5, the voices −2 to +4.
+- For Chris's ears: the bowed attack (scratch level, the flat landing), the choir's men-to-women crossfade around C4, the orchestra hit's chord (root, fifth, octaves); the fret squeaks (level), the distortion guitar's fuzz, the fretless slide, the slaps; the piano's hammer knock and damper levels, the honky-tonk's detune (13 cents), the harpsichord's brightness, the clavinet's wah range, the tubular bells' strike pitch, the music box wobble.
 
 ## Next
 
