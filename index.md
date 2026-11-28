@@ -1289,13 +1289,13 @@ Try the others on the same pad: **phaser** and **flanger** for sweeps, **saturat
 
 ### Step 8: tempo sync and the arpeggiator
 
-A few settings have no panel yet. Click **Inspector** to show the patch in Godot's inspector, or open the saved `.tres` in a text editor:
+These are in the panels too:
 
-- **Tempo-synced LFO.** In `lfo2`, add a key `rate_sync` with the value `"1/2"`: the breathing now follows the tempo (`tempo_bpm`, or the song's), every half note, instead of 0.3 Hz.
-- **Arpeggiator.** Set `arp` to `{"mode": "updown", "octaves": 2, "rate": "1/16", "gate": 0.6}`. Held chords now play as a rising and falling pattern in 16ths over two octaves. Set `"on": false` in it to turn it off again without losing the settings.
-- **Thicker single oscillators.** Give an oscillator `stack = 5` and `stack_cents = 25` for five detuned copies of just that one.
+- **Tempo-synced LFO.** In **LFO 2**, set **Sync** to `1/2`: the breathing now follows the tempo (the **Tempo** in the **Tempo and arpeggiator** panel, or the song's), every half note, instead of 0.3 Hz. The rate slider goes away while it's synced; **off (Hz)** brings it back.
+- **Arpeggiator.** In **Tempo and arpeggiator**, set **Arpeggiator** to on, **Mode** to updown, **Octaves** to 2, **Rate** to `1/16` and **Gate** to 0.6. Held chords now play as a rising and falling pattern in 16ths over two octaves. Turning it off keeps the settings for next time.
+- **Thicker single oscillators.** On an oscillator, set **Stack** to 5 and **Stack spread** to 25 cents for five detuned copies of just that one.
 
-`docs/synth.md` lists every setting the panels don't show yet.
+A few finer settings still have no control (`docs/sound_lab.md` lists them); click **Inspector** to set those in Godot's inspector, or open the saved `.tres` in a text editor. `docs/synth.md` describes every setting.
 
 ### Step 9: save it
 
