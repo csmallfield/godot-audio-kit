@@ -36,7 +36,7 @@ static func make(text: String, lo: float, hi: float, value: float, opts := {}) -
 	s.integer = bool(opts.get("integer", false))
 	s.unit = String(opts.get("unit", ""))
 	s._label.text = text
-	s._label.custom_minimum_size.x = float(opts.get("width", 92))
+	s._label.custom_minimum_size.x = float(opts.get("width", 100))
 	s.tooltip_text = String(opts.get("tip", ""))
 	s.set_value(value)
 	return s
@@ -57,7 +57,7 @@ func _init() -> void:
 	_slider.value_changed.connect(_on_slider)
 	add_child(_slider)
 	_edit = LineEdit.new()
-	_edit.custom_minimum_size.x = 64
+	_edit.custom_minimum_size.x = 78
 	_edit.alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_edit.text_submitted.connect(func(t: String) -> void: _typed(t))
 	_edit.focus_exited.connect(func() -> void: _typed(_edit.text))

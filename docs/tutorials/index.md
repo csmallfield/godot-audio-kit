@@ -162,7 +162,7 @@ To set a value, drag its slider, or click the number, type a value and press Ent
 
 ![The filter, Envelope 2 and the modulation matrix](images/synth_filter.png)
 
-1. In **Filter** (1), set **Type** to **ladder**, **Cutoff** to **300 Hz** and **Resonance** to **0.55**. The bass goes dark and round. Leave **Drive**, **Poles** and **Feedback loop** as they are, and **Filter 2** (the next panel) off.
+1. In **Filter** (1), set **Type** to **ladder**, **Cutoff** to **300 Hz** and **Resonance** to **0.55**. The bass goes dark and round. Leave **Drive**, **Poles** and **Loop gain** as they are, and **Filter 2** (the next panel) off.
 2. In **Envelope 2** (2), leave **Mode** on **adsr** and set **Decay** to **0.25 s**. On its own this does nothing yet; the next step connects it to the filter.
 3. In **Modulation matrix**, click **+ Row** (3) three times. Each row is "source → destination × amount". Set the rows (4) to the table below; leave the **× 1** menu between the destination and the amount as it is (it multiplies a row by a second source):
 
@@ -1293,7 +1293,7 @@ These are in the panels too:
 
 - **Tempo-synced LFO.** In **LFO 2**, set **Sync** to `1/2`: the breathing now follows the tempo (the **Tempo** in the **Tempo and arpeggiator** panel, or the song's), every half note, instead of 0.3 Hz. The rate slider goes away while it's synced; **off (Hz)** brings it back.
 - **Arpeggiator.** In **Tempo and arpeggiator**, set **Arpeggiator** to on, **Mode** to updown, **Octaves** to 2, **Rate** to `1/16` and **Gate** to 0.6. Held chords now play as a rising and falling pattern in 16ths over two octaves. Turning it off keeps the settings for next time.
-- **Thicker single oscillators.** On an oscillator, set **Stack** to 5 and **Stack spread** to 25 cents for five detuned copies of just that one.
+- **Thicker single oscillators.** On an oscillator, set **Stack** to 5 and **Stack width** to 25 cents for five detuned copies of just that one.
 
 A few finer settings still have no control (`docs/sound_lab.md` lists them); click **Inspector** to set those in Godot's inspector, or open the saved `.tres` in a text editor. `docs/synth.md` describes every setting.
 

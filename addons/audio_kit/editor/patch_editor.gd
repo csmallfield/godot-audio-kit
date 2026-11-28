@@ -205,7 +205,7 @@ const FX_TYPE_RANGES := {"granular": {
 const MOD_RANGES := {"pitch": 24.0, "cutoff": 8.0, "q": 4.0, "amp": 1.0, "pan": 1.0, "lfo1.rate": 6.0, "lfo2.rate": 6.0,
 	"cutoff2": 8.0, "q2": 4.0, "env1.time": 4.0, "feedback": 1.0, "env1.attack": 4.0,
 	"comb.feedback": 0.9999, "comb.pitch": 24.0, "comb.damp": 4.0, "vowel": 1.0, "vowel2": 1.0, "osc.pitch": 24.0, "osc.level": 1.0, "osc.fm": 10.0, "osc.width": 0.5, "osc.position": 1.0}
-const NICE := {fm_index = "FM depth", fm_from = "FM from", sync_to = "Sync to", ring_from = "Ring from", cutoff_hz = "Cutoff",
+const NICE := {crossover_hz = "Crossover", fm_index = "FM depth", fm_from = "FM from", sync_to = "Sync to", ring_from = "Ring from", cutoff_hz = "Cutoff",
 	q = "Q", attack_s = "Attack", decay_s = "Decay", release_s = "Release", rate_hz = "Rate", delay_s = "Delay",
 	detune_cents = "Detune", glide_s = "Glide", bend_range = "Bend range", velocity_sens = "Velocity", gain_db = "Gain",
 	unison_level = "Side voices", velocity_curve = "Vel. curve",
@@ -687,7 +687,7 @@ func _menu(box: Control, path: String, text: String, items: Array, labels := [])
 	box.add_child(row)
 	var l := Label.new()
 	l.text = text
-	l.custom_minimum_size.x = 92
+	l.custom_minimum_size.x = 100
 	row.add_child(l)
 	var ob := OptionButton.new()
 	ob.name = path.replace(".", "_")
@@ -847,7 +847,7 @@ func _osc_panel(i: int) -> void:
 	if shape in ["sine", "triangle", "saw", "square", "pulse", "morph", "table", "pd"]:
 		_slider(box, p + "stack", "stack", RANGES, "Stack")
 		if int(get_param(p + "stack")) > 1:
-			_slider(box, p + "stack_cents", "stack_cents", RANGES, "Stack spread")
+			_slider(box, p + "stack_cents", "stack_cents", RANGES, "Stack width")
 		_opt_slider(box, p + "phase", "phase", 0.0, RANGES, "Start phase")
 	if not patch.drift.is_empty():
 		_slider(box, p + "drift", "osc_drift", RANGES, "Drift share")
@@ -948,7 +948,7 @@ func _sample_row(box: VBoxContainer, i: int) -> void:
 	box.add_child(row)
 	var l := Label.new()
 	l.text = "Sound"
-	l.custom_minimum_size.x = 92
+	l.custom_minimum_size.x = 100
 	row.add_child(l)
 	var v: Variant = get_param(path)
 	var shown := Label.new()
@@ -1202,7 +1202,7 @@ func _tempo_panel() -> void:
 	box.add_child(row)
 	var l := Label.new()
 	l.text = "Arpeggiator"
-	l.custom_minimum_size.x = 92
+	l.custom_minimum_size.x = 100
 	row.add_child(l)
 	var ob := OptionButton.new()
 	ob.name = "arp_on"
@@ -1320,14 +1320,14 @@ func _filter_panel() -> void:
 		_check(box, "filter.diode", "Diode", "OB-Xf's diode-pair damping: loud resonant signals held back")
 		if bool(get_param("filter.diode")):
 			_opt_slider(box, "filter.damping", "damping", float(get_param("filter.damping")), RANGES, "Damping")
-	_slider(box, "filter_feedback", "filter_feedback", RANGES, "Feedback loop")
+	_slider(box, "filter_feedback", "filter_feedback", RANGES, "Loop gain")
 	_caption(box, "Saturation and pre-filter")
 	_opt_slider(box, "filter.sat_gain_db", "sat_gain_db", 12.0, RANGES, "Saturation")
 	if has_param("filter.sat_gain_db"):
 		_slider(box, "filter.sat_ceiling", "sat_ceiling", RANGES, "Ceiling")
 		_menu(box, "filter.sat_curve", "Curve", ["exp", "tanh"], ["exp (Synth1)", "tanh (softer knee)"])
-	_opt_slider(box, "pre_filter.lowpass_hz", "pre_lp_hz", 8000.0, RANGES, "Pre low-pass")
-	_opt_slider(box, "pre_filter.highpass_hz", "pre_hp_hz", 80.0, RANGES, "Pre high-pass")
+	_opt_slider(box, "pre_filter.lowpass_hz", "pre_lp_hz", 8000.0, RANGES, "Low-pass")
+	_opt_slider(box, "pre_filter.highpass_hz", "pre_hp_hz", 80.0, RANGES, "High-pass")
 
 
 ## The comb tuned to the note (`comb`, before the pre-filter): off until turned on.
@@ -1338,7 +1338,7 @@ func _comb_panel() -> void:
 	box.add_child(row)
 	var l := Label.new()
 	l.text = "Comb"
-	l.custom_minimum_size.x = 92
+	l.custom_minimum_size.x = 100
 	row.add_child(l)
 	var ob := OptionButton.new()
 	ob.name = "comb_on"
@@ -1399,7 +1399,7 @@ func _filter2_panel() -> void:
 	box.add_child(row)
 	var l := Label.new()
 	l.text = "Type"
-	l.custom_minimum_size.x = 92
+	l.custom_minimum_size.x = 100
 	row.add_child(l)
 	var ob := OptionButton.new()
 	ob.name = "filter2_type"
@@ -1467,7 +1467,7 @@ func _env_panel(prop: String, title: String, removable := -1) -> void:
 	box.add_child(mrow)
 	var ml := Label.new()
 	ml.text = "Mode"
-	ml.custom_minimum_size.x = 92
+	ml.custom_minimum_size.x = 100
 	mrow.add_child(ml)
 	var mob := OptionButton.new()
 	mob.name = prop.replace(".", "_") + "_mode"
@@ -1849,7 +1849,7 @@ func _matrix_panel() -> void:
 				_commit("mods", m, "Matrix via2"))
 			row.add_child(via2)
 		var rng := fx_rng if fx_rng > 0.0 else float(MOD_RANGES.get(generic, 1.0))
-		var amt := _slider(row, p + "amount", "amount", {amount = [-rng, rng, {width = 54}]})
+		var amt := _slider(row, p + "amount", "amount", {amount = [-rng, rng, {width = 34}]}, "Amt")
 		amt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var x := Button.new()
 		x.text = "x"
