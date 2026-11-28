@@ -283,6 +283,265 @@ func test_newer_fields_have_panels() -> String:
 	return ""
 
 
+## Tick or clear the checkbox bound to `path`, as a click would.
+func _tick(ed: AKPatchEditor, path: String, on: bool) -> String:
+	var cb := ed.controls().get(path) as CheckBox
+	if cb == null:
+		return "no checkbox for %s" % path
+	if cb.button_pressed == on:
+		return "the checkbox for %s is already %s" % [path, on]
+	cb.button_pressed = on
+	return ""
+
+
+## One edit through the panels as a user makes it: rebuild them (as the editor does after an edit),
+## do `act`, check `prop` with `check`, then check that undo restores `prop` and redo brings the edit back.
+func _edit(ed: AKPatchEditor, prop: String, act: Callable, check: Callable) -> String:
+	ed.rebuild()
+	var before := _text(ed.patch.get(prop))
+	var err: String = act.call()
+	if err != "":
+		return err
+	var after := _text(ed.patch.get(prop))
+	if after == before:
+		return "%s didn't change" % prop
+	err = check.call()
+	if err != "":
+		return err
+	ed.undo_last()
+	if _text(ed.patch.get(prop)) != before:
+		return "undo should restore %s: %s (want %s)" % [prop, _text(ed.patch.get(prop)), before]
+	ed.redo_last()
+	if _text(ed.patch.get(prop)) != after:
+		return "redo should bring back %s" % prop
+	return ""
+
+
+## `want` as an error unless `ok`.
+func _ok(ok: bool, want: String) -> String:
+	return "" if ok else want
+
+
+## The older settings (stacks, noise color, phase, FM mode, the arpeggiator and tempo, LFO sync,
+## phase, free and drawn shapes, via2, the comb, pre-filter, diode and saturation, voice slots,
+## slop, key levels, the quality switches, effect dry/wet and the delay's sync, mode and spread):
+## each set through its control, undoable, and the patch still plays.
+func test_older_settings_have_controls() -> String:
+	var ed := AKPatchEditor.new()
+	var p := AKPatch.new()
+	p.oscillators = [{shape = "saw", level = 0.6}, {shape = "noise", level = 0.1}, {shape = "sine", level = 0.0}]
+	p.mode = "mono"
+	p.unison = 2
+	p.lfo1 = {shape = "custom", rate_hz = 2.0, points = [0.0, 1.0, -1.0, 0.5]}
+	p.mods = [{source = "lfo1", dest = "pitch", amount = 0.1, via = "mod_wheel"}]
+	p.effects = [{type = "delay", time_ms = 250.0, feedback = 0.35, damp_hz = 4000.0, mix = 0.3}, {type = "stutter", mix = 0.0}]
+	ed.edit(p)
+	# Building the panels writes nothing: unset keys show the engine's defaults.
+	var shown := var_to_str(p.describe())
+	ed.rebuild()
+	if var_to_str(p.describe()) != shown:
+		return "building the panels shouldn't change the patch"
+	var c := ed.controls()
+	if (c["arp.on"] as OptionButton).get_item_text((c["arp.on"] as OptionButton).selected) != "off" or c.has("arp.mode"):
+		return "without arp the panel shows it off, and nothing else"
+	if absf((c["tempo_bpm"] as AKParamSlider).get_value() - 120.0) > 1e-6 or (c["comb#on"] as OptionButton).selected != 0:
+		return "tempo should show 120, the comb off"
+	if (c["oscillators.0.phase#on"] as CheckBox).button_pressed or (c["filter.sat_gain_db#on"] as CheckBox).button_pressed:
+		return "unset optional keys should show unticked"
+	var steps := [
+		["oscillators", func() -> String: return _drag(ed, "oscillators.0.stack", 5.0), func() -> String: return _ok(int(p.oscillators[0].stack) == 5, "stack 5")],
+		["oscillators", func() -> String: return _drag(ed, "oscillators.0.stack_cents", 25.0), func() -> String: return _ok(float(p.oscillators[0].stack_cents) == 25.0, "stack_cents")],
+		["oscillators", func() -> String: return _tick(ed, "oscillators.0.phase#on", true), func() -> String: return _ok(p.oscillators[0].has("phase"), "phase set")],
+		["oscillators", func() -> String: return _pick(ed, "oscillators.1.color", "pink (-3 dB/oct)"), func() -> String: return _ok(p.oscillators[1].color == "pink", "pink noise")],
+		["unison_pitch", func() -> String: return _drag(ed, "unison_pitch", 12.0), func() -> String: return _ok(p.unison_pitch == 12.0, "unison_pitch")],
+		["note_priority", func() -> String: return _pick(ed, "note_priority", "high"), func() -> String: return _ok(p.note_priority == "high", "priority")],
+		["retrigger_from_zero", func() -> String: return _tick(ed, "retrigger_from_zero", true), func() -> String: return _ok(p.retrigger_from_zero, "retrigger")],
+		["tempo_bpm", func() -> String: return _drag(ed, "tempo_bpm", 100.0), func() -> String: return _ok(p.tempo_bpm == 100.0, "tempo")],
+		["arp", func() -> String: return _pick(ed, "arp.on", "on"), func() -> String: return _ok(_text(p.arp) == _text({mode = "up"}), "arp on: %s" % [p.arp])],
+		["arp", func() -> String: return _pick(ed, "arp.mode", "updown"), func() -> String: return _ok(p.arp.mode == "updown", "arp mode")],
+		["arp", func() -> String: return _drag(ed, "arp.octaves", 2.0), func() -> String: return _ok(int(p.arp.octaves) == 2, "arp octaves")],
+		["arp", func() -> String: return _pick(ed, "arp.rate", "1/8."), func() -> String: return _ok(p.arp.rate == "1/8.", "arp rate")],
+		["arp", func() -> String: return _drag(ed, "arp.gate", 0.6), func() -> String: return _ok(absf(float(p.arp.gate) - 0.6) < 1e-3, "arp gate")],
+		["lfo1", func() -> String: return _pick(ed, "lfo1.rate_sync", "1/4"), func() -> String: return _ok(p.lfo1.rate_sync == "1/4", "rate_sync")],
+		["lfo1", func() -> String: return _drag(ed, "lfo1.phase", 0.25), func() -> String: return _ok(absf(float(p.lfo1.phase) - 0.25) < 1e-3, "lfo phase")],
+		["lfo1", func() -> String: return _tick(ed, "lfo1.free", true), func() -> String: return _ok(bool(p.lfo1.free), "lfo free")],
+		["lfo1", func() -> String:
+			var strip := ed.controls().get("lfo1.points") as AKPointsStrip
+			if strip == null:
+				return "no points strip"
+			strip.paint(0.1, -1.0)
+			strip.paint(0.9, 0.8)   # a stroke across: the points between are joined
+			strip.finish()
+			return "",
+			func() -> String: return _ok(_text(p.lfo1.points) == _text([-1.0, -0.4, 0.2, 0.8]), "drawn points: %s" % [p.lfo1.points])],
+		["lfo1", func() -> String: return _drag(ed, "lfo1.points#count", 8.0), func() -> String: return _ok((p.lfo1.points as Array).size() == 8 and float(p.lfo1.points[7]) == 0.8 and float(p.lfo1.points[0]) == -1.0, "8 points: %s" % [p.lfo1.points])],
+		["lfo1", func() -> String: return _pick(ed, "lfo1.interp", "stepped"), func() -> String: return _ok(p.lfo1.interp == "step", "interp")],
+		["lfo1", func() -> String: return _tick(ed, "lfo1.once", true), func() -> String: return _ok(bool(p.lfo1.once), "once")],
+		["mods", func() -> String: return _pick(ed, "mods.0.via2", "×velocity"), func() -> String: return _ok(p.mods[0].via2 == "velocity", "via2")],
+		["comb", func() -> String: return _pick(ed, "comb#on", "on"), func() -> String: return _ok(_text(p.comb) == _text({feedback = 0.9}), "comb on: %s" % [p.comb])],
+		["comb", func() -> String: return _drag(ed, "comb.semitones", 12.0), func() -> String: return _ok(float(p.comb.semitones) == 12.0, "comb semitones")],
+		["comb", func() -> String: return _tick(ed, "comb.damp_hz#on", true), func() -> String: return _ok(float(p.comb.damp_hz) == 4000.0, "comb damping")],
+		["comb", func() -> String: return _drag(ed, "comb.damp_track", 0.5), func() -> String: return _ok(float(p.comb.damp_track) == 0.5, "damp track")],
+		["comb", func() -> String: return _drag(ed, "comb.feedback", 0.95), func() -> String: return _ok(absf(float(p.comb.feedback) - 0.95) < 1e-3, "comb feedback")],
+		["pre_filter", func() -> String: return _tick(ed, "pre_filter.lowpass_hz#on", true), func() -> String: return _ok(float(p.pre_filter.lowpass_hz) == 8000.0, "pre low-pass")],
+		["pre_filter", func() -> String: return _drag(ed, "pre_filter.highpass_hz", 120.0), func() -> String: return _ok(absf(float(p.pre_filter.highpass_hz) - 120.0) < 0.5, "pre high-pass")],
+		["filter", func() -> String: return _tick(ed, "filter.diode", true), func() -> String: return _ok(bool(p.filter.diode), "diode")],
+		["filter", func() -> String: return _tick(ed, "filter.damping#on", true), func() -> String: return _ok(p.filter.has("damping"), "damping")],
+		["filter", func() -> String: return _tick(ed, "filter.sat_gain_db#on", true), func() -> String: return _ok(float(p.filter.sat_gain_db) == 12.0, "saturation")],
+		["filter", func() -> String: return _drag(ed, "filter.sat_ceiling", 0.5), func() -> String: return _ok(absf(float(p.filter.sat_ceiling) - 0.5) < 1e-3, "ceiling")],
+		["filter", func() -> String: return _pick(ed, "filter.sat_curve", "tanh (softer knee)"), func() -> String: return _ok(p.filter.sat_curve == "tanh", "sat curve")],
+		["voice_pan", func() -> String: return _click(ed, "+ slot"), func() -> String: return _ok(_text(p.voice_pan) == "[0.0]", "a slot: %s" % [p.voice_pan])],
+		["voice_pan", func() -> String: return _drag(ed, "voice_pan.0", -0.5), func() -> String: return _ok(float(p.voice_pan[0]) == -0.5, "slot pan")],
+		["slop", func() -> String: return _drag(ed, "slop.pitch_cents", 8.0), func() -> String: return _ok(_text(p.slop) == _text({pitch_cents = 8.0}), "slop: %s" % [p.slop])],
+		["key_levels", func() -> String: return _click(ed, "+ key point"), func() -> String: return _ok(_text(p.key_levels) == "[[36, 0.0]]", "key point: %s" % [p.key_levels])],
+		["key_levels", func() -> String: return _drag(ed, "key_levels.0.1", -6.0), func() -> String: return _ok(float(p.key_levels[0][1]) == -6.0, "key dB")],
+		["nyquist_clamp", func() -> String: return _tick(ed, "nyquist_clamp", true), func() -> String: return _ok(p.nyquist_clamp, "nyquist")],
+		["band_limited_sync", func() -> String: return _tick(ed, "band_limited_sync", true), func() -> String: return _ok(p.band_limited_sync, "bl sync")],
+		["sinc_blep", func() -> String: return _tick(ed, "sinc_blep", true), func() -> String: return _ok(p.sinc_blep, "sinc")],
+		["effects", func() -> String: return _drag(ed, "effects.0.dry", 0.8), func() -> String: return _ok(float(p.effects[0].dry) == 0.8 and not p.effects[0].has("wet"), "dry: %s" % [p.effects[0]])],
+		["effects", func() -> String: return _pick(ed, "effects.0.time_sync", "1/8."), func() -> String: return _ok(p.effects[0].time_sync == "1/8.", "time_sync")],
+		["effects", func() -> String: return _pick(ed, "effects.0.mode", "ping-pong"), func() -> String: return _ok(p.effects[0].mode == "pingpong", "delay mode")],
+		["effects", func() -> String: return _drag(ed, "effects.0.spread_ms", 20.0), func() -> String: return _ok(float(p.effects[0].spread_ms) == 20.0, "spread_ms")],
+		["effects", func() -> String: return _pick(ed, "effects.1.rate_sync", "1/16"), func() -> String: return _ok(p.effects[1].rate_sync == "1/16", "stutter sync")],
+	]
+	# FM mode shows once an oscillator has FM.
+	ed.set_param("oscillators.0.fm_from", 3)
+	steps.insert(4, ["oscillators", func() -> String: return _pick(ed, "oscillators.0.fm_mode", "pitch (semitones)"),
+		func() -> String: return _ok(p.oscillators[0].fm_mode == "pitch", "fm mode")])
+	for st: Array in steps:
+		var err := _edit(ed, st[0], st[1], st[2])
+		if err != "":
+			ed.free()
+			return "%s: %s" % [st[0], err]
+	ed.rebuild()
+	if ed.controls().has("lfo1.rate_hz") or ed.controls().has("effects.0.time_ms") or ed.controls().has("effects.1.rate_hz"):
+		return "synced, the LFO's rate, the delay's time and the stutter's rate hide"
+	# Picking "off (Hz)" erases rate_sync; arp off keeps its settings.
+	var err2 := _pick(ed, "lfo1.rate_sync", "off (Hz)")
+	if err2 != "" or p.lfo1.has("rate_sync"):
+		return "off should erase rate_sync: %s %s" % [err2, p.lfo1]
+	ed.rebuild()
+	err2 = _pick(ed, "arp.on", "off")
+	if err2 != "" or p.arp.get("on", true) != false or p.arp.mode != "updown":
+		return "arp off should keep its settings: %s" % [p.arp]
+	ed.set_arp(true)
+	var buf := AKSynth.render_notes(p, [{time_s = 0.0, note = 60, length_s = 0.4}])
+	if buf.peak() < 0.01 or is_nan(buf.peak()):
+		ed.free()
+		return "the edited patch should play (peak %f)" % buf.peak()
+	ed.free()
+	return ""
+
+
+## The engine-expansion settings: drift, key-up envelopes, the formant filter (1 and 2), sample,
+## partials, modal and grains oscillators, and effect settings in the matrix.
+func test_new_features_have_controls() -> String:
+	var ed := AKPatchEditor.new()
+	_tree().root.add_child(ed)
+	var p := AKPatch.new()
+	p.oscillators = [{shape = "saw", level = 0.5}, {shape = "sample", level = 0.5}, {shape = "partials", level = 0.3},
+		{shape = "modal", level = 0.3}, {shape = "grains", source = "sample", level = 0.3}]
+	p.env3 = {stages = [{time_s = 0.01, level = 1.0}, {time_s = 0.2, level = 0.0}]}
+	p.effects = [{type = "chorus"}]
+	ed.edit(p)
+	var shown := var_to_str(p.describe())
+	ed.rebuild()
+	if var_to_str(p.describe()) != shown:
+		ed.queue_free()
+		return "building the panels shouldn't change the patch"
+	var c := ed.controls()
+	for path in ["oscillators.1.sample", "oscillators.1.track", "oscillators.1.start_s", "oscillators.2.partials", "oscillators.2.stretch",
+			"oscillators.3.material", "oscillators.3.excite_from", "oscillators.3.hardness", "oscillators.4.sample", "oscillators.4.density",
+			"oscillators.4.envelope", "oscillators.4.position_jitter", "env2.trigger", "env3.trigger"]:
+		if not c.has(path):
+			ed.queue_free()
+			return "no control for %s" % path
+	if c.has("oscillators.0.drift") or c.has("drift.rate_hz"):
+		ed.queue_free()
+		return "an oscillator's drift share and the drift rate show once the patch drifts"
+	if absf((c["oscillators.3.decay_s"] as AKParamSlider).get_value() - 0.5) > 1e-6:
+		ed.queue_free()
+		return "a modal oscillator's decay should show its material's (wood 0.5 s)"
+	# The sample picker: the library and project sounds, a pick sets the sound.
+	ed._open_sample_picker(1)
+	var dlg: AcceptDialog = null
+	for ch in ed.get_children():
+		if ch is AcceptDialog:
+			dlg = ch
+	var br: AKSoundBrowser = dlg.find_children("*", "AKSoundBrowser", true, false)[0] if dlg else null
+	if br == null or br.entries().is_empty():
+		ed.queue_free()
+		return "the sample picker should list sounds"
+	var snd := String(br.entries()[0].path)
+	br.sound_activated.emit(snd)
+	if String(p.oscillators[1].get("sample", "")) != snd:
+		ed.queue_free()
+		return "picking a sound should set the oscillator's sample: %s" % [p.oscillators[1]]
+	ed.undo_last()
+	if p.oscillators[1].has("sample"):
+		ed.queue_free()
+		return "undo should clear the picked sound"
+	ed.redo_last()
+	var steps := [
+		["drift", func() -> String: return _drag(ed, "drift.cents", 6.0), func() -> String: return _ok(_text(p.drift) == _text({cents = 6.0}), "drift: %s" % [p.drift])],
+		["drift", func() -> String: return _drag(ed, "drift.rate_hz", 0.3), func() -> String: return _ok(absf(float(p.drift.rate_hz) - 0.3) < 1e-3, "drift rate")],
+		["oscillators", func() -> String: return _drag(ed, "oscillators.0.drift", 0.0), func() -> String: return _ok(float(p.oscillators[0].drift) == 0.0, "osc drift")],
+		["env2", func() -> String: return _pick(ed, "env2.trigger", "key up (a release layer)"), func() -> String: return _ok(p.env2.trigger == "release", "env2 trigger")],
+		["env3", func() -> String: return _pick(ed, "env3.trigger", "key up (a release layer)"), func() -> String: return _ok(p.env3.trigger == "release", "env3 trigger")],
+		["filter", func() -> String: return _pick(ed, "filter.type", "formant"), func() -> String: return _ok(p.filter.type == "formant", "formant")],
+		["filter", func() -> String: return _drag(ed, "filter.vowel", 0.5), func() -> String: return _ok(float(p.filter.vowel) == 0.5, "vowel")],
+		["filter", func() -> String: return _pick(ed, "filter.formant_set", "soprano"), func() -> String: return _ok(p.filter.formant_set == "soprano", "formant set")],
+		["filter", func() -> String: return _drag(ed, "filter.formant_shift", 3.0), func() -> String: return _ok(float(p.filter.formant_shift) == 3.0, "formant shift")],
+		["filter", func() -> String: return _drag(ed, "filter.formant_q", 2.0), func() -> String: return _ok(absf(float(p.filter.formant_q) - 2.0) < 1e-3, "formant q")],
+		["filter2", func() -> String: return _pick(ed, "filter2.type", "formant"), func() -> String: return _ok(p.filter2.type == "formant", "filter 2 formant")],
+		["filter2", func() -> String: return _drag(ed, "filter2.vowel", 0.75), func() -> String: return _ok(float(p.filter2.vowel) == 0.75, "vowel 2")],
+		["filter2", func() -> String: return _pick(ed, "filter2.formant_set", "bass"), func() -> String: return _ok(p.filter2.formant_set == "bass", "formant set 2")],
+		["oscillators", func() -> String: return _drag(ed, "oscillators.1.track", 0.5), func() -> String: return _ok(float(p.oscillators[1].track) == 0.5, "track")],
+		["oscillators", func() -> String: return _drag(ed, "oscillators.1.start_s", 0.01), func() -> String: return _ok(absf(float(p.oscillators[1].start_s) - 0.01) < 1e-4, "start_s")],
+		["oscillators", func() -> String: return _drag(ed, "oscillators.2.partials", 12.0), func() -> String: return _ok(int(p.oscillators[2].partials) == 12, "partials count")],
+		["oscillators", func() -> String: return _drag(ed, "oscillators.2.rolloff", 2.0), func() -> String: return _ok(float(p.oscillators[2].rolloff) == 2.0, "rolloff")],
+		["oscillators", func() -> String: return _click(ed, "Edit as a list"), func() -> String:
+			var l: Variant = p.oscillators[2].partials
+			return _ok(l is Array and (l as Array).size() == 12 and absf(float(l[1].level) - 0.25) < 1e-4, "partials as a list: %s" % [l])],
+		["oscillators", func() -> String: return _drag(ed, "oscillators.2.partials.2.ratio", 3.5), func() -> String: return _ok(float(p.oscillators[2].partials[2].ratio) == 3.5, "a partial's ratio")],
+		["oscillators", func() -> String: return _drag(ed, "oscillators.2.partials.0.decay_s", 2.0), func() -> String: return _ok(float(p.oscillators[2].partials[0].decay_s) == 2.0, "a partial's decay")],
+		["oscillators", func() -> String: return _drag(ed, "oscillators.2.stretch", 0.001), func() -> String: return _ok(absf(float(p.oscillators[2].stretch) - 0.001) < 1e-6, "stretch")],
+		["oscillators", func() -> String: return _tick(ed, "oscillators.2.normalize", false), func() -> String: return _ok(p.oscillators[2].normalize == false, "normalize")],
+		["oscillators", func() -> String: return _pick(ed, "oscillators.3.material", "metal"), func() -> String: return _ok(p.oscillators[3].material == "metal", "material")],
+		["oscillators", func() -> String: return _pick(ed, "oscillators.3.excite_from", "osc 1"), func() -> String: return _ok(int(p.oscillators[3].excite_from) == 1, "excite_from")],
+		["oscillators", func() -> String: return _drag(ed, "oscillators.3.hardness", 0.5), func() -> String: return _ok(float(p.oscillators[3].hardness) == 0.5, "hardness")],
+		["oscillators", func() -> String: return _drag(ed, "oscillators.3.damping", 0.8), func() -> String: return _ok(absf(float(p.oscillators[3].damping) - 0.8) < 1e-3, "damping")],
+		["oscillators", func() -> String: return _click(ed, "Edit modes"), func() -> String:
+			var l: Variant = p.oscillators[3].get("partials")
+			return _ok(l is Array and (l as Array).size() == 6 and absf(float(l[1].ratio) - 2.756) < 1e-4, "metal's modes as a list: %s" % [l])],
+		["oscillators", func() -> String: return _drag(ed, "oscillators.4.density", 100.0), func() -> String: return _ok(absf(float(p.oscillators[4].density) - 100.0) < 0.1, "density")],
+		["oscillators", func() -> String: return _pick(ed, "oscillators.4.envelope", "perc"), func() -> String: return _ok(p.oscillators[4].envelope == "perc", "grain window")],
+		["oscillators", func() -> String: return _drag(ed, "oscillators.4.position_jitter", 0.2), func() -> String: return _ok(float(p.oscillators[4].position_jitter) == 0.2, "position jitter")],
+		["mods", func() -> String: return _click(ed, "+ Row"), func() -> String: return _ok(p.mods.size() == 1, "a row")],
+		["mods", func() -> String: return _pick(ed, "mods.0.dest", "fx1.rate_hz"), func() -> String: return _ok(p.mods[0].dest == "fx1.rate_hz", "fx destination")],
+	]
+	for st: Array in steps:
+		var err := _edit(ed, st[0], st[1], st[2])
+		if err != "":
+			ed.queue_free()
+			return "%s: %s" % [st[0], err]
+	ed.rebuild()
+	if ed.controls().has("filter.cutoff_hz") or not ed.controls().has("filter.formant_q"):
+		ed.queue_free()
+		return "a formant filter shows its vowel and voice, not cutoff and Q"
+	# Back to key down erases the trigger.
+	var e2 := _pick(ed, "env2.trigger", "key down")
+	if e2 != "" or p.env2.has("trigger"):
+		ed.queue_free()
+		return "key down should erase the trigger: %s" % [p.env2]
+	p.oscillators[4].sample = snd
+	var buf := AKSynth.render_notes(p, [{time_s = 0.0, note = 60, length_s = 0.4}])
+	ed.queue_free()
+	if buf.peak() < 0.01 or is_nan(buf.peak()):
+		return "the edited patch should play (peak %f)" % buf.peak()
+	return ""
+
+
 # ------------------------------------------------------------------ scope and spectrum
 
 func test_spectrum_measures() -> String:

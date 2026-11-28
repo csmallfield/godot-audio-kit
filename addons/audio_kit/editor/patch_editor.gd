@@ -4,7 +4,11 @@
 ## voice settings, the filter and filter 2, the envelopes (ADSR, stages, DX7 or CZ, with a
 ## picture of each, up to eight), two LFOs and up to six more (`lfos`), the macros,
 ## the modulation matrix and the effect chain. Oscillators show their operator fields
-## (an FM list, ratio, their own envelopes, key scaling) when set, or on asking (Op).
+## (an FM list, ratio, their own envelopes, key scaling) when set, or on asking (Op), and
+## each shape's own fields (a stack, noise color, start phase, a sample picker, partials and
+## modes, grains). Tempo and the arpeggiator, analogue drift and slop, voice-slot pan, a level by
+## key, the note-tuned comb, the pre-filter and saturation have panels too. A key that is unset
+## shows the engine's default and is written only when its control is changed.
 ##
 ## Every edit is an undoable action (in the editor, part of the editor's
 ## history, so Ctrl+Z works), and writes the patch at once, so a playing
@@ -24,10 +28,28 @@ signal edited(path: String)
 ## Missing keys read as these (the same defaults AKPatch.compile uses).
 const OSC_DEFAULTS := {shape = "sine", level = 1.0, semitones = 0.0, cents = 0.0, width = 0.5, position = 0.0, pan = 0.0, filtered = true,
 	table = "basic", fm_from = 0, fm_index = 0.0, sync_to = 0, ring_from = 0,
-	source = "sine", envelope = "hann", density = 20.0, grain_ms = 50.0, jitter = 0.0, spray = 0.0, pan_spread = 0.0, position_jitter = 0.0}
+	source = "sine", envelope = "hann", density = 20.0, grain_ms = 50.0, jitter = 0.0, spray = 0.0, pan_spread = 0.0, position_jitter = 0.0,
+	stack = 1, stack_cents = 0.0, fm_mode = "phase", color = "white", phase = 0.0, drift = 1.0, track = 1.0, start_s = 0.0,
+	stretch = 0.0, hardness = 1.0, rolloff = 1.0, normalize = true, excite_from = 0}
 const FILTER_DEFAULTS := {type = "lowpass", cutoff_hz = 18000.0, q = 0.707, slope_db = 12.0, resonance = 0.3, drive = 1.0}
 const ENV_DEFAULTS := {attack_s = 0.0, decay_s = 0.2, sustain = 0.0, release_s = 0.15, curve = "linear"}
-const LFO_DEFAULTS := {shape = "sine", rate_hz = 1.0, delay_s = 0.0, width = 0.5}
+const LFO_DEFAULTS := {shape = "sine", rate_hz = 1.0, delay_s = 0.0, width = 0.5, phase = 0.0, free = false, rate_sync = "",
+	interp = "linear", once = false}
+## Filter 1's extra keys (the diode, the saturation) and either filter's formant and comb-type keys, unset.
+const FILTER_EXTRA_DEFAULTS := {poles = 4.0, low = 1.0, band = 0.0, high = 0.0, gain_db = 0.0, diode = false, sat_gain_db = 12.0,
+	sat_ceiling = 1.0, sat_curve = "exp", vowel = 0.0, formant_set = "tenor", formant_shift = 0.0, formant_q = 1.0,
+	comb_feedback = 0.5, comb_damp_hz = 4000.0}
+## The patch-wide dictionaries' keys, unset (what the engine uses).
+const DICT_DEFAULTS := {
+	arp = {on = true, mode = "up", octaves = 1, rate = "1/16", gate = 0.5},
+	comb = {semitones = 0.0, cents = 0.0, feedback = 0.0, damp_hz = 4000.0, damp_track = 0.0},
+	pre_filter = {lowpass_hz = 8000.0, highpass_hz = 80.0},
+	drift = {cents = 0.0, rate_hz = 0.5},
+	slop = {pitch_cents = 0.0, cutoff_octaves = 0.0, env_time = 0.0, level_db = 0.0},
+}
+## Note lengths offered for tempo sync (LFO rate_sync, the arpeggiator's rate, the delay's time_sync).
+const SYNC_LENGTHS := ["4/1", "2/1", "1/1", "1/2", "1/2.", "1/2t", "1/4", "1/4.", "1/4t", "1/8", "1/8.", "1/8t",
+	"1/16", "1/16.", "1/16t", "1/32", "1/32t"]
 const OP_DEFAULTS := {pd_wave = "saw", pd_wave2 = "", pd_window = "none", pd_amount = 0.0, pd_noise = false, level_env = 0,
 	shape_env = 0, pitch_env = 0, ratio = 1.0, fixed_hz = 0.0, feedback = 0.0, velocity_sens = 0.0, filter = ""}
 const DX7_ENV_DEFAULTS := {output_level = 99, rate_scaling = 0, velocity_sens = 0}
@@ -77,6 +99,36 @@ const RANGES := {
 	poles = [1.0, 4.0, {tip = "The ladder's slope: 1 to 4 poles, fractional between"}],
 	comb_fb = [-0.9999, 0.9999, {}], filter_feedback = [-1.0, 1.0, {tip = "The filter block's output back into its input, through tanh"}],
 	mix_low = [0.0, 1.0, {}], mix_band = [0.0, 1.0, {}], mix_high = [0.0, 1.0, {}], shelf_db = [-24.0, 24.0, {unit = " dB"}],
+	# The older settings without panels before, and the engine-expansion ones
+	stack = [1.0, 16.0, {integer = true, tip = "Copies of this oscillator alone, spread across Stack spread (multiplies unison)"}],
+	stack_cents = [0.0, 100.0, {unit = " c"}], phase = [0.0, 1.0, {tip = "Where each note starts, in cycles; unchecked: 0, or seeded random under unison or a stack"}],
+	unison_pitch = [-24.0, 24.0, {unit = " st", tip = "Raises every other unison voice by this interval (12 an octave, 7 a fifth)"}],
+	tempo_bpm = [20.0, 400.0, {unit = " bpm", tip = "The patch's tempo when the player sets none"}],
+	arp_octaves = [1.0, 4.0, {integer = true}], arp_gate = [0.01, 1.0, {tip = "The share of each step a note sounds; 1 ties the steps"}],
+	lfo_phase = [0.0, 1.0, {tip = "Where it starts each note, in cycles (free: where it was when playback started)"}],
+	points = [2.0, 64.0, {integer = true, tip = "How many points the shape has (type up to 256)"}],
+	comb_semis = [-24.0, 24.0, {unit = " st"}], comb_damp_hz = [200.0, 20000.0, {log = true, unit = " Hz", tip = "A low-pass in the loop: the highs die first"}],
+	damp_track = [0.0, 1.0, {tip = "1: the damping follows the comb's pitch (the same tone up the keyboard)"}],
+	sat_gain_db = [-24.0, 48.0, {unit = " dB", tip = "A soft clipper after the filter: its small-signal gain"}],
+	sat_ceiling = [0.05, 4.0, {log = true, tip = "The level the clipper never passes"}],
+	damping = [-0.5, 2.0, {tip = "The diode filter's damping in place of Q (1 / 2q); negative self-oscillates"}],
+	pre_lp_hz = [20.0, 20000.0, {log = true, unit = " Hz", tip = "A one-pole low-pass before the filter"}],
+	pre_hp_hz = [20.0, 5000.0, {log = true, unit = " Hz", tip = "A one-pole high-pass before the filter"}],
+	vowel = [0.0, 1.0, {tip = "a, e, i, o, u at 0, 0.25, 0.5, 0.75, 1"}], formant_shift = [-24.0, 24.0, {unit = " st", tip = "Every formant up or down: a smaller or larger throat"}],
+	formant_q = [0.25, 4.0, {log = true, tip = "Every formant's Q: sharper above 1, blurrier below"}],
+	drift_cents = [0.0, 50.0, {unit = " c", tip = "How far each oscillator wanders, either way"}],
+	drift_rate = [0.01, 20.0, {log = true, unit = " Hz", tip = "About how often it picks a new offset"}],
+	osc_drift = [0.0, 2.0, {tip = "This oscillator's share of the patch's drift (0 holds it steady)"}],
+	slop_cents = [0.0, 50.0, {unit = " c"}], slop_cutoff = [0.0, 2.0, {unit = " oct"}], slop_env = [0.0, 0.9, {tip = "Envelope times x 1 ± this"}],
+	slop_level = [0.0, 6.0, {unit = " dB"}], key = [0.0, 127.0, {integer = true}], key_db = [-36.0, 24.0, {unit = " dB"}],
+	track = [0.0, 1.0, {tip = "1 follows the key against the sample's root; 0 plays it at its root on every key"}],
+	start_s = [0.0, 5.0, {unit = " s", tip = "Seconds into the (trimmed) sound"}],
+	partials_n = [1.0, 32.0, {integer = true, tip = "The harmonic series 1..N"}], rolloff = [0.0, 3.0, {tip = "Levels 1/n^rolloff (1 a saw, 2 triangle-ish)"}],
+	partial_ratio = [0.1, 64.0, {log = true}], partial_level = [0.0, 1.5, {}], partial_decay = [0.001, 30.0, {log = true, unit = " s"}],
+	mode_decay = [0.0, 30.0, {unit = " s", tip = "The fundamental's decay time constant (0: partials sustain)"}],
+	mode_damping = [0.0, 3.0, {tip = "Higher partials decay faster: decay x ratio^-damping"}],
+	stretch = [0.0, 0.01, {tip = "Inharmonicity B: a stiff string's stretched partials (piano 0.0001-0.001)"}],
+	hardness = [0.0, 1.0, {tip = "Lower takes the high modes down: a felt mallet against a hard one"}],
 	# Effects
 	depth_ms = [0.0, 20.0, {unit = " ms"}], delay_ms = [0.1, 50.0, {log = true, unit = " ms"}], voices = [1.0, 4.0, {integer = true}],
 	mix = [0.0, 1.0, {}], feedback = [-0.95, 0.95, {}], stages = [1.0, 12.0, {integer = true}],
@@ -130,7 +182,9 @@ const FX_RANGES := {attack_s = [0.0005, 0.5, {log = true, unit = " s"}], release
 	bass_hz = [40.0, 400.0, {log = true, unit = " Hz"}], boost_db = [0.0, 18.0, {unit = " dB"}], harmonics = [0.0, 1.0, {}],
 	flip = [0.0, 1.0, {integer = true, tip = "0 crushes the positive side, 1 the negative"}],
 	size_ms = [2.0, 250.0, {log = true, unit = " ms"}], regen = [0.0, 1.2, {tip = "Above 1 it keeps going on its own"}],
-	wobble = [0.0, 1.0, {}], wobble_hz = [0.01, 10.0, {log = true, unit = " Hz"}]}
+	wobble = [0.0, 1.0, {}], wobble_hz = [0.01, 10.0, {log = true, unit = " Hz"}],
+	dry = [0.0, 2.0, {tip = "The dry gain, replacing what mix gives"}], wet = [0.0, 2.0, {tip = "The wet gain, replacing what mix gives"}],
+	spread_ms = [-100.0, 100.0, {unit = " ms", tip = "The right side's repeats later by this much (the left's when negative)"}]}
 ## Ranges for one effect type's keys where a key means something else elsewhere (taken first).
 const FX_TYPE_RANGES := {"granular": {
 	pitch = [-48.0, 48.0, {unit = " st", tip = "The grains' pitch"}],
@@ -229,12 +283,29 @@ func _default_for(parts: PackedStringArray, i: int) -> Variant:
 	match parts[0]:
 		"oscillators":
 			if i == 2:
+				if key in ["material", "decay_s", "damping", "partials"]:
+					var o: Dictionary = patch.oscillators[parts[1].to_int()]
+					var modal := String(o.get("shape", "")) == "modal"
+					var mat: Dictionary = AKPatch.MATERIALS.get(String(o.get("material", "wood" if modal else "")), {})
+					match key:
+						"material":
+							return "wood" if modal else ""
+						"partials":
+							return 8
+						_:
+							return float(mat.get(key, 0.0))
 				return OSC_DEFAULTS.get(key, OP_DEFAULTS.get(key))
 			return {from = 1, index = 0.0, break_key = 60, left_db_oct = 0.0, right_db_oct = 0.0, left_curve = "lin",
 				right_curve = "lin", mode = 0, coarse = 1, fine = 0, detune = 7}.get(key)
 		"filter", "filter2":
-			return FILTER_DEFAULTS.get(key, {poles = 4.0, low = 1.0, band = 0.0, high = 0.0, gain_db = 0.0}.get(key))
+			if key == "damping":
+				return 0.5 / maxf(0.05, float(get_param(parts[0] + ".q")))
+			return FILTER_DEFAULTS.get(key, FILTER_EXTRA_DEFAULTS.get(key))
+		"arp", "comb", "pre_filter", "drift", "slop":
+			return (DICT_DEFAULTS[parts[0]] as Dictionary).get(key)
 		"amp_env", "env2", "env3", "envelopes":
+			if key == "trigger":
+				return ""
 			var root: Variant = patch.get(parts[0])
 			var e: Variant = root[parts[1].to_int()] if (root is Array and parts.size() > 2) else root
 			if e is Dictionary:
@@ -250,20 +321,34 @@ func _default_for(parts: PackedStringArray, i: int) -> Variant:
 			return LFO_DEFAULTS.get(key)
 		"effects":
 			var e: Dictionary = patch.effects[parts[1].to_int()]
-			return AKStreamFx.DEFAULTS.get(String(e.get("type", "")), {}).get(key)
+			var t := String(e.get("type", ""))
+			match key:
+				"dry", "wet":
+					return fx_gain(e, key)
+				"time_sync", "rate_sync", "resample_sync":
+					return ""
+				"spread_ms":
+					return 0.0
+				"mode":
+					if t == "delay":
+						return "stereo"
+			return AKStreamFx.DEFAULTS.get(t, {}).get(key)
 	return null
 
 
 # ------------------------------------------------------------------ editing
 
-## Set the value at `path` as one undoable edit.
-func set_param(path: String, value: Variant) -> void:
+## Set the value at `path` as one undoable edit. Edits with the same label (the path, unless
+## `label` says otherwise) in a row merge into one step, as a slider drag does.
+func set_param(path: String, value: Variant, label := "") -> void:
 	if patch == null:
 		return
 	var parts := path.split(".")
 	var prop := parts[0]
+	if label == "":
+		label = path
 	if parts.size() == 1:
-		_commit(prop, value, path)
+		_commit(prop, value, label)
 		return
 	var root: Variant = _copy(patch.get(prop))
 	var node: Variant = root
@@ -274,7 +359,55 @@ func set_param(path: String, value: Variant) -> void:
 		node[last.to_int()] = value
 	else:
 		node[StringName(last)] = value   # keys as the .tres files write them (&"cutoff_hz")
-	_commit(prop, root, path)
+	_commit(prop, root, label)
+
+
+## Remove the key at `path` (back to the engine's default) as one undoable edit.
+func erase_param(path: String) -> void:
+	if patch == null or not has_param(path):
+		return
+	var parts := path.split(".")
+	var root: Variant = _copy(patch.get(parts[0]))
+	var node: Variant = root
+	for i in range(1, parts.size() - 1):
+		node = node[parts[i].to_int()] if node is Array else node[parts[i]]
+	var last := parts[parts.size() - 1]
+	if node is Dictionary:
+		node.erase(StringName(last))
+		node.erase(last)
+	_commit(parts[0], root, path)
+
+
+## True when `path` is set in the patch (not filled in from a default).
+func has_param(path: String) -> bool:
+	if patch == null:
+		return false
+	var parts := path.split(".")
+	var v: Variant = patch.get(parts[0])
+	for i in range(1, parts.size()):
+		if v is Array:
+			var idx := parts[i].to_int()
+			if idx < 0 or idx >= v.size():
+				return false
+			v = v[idx]
+		elif v is Dictionary:
+			if not v.has(parts[i]) and not v.has(StringName(parts[i])):
+				return false
+			v = v.get(parts[i], v.get(StringName(parts[i])))
+		else:
+			return false
+	return true
+
+
+## An effect's dry or wet gain as the engine takes it: its own `dry`/`wet`, else what `mix` gives
+## (a crossfade; for delay, reverb and spring the dry kept at 1).
+static func fx_gain(e: Dictionary, which: String) -> float:
+	if e.has(which):
+		return float(e[which])
+	var mix := float(e.get("mix", AKStreamFx.DEFAULTS.get(String(e.get("type", "")), {}).get("mix", 1.0)))
+	if which == "wet":
+		return mix
+	return 1.0 if String(e.get("type", "")) in ["delay", "reverb", "spring"] else 1.0 - mix
 
 
 ## Add an oscillator (up to four): a copy of the last one, an octave down by
@@ -287,7 +420,7 @@ func add_oscillator(o := {}) -> void:
 	_commit("oscillators", a, "Add oscillator")
 
 
-## Remove oscillator `i` (0-based). FM, sync and ring links to it are cleared
+## Remove oscillator `i` (0-based). FM, sync, ring, excite and phase links to it are cleared
 ## and links to later oscillators renumbered; matrix rows aimed at it go.
 func remove_oscillator(i: int) -> void:
 	if patch == null or i < 0 or i >= patch.oscillators.size() or patch.oscillators.size() <= 1:
@@ -296,7 +429,7 @@ func remove_oscillator(i: int) -> void:
 	a.remove_at(i)
 	var gone := i + 1
 	for o in a:
-		for k in ["fm_from", "sync_to", "ring_from"]:
+		for k in ["fm_from", "sync_to", "ring_from", "excite_from", "phase_with"]:
 			var n := int(o.get(k, 0))
 			if n == gone:
 				o.erase(k)
@@ -478,8 +611,11 @@ func rebuild() -> void:
 		b.pressed.connect(func() -> void: add_oscillator())
 		_flow.add_child(b)
 	_voice_panel()
+	_tempo_panel()
+	_analogue_panel()
 	_filter_panel()
 	_filter2_panel()
+	_comb_panel()
 	_env_panel("amp_env", "Amp envelope (env1)")
 	_env_panel("env2", "Envelope 2")
 	_env_panel("env3", "Envelope 3")
@@ -567,6 +703,66 @@ func _menu(box: Control, path: String, text: String, items: Array, labels := [])
 	return ob
 
 
+## A menu whose first item stands for "unset": picking it erases the key instead of writing it.
+func _menu_unset(box: Control, path: String, text: String, items: Array, labels := []) -> OptionButton:
+	var ob := _menu(box, path, text, items, labels)
+	for c in ob.item_selected.get_connections():
+		ob.item_selected.disconnect(c.callable)
+	ob.item_selected.connect(func(i: int) -> void:
+		if i == 0:
+			erase_param(path)
+		else:
+			set_param(path, items[i]))
+	return ob
+
+
+## A checkbox bound to the boolean at `path`.
+func _check(box: Control, path: String, text: String, tip := "") -> CheckBox:
+	var cb := CheckBox.new()
+	cb.text = text
+	cb.tooltip_text = tip
+	cb.name = path.replace(".", "_")
+	cb.set_meta(&"path", path)
+	cb.button_pressed = bool(get_param(path))
+	cb.toggled.connect(func(on: bool) -> void: set_param(path, on))
+	box.add_child(cb)
+	return cb
+
+
+## A slider for a key that is off when unset: a checkbox (bound as `path#on`) beside it erases the
+## key when cleared and writes the slider's value when ticked; moving the slider sets it too.
+## Unset, the slider shows `on_value` (what ticking writes), dimmed.
+func _opt_slider(box: Control, path: String, key: String, on_value: float, ranges := RANGES, label := "") -> AKParamSlider:
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	var cb := CheckBox.new()
+	cb.name = path.replace(".", "_") + "_on"
+	cb.set_meta(&"path", path + "#on")
+	cb.tooltip_text = "Unticked: off (unset in the patch)"
+	var on := has_param(path)
+	cb.button_pressed = on
+	row.add_child(cb)
+	var s := _slider(row, path, key, ranges, label)
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if not on:
+		s.set_value(on_value)
+		s.modulate.a = 0.55
+	cb.toggled.connect(func(t: bool) -> void:
+		if t:
+			set_param(path, int(s.get_value()) if s.integer else s.get_value())
+		else:
+			erase_param(path))
+	return s
+
+
+## A dimmed caption inside a panel.
+func _caption(box: Control, text: String) -> void:
+	var l := Label.new()
+	l.text = text
+	l.modulate = Color(1, 1, 1, 0.6)
+	box.add_child(l)
+
+
 func _same(a: Variant, b: Variant) -> bool:
 	if (a is int or a is float) and (b is int or b is float):
 		return is_equal_approx(float(a), float(b))
@@ -597,6 +793,14 @@ func _osc_panel(i: int) -> void:
 				_show_ops[i] = not bool(_show_ops.get(i, false))
 				rebuild())
 	_menu(box, p + "shape", "Shape", AKPatch.SHAPES)
+	if shape == "noise":
+		_menu(box, p + "color", "Color", AKPatch.NOISE_COLORS, ["white", "pink (-3 dB/oct)", "red (-6 dB/oct)"])
+	if shape == "sample":
+		_sample_row(box, i)
+		_slider(box, p + "track", "track", RANGES, "Key track")
+		_slider(box, p + "start_s", "start_s", RANGES, "Start")
+	if shape == "partials" or shape == "modal":
+		_partials_section(box, i, shape == "modal")
 	if shape == "table":
 		var tables: Array = AKWavetables.BUILTIN.duplicate()
 		var cur: Variant = get_param(p + "table")
@@ -623,6 +827,8 @@ func _osc_panel(i: int) -> void:
 		_slider(box, p + "spray", "spray")
 		_slider(box, p + "pan_spread", "pan_spread")
 		if String(get_param(p + "source")) == "sample":
+			_sample_row(box, i)
+			_slider(box, p + "track", "track", RANGES, "Key track")
 			_slider(box, p + "position", "position")
 			_slider(box, p + "position_jitter", "position_jitter")
 	_slider(box, p + "level", "level")
@@ -638,6 +844,13 @@ func _osc_panel(i: int) -> void:
 		_slider(box, p + "width", "width")
 	if shape == "morph" or shape == "table":
 		_slider(box, p + "position", "position")
+	if shape in ["sine", "triangle", "saw", "square", "pulse", "morph", "table", "pd"]:
+		_slider(box, p + "stack", "stack", RANGES, "Stack")
+		if int(get_param(p + "stack")) > 1:
+			_slider(box, p + "stack_cents", "stack_cents", RANGES, "Stack spread")
+		_opt_slider(box, p + "phase", "phase", 0.0, RANGES, "Start phase")
+	if not patch.drift.is_empty():
+		_slider(box, p + "drift", "osc_drift", RANGES, "Drift share")
 	var others := [0]
 	var names := ["none"]
 	for j in patch.oscillators.size():
@@ -652,6 +865,8 @@ func _osc_panel(i: int) -> void:
 		_menu(box, p + "fm_from", "FM from", fm_items, fm_names)
 		if int(get_param(p + "fm_from")) != 0:
 			_slider(box, p + "fm_index", "fm_index")
+		if (int(get_param(p + "fm_from")) != 0 or o.has("fm")) and shape != "pd":
+			_menu(box, p + "fm_mode", "FM mode", AKPatch.FM_MODES, ["phase (radians)", "pitch (semitones)", "linear (Hz, through zero)"])
 		_menu(box, p + "sync_to", "Sync to", others, names)
 		_menu(box, p + "ring_from", "Ring from", others, names)
 	if has_ops or bool(_show_ops.get(i, false)):
@@ -725,13 +940,237 @@ func _op_section(box: VBoxContainer, i: int) -> void:
 			_slider(box, p + "dx7_freq." + k, "dx7_" + k, RANGES, "DX7 " + k)
 
 
+## A sample oscillator's (or a sample-sourced grains oscillator's) sound: its name and **Pick…**,
+## which opens the sound browser (the kit-made library and the project's sounds) or a file dialog.
+func _sample_row(box: VBoxContainer, i: int) -> void:
+	var path := "oscillators.%d.sample" % i
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	var l := Label.new()
+	l.text = "Sound"
+	l.custom_minimum_size.x = 92
+	row.add_child(l)
+	var v: Variant = get_param(path)
+	var shown := Label.new()
+	shown.text = sample_label(v)
+	shown.tooltip_text = v if v is String else shown.text
+	shown.clip_text = true
+	shown.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(shown)
+	var b := Button.new()
+	b.text = "Pick…"
+	b.name = path.replace(".", "_")
+	b.set_meta(&"path", path)
+	b.tooltip_text = "A sound from the library or the project, or any .wav, .aif, .ogg, AKSample or AKRecipe file"
+	b.pressed.connect(func() -> void: _open_sample_picker(i))
+	row.add_child(b)
+
+
+## How a sample oscillator's `sample` reads in its panel.
+static func sample_label(v: Variant) -> String:
+	if v is String and v != "":
+		return (v as String).get_file()
+	if v is Resource and (v as Resource).resource_path != "":
+		return (v as Resource).resource_path.get_file()
+	if v is AKRecipe:
+		return "(recipe)"
+	if v is AKSample:
+		return "(sample)"
+	return "(none)"
+
+
+## Give oscillator `i` the sound at `path` (a library or project sound, a file, a .tres).
+func pick_sample(i: int, path: String) -> void:
+	if path != "":
+		set_param("oscillators.%d.sample" % i, path)
+
+
+func _open_sample_picker(i: int) -> void:
+	var dlg := AcceptDialog.new()
+	dlg.title = "Sound for oscillator %d" % (i + 1)
+	dlg.ok_button_text = "Use"
+	var vb := VBoxContainer.new()
+	dlg.add_child(vb)
+	var br := AKSoundBrowser.new()
+	br.audition_on_click = false
+	br.custom_minimum_size = AKUiScale.px(420, 360)
+	vb.add_child(br)
+	var other := Button.new()
+	other.text = "Other file… (.wav, .aif, .ogg, or an AKSample or AKRecipe .tres)"
+	vb.add_child(other)
+	br.sound_activated.connect(func(path: String) -> void:
+		pick_sample(i, path)
+		dlg.hide())
+	dlg.confirmed.connect(func() -> void: pick_sample(i, br.selected()))
+	other.pressed.connect(func() -> void:
+		dlg.hide()
+		_open_sample_file(i))
+	dlg.visibility_changed.connect(func() -> void:
+		if not dlg.visible:
+			dlg.queue_free())
+	add_child(dlg)
+	dlg.popup_centered()
+
+
+func _open_sample_file(i: int) -> void:
+	var fd := FileDialog.new()
+	fd.access = FileDialog.ACCESS_RESOURCES
+	fd.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	fd.filters = PackedStringArray(["*.wav, *.aif, *.aiff, *.ogg ; Audio files", "*.tres, *.res ; AKSample or AKRecipe"])
+	fd.title = "Sound for oscillator %d" % (i + 1)
+	fd.file_selected.connect(func(path: String) -> void: pick_sample(i, path))
+	fd.visibility_changed.connect(func() -> void:
+		if not fd.visible:
+			fd.queue_free())
+	add_child(fd)
+	fd.popup_centered_ratio(0.6)
+
+
+## A partials or modal oscillator's bank: the material and what excites it (modal), the partials as
+## a count or a list (ratio, level, decay each), and the decay, damping, stretch and hardness.
+func _partials_section(box: VBoxContainer, i: int, modal: bool) -> void:
+	var p := "oscillators.%d." % i
+	var o: Dictionary = patch.oscillators[i]
+	if modal:
+		_menu(box, p + "material", "Material", AKPatch.MATERIALS.keys())
+		var ex := [0]
+		var ex_names := ["none (struck)"]
+		for j in patch.oscillators.size():
+			if j != i:
+				ex.append(j + 1)
+				ex_names.append("osc %d" % (j + 1))
+		_menu(box, p + "excite_from", "Excite from", ex, ex_names).tooltip_text = "Resonate another oscillator (a noise burst, often at level 0) instead of striking at note-on"
+	var key := partials_key(o)
+	var pv: Variant = o.get(key, null)
+	if pv is Array:
+		var list: Array = pv
+		for k in list.size():
+			var e: Variant = list[k]
+			var ratio := float(e.get("ratio", 1.0)) if e is Dictionary else float(e)
+			var level := float(e.get("level", 1.0)) if e is Dictionary else 1.0
+			var row := HBoxContainer.new()
+			box.add_child(row)
+			var vals := {ratio = ratio, level = level, decay_s = _partial_decay(i, e, ratio)}
+			var labels := {ratio = "%d ratio" % (k + 1), level = "lvl", decay_s = "dec"}
+			var rk := {ratio = "partial_ratio", level = "partial_level", decay_s = "partial_decay"}
+			for field: String in ["ratio", "level", "decay_s"]:
+				var r: Array = RANGES[rk[field]]
+				var opts: Dictionary = (r[2] as Dictionary).duplicate()
+				opts.width = 56 if field == "ratio" else 28
+				var sl := AKParamSlider.make(labels[field], r[0], r[1], vals[field], opts)
+				sl.name = (p + "%s.%d.%s" % [key, k, field]).replace(".", "_")
+				sl.set_meta(&"path", p + "%s.%d.%s" % [key, k, field])
+				sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				var kk := k
+				var ff := field
+				sl.changed.connect(func(x: float) -> void:
+					_quiet = true
+					_set_partial(i, key, kk, ff, x)
+					_quiet = false)
+				row.add_child(sl)
+			var x := Button.new()
+			x.text = "x"
+			x.flat = true
+			x.tooltip_text = "Remove this partial"
+			var km := k
+			x.pressed.connect(func() -> void:
+				var a: Array = (patch.oscillators[i].get(key, []) as Array).duplicate(true)
+				a.remove_at(km)
+				set_param(p + key, a))
+			row.add_child(x)
+		var brow := HBoxContainer.new()
+		box.add_child(brow)
+		if list.size() < AKPatch.MAX_PARTIALS:
+			var add := Button.new()
+			add.text = "+ partial"
+			add.pressed.connect(func() -> void:
+				var a: Array = (patch.oscillators[i].get(key, []) as Array).duplicate(true)
+				var last: Variant = a.back() if not a.is_empty() else 0.0
+				var lr := float(last.get("ratio", 1.0)) if last is Dictionary else float(last)
+				a.append({ratio = lr + 1.0, level = 0.5})
+				set_param(p + key, a))
+			brow.add_child(add)
+		var back := Button.new()
+		back.text = "Use the material" if modal else "Use a count"
+		back.tooltip_text = "Drop the list: the material's modes" if modal else "Drop the list: the harmonic series 1..N"
+		back.pressed.connect(func() -> void: erase_param(p + key))
+		brow.add_child(back)
+	else:
+		if not modal or pv != null:
+			_slider(box, p + "partials", "partials_n", RANGES, "Partials")
+			_slider(box, p + "rolloff", "rolloff")
+		var b := Button.new()
+		b.text = "Edit modes" if modal else "Edit as a list"
+		b.tooltip_text = "Write the partials out (ratio, level, decay each) to edit them one by one"
+		b.pressed.connect(func() -> void: set_param(p + "partials", partials_list(i)))
+		box.add_child(b)
+	_slider(box, p + "decay_s", "mode_decay", RANGES, "Decay")
+	_slider(box, p + "damping", "mode_damping", RANGES, "Damping")
+	_slider(box, p + "stretch", "stretch")
+	_slider(box, p + "hardness", "hardness")
+	_check(box, p + "normalize", "Normalize levels", "Scale the levels so their root-sum-square is 1")
+
+
+## The key holding an oscillator's partials list: `partials`, or `modes` when only that is set.
+static func partials_key(o: Dictionary) -> String:
+	return "modes" if o.has("modes") and not o.has("partials") else "partials"
+
+
+## Oscillator `i`'s partials written out as [{ratio, level}] (a count's harmonic series, or a modal
+## oscillator's material's modes), for editing one by one.
+func partials_list(i: int) -> Array:
+	var o: Dictionary = patch.oscillators[i]
+	var pv: Variant = o.get(partials_key(o), null)
+	var out := []
+	if pv is Array:
+		for e: Variant in pv:
+			out.append(e.duplicate() if e is Dictionary else {ratio = float(e), level = 1.0})
+		return out
+	var modal := String(o.get("shape", "")) == "modal"
+	var mat: Dictionary = AKPatch.MATERIALS.get(String(o.get("material", "wood" if modal else "")), {})
+	if pv == null and not mat.is_empty():
+		for k in (mat.ratios as Array).size():
+			out.append({ratio = float(mat.ratios[k]), level = float(mat.levels[k])})
+		return out
+	var n := clampi(int(pv) if pv != null else 8, 1, AKPatch.MAX_PARTIALS)
+	var rolloff := float(o.get("rolloff", 1.0))
+	for k in range(1, n + 1):
+		out.append({ratio = float(k), level = snappedf(pow(float(k), -rolloff), 0.0001)})
+	return out
+
+
+## A partial's decay as the engine takes it: its own, else the oscillator's decay x ratio^-damping.
+func _partial_decay(i: int, e: Variant, ratio: float) -> float:
+	if e is Dictionary and (e as Dictionary).has("decay_s") and float(e.decay_s) >= 0.0:
+		return float(e.decay_s)
+	var dec := float(get_param("oscillators.%d.decay_s" % i))
+	var damping := float(get_param("oscillators.%d.damping" % i))
+	return dec * pow(maxf(ratio, 1e-3), -damping) if dec > 0.0 else 0.0
+
+
+func _set_partial(i: int, key: String, k: int, field: String, v: float) -> void:
+	var oscs: Array[Dictionary] = _copy(patch.oscillators)
+	var a: Array = (oscs[i].get(key, []) as Array)
+	for j in a.size():
+		if not (a[j] is Dictionary):
+			a[j] = {ratio = float(a[j]), level = 1.0}
+	a[k][field] = v
+	oscs[i][key] = a
+	_commit("oscillators", oscs, "oscillators.%d.%s.%d.%s" % [i, key, k, field])
+
+
 func _voice_panel() -> void:
 	var box := _panel("Voice")
 	_menu(box, "mode", "Mode", AKPatch.MODES)
 	_slider(box, "polyphony", "polyphony")
+	if patch.mode != "poly":
+		_menu(box, "note_priority", "Priority", AKPatch.NOTE_PRIORITIES, ["last (newest)", "low", "high"])
+		_check(box, "retrigger_from_zero", "Retrigger from zero", "A new note restarts the envelopes from zero")
 	_slider(box, "unison", "unison")
 	_slider(box, "detune_cents", "detune_cents")
 	_slider(box, "unison_level", "unison_level")
+	if patch.unison > 1:
+		_slider(box, "unison_pitch", "unison_pitch", RANGES, "Interval")
 	_slider(box, "spread", "spread")
 	_slider(box, "glide_s", "glide_s")
 	_slider(box, "bend_range", "bend_range")
@@ -748,6 +1187,126 @@ func _voice_panel() -> void:
 	b.tooltip_text = "A new seed: new noise, unison phases and random values"
 	b.pressed.connect(func() -> void: set_param("seed", randi() % 10000))
 	row.add_child(b)
+	_caption(box, "Quality")
+	_check(box, "nyquist_clamp", "Nyquist clamp", "Hold every oscillator's pitch under Nyquist instead of folding back as aliasing")
+	_check(box, "band_limited_sync", "Band-limited sync", "Smooth each hard-sync reset: sync sweeps alias far less")
+	_check(box, "sinc_blep", "Sinc BLEP", "Saw and pulse edges smoothed by a windowed sinc: flatter highs, less aliasing, more CPU")
+
+
+## Tempo and the arpeggiator: the patch's tempo, and the arp's mode, octaves, rate and gate once on.
+func _tempo_panel() -> void:
+	var box := _panel("Tempo and arpeggiator")
+	_slider(box, "tempo_bpm", "tempo_bpm", RANGES, "Tempo")
+	var on := not patch.arp.is_empty() and bool(patch.arp.get("on", true))
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	var l := Label.new()
+	l.text = "Arpeggiator"
+	l.custom_minimum_size.x = 92
+	row.add_child(l)
+	var ob := OptionButton.new()
+	ob.name = "arp_on"
+	ob.set_meta(&"path", "arp.on")
+	ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ob.add_item("off")
+	ob.add_item("on")
+	ob.select(1 if on else 0)
+	ob.item_selected.connect(func(k: int) -> void: set_arp(k == 1))
+	row.add_child(ob)
+	if not on:
+		return
+	_menu(box, "arp.mode", "Mode", AKPatch.ARP_MODES)
+	_slider(box, "arp.octaves", "arp_octaves", RANGES, "Octaves")
+	_sync_menu(box, "arp.rate", "Rate", false)
+	_slider(box, "arp.gate", "arp_gate", RANGES, "Gate")
+
+
+## Turn the arpeggiator on or off. Off keeps its settings (`on = false`) unless it has none.
+func set_arp(on: bool) -> void:
+	var a: Dictionary = patch.arp.duplicate(true)
+	if on:
+		a.erase("on")
+		a.erase(&"on")
+		if a.is_empty():
+			a = {mode = "up"}
+	else:
+		a.erase("on")
+		a.erase(&"on")
+		a = {} if a.is_empty() else a.merged({on = false})
+	_commit("arp", a, "Arpeggiator " + ("on" if on else "off"))
+
+
+## A menu of note lengths at `path`; with `unset_label`, a first item that erases the key.
+func _sync_menu(box: Control, path: String, text: String, can_unset: bool, unset_label := "") -> OptionButton:
+	var items: Array = SYNC_LENGTHS.duplicate()
+	var cur: Variant = get_param(path)
+	if (cur is String and cur != "" and not items.has(cur)) or cur is float or cur is int:
+		items.append(cur)
+	var labels := items.map(func(x: Variant) -> String: return str(x) if x is String else "%s beats" % x)
+	if can_unset:
+		items.push_front("")
+		labels.push_front(unset_label)
+		return _menu_unset(box, path, text, items, labels)
+	return _menu(box, path, text, items, labels)
+
+
+## Analogue character: drift, the voice slots' slop and pan, and a level by key.
+func _analogue_panel() -> void:
+	var box := _panel("Analogue and keys")
+	_caption(box, "Drift (keeps moving while a note holds)")
+	_slider(box, "drift.cents", "drift_cents", RANGES, "Drift")
+	if not patch.drift.is_empty():
+		_slider(box, "drift.rate_hz", "drift_rate", RANGES, "Drift rate")
+	_caption(box, "Slop (fixed per voice slot)")
+	_slider(box, "slop.pitch_cents", "slop_cents", RANGES, "Pitch")
+	_slider(box, "slop.cutoff_octaves", "slop_cutoff", RANGES, "Cutoff")
+	_slider(box, "slop.env_time", "slop_env", RANGES, "Env times")
+	_slider(box, "slop.level_db", "slop_level", RANGES, "Level")
+	_caption(box, "Voice slot pan (round robin)")
+	for k in patch.voice_pan.size():
+		var row := HBoxContainer.new()
+		box.add_child(row)
+		var sl := _slider(row, "voice_pan.%d" % k, "pan", RANGES, "Slot %d" % (k + 1))
+		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_row_remove(row, "voice_pan", k, "Remove this slot")
+	if patch.voice_pan.size() < AKPatch.MAX_SLOTS:
+		var add := Button.new()
+		add.text = "+ slot"
+		add.pressed.connect(func() -> void:
+			var a: Array = patch.voice_pan.duplicate()
+			a.append(0.0)
+			_commit("voice_pan", a, "Add voice slot"))
+		box.add_child(add)
+	_caption(box, "Level by key (dB, joined by lines)")
+	for k in patch.key_levels.size():
+		var row := HBoxContainer.new()
+		box.add_child(row)
+		var ks := _slider(row, "key_levels.%d.0" % k, "key", RANGES, "Key")
+		ks.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var ds := _slider(row, "key_levels.%d.1" % k, "key_db", RANGES, "dB")
+		ds.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_row_remove(row, "key_levels", k, "Remove this point")
+	var addk := Button.new()
+	addk.text = "+ key point"
+	addk.pressed.connect(func() -> void:
+		var a: Array = patch.key_levels.duplicate(true)
+		var last := int(a.back()[0]) if not a.is_empty() else 36
+		a.append([mini(127, last + 12) if not a.is_empty() else 36, 0.0])
+		_commit("key_levels", a, "Add key level"))
+	box.add_child(addk)
+
+
+## An "x" at the end of `row` that removes item `k` of the patch array `prop`.
+func _row_remove(row: HBoxContainer, prop: String, k: int, tip: String) -> void:
+	var x := Button.new()
+	x.text = "x"
+	x.flat = true
+	x.tooltip_text = tip
+	x.pressed.connect(func() -> void:
+		var a: Array = (patch.get(prop) as Array).duplicate(true)
+		a.remove_at(k)
+		_commit(prop, a, "Remove from " + prop))
+	row.add_child(x)
 
 
 func _filter_panel() -> void:
@@ -757,10 +1316,61 @@ func _filter_panel() -> void:
 	if t == "off":
 		return
 	_filter_controls(box, "filter", t)
+	if t in ["lowpass", "highpass", "bandpass", "notch", "mix"]:
+		_check(box, "filter.diode", "Diode", "OB-Xf's diode-pair damping: loud resonant signals held back")
+		if bool(get_param("filter.diode")):
+			_opt_slider(box, "filter.damping", "damping", float(get_param("filter.damping")), RANGES, "Damping")
 	_slider(box, "filter_feedback", "filter_feedback", RANGES, "Feedback loop")
+	_caption(box, "Saturation and pre-filter")
+	_opt_slider(box, "filter.sat_gain_db", "sat_gain_db", 12.0, RANGES, "Saturation")
+	if has_param("filter.sat_gain_db"):
+		_slider(box, "filter.sat_ceiling", "sat_ceiling", RANGES, "Ceiling")
+		_menu(box, "filter.sat_curve", "Curve", ["exp", "tanh"], ["exp (Synth1)", "tanh (softer knee)"])
+	_opt_slider(box, "pre_filter.lowpass_hz", "pre_lp_hz", 8000.0, RANGES, "Pre low-pass")
+	_opt_slider(box, "pre_filter.highpass_hz", "pre_hp_hz", 80.0, RANGES, "Pre high-pass")
+
+
+## The comb tuned to the note (`comb`, before the pre-filter): off until turned on.
+func _comb_panel() -> void:
+	var box := _panel("Comb (tuned to the note)")
+	var on := not patch.comb.is_empty()
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	var l := Label.new()
+	l.text = "Comb"
+	l.custom_minimum_size.x = 92
+	row.add_child(l)
+	var ob := OptionButton.new()
+	ob.name = "comb_on"
+	ob.set_meta(&"path", "comb#on")
+	ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ob.add_item("off")
+	ob.add_item("on")
+	ob.select(1 if on else 0)
+	ob.item_selected.connect(func(k: int) -> void:
+		if k == 1 and not on:
+			_commit("comb", {feedback = 0.9}, "Comb on")
+		elif k == 0 and on:
+			_commit("comb", {}, "Comb off"))
+	row.add_child(ob)
+	if not on:
+		_caption(box, "A string's or a tube's ring at the note's harmonics")
+		return
+	_slider(box, "comb.semitones", "comb_semis", RANGES, "Semitones")
+	_slider(box, "comb.cents", "cents")
+	_slider(box, "comb.feedback", "comb_fb", RANGES, "Feedback")
+	_opt_slider(box, "comb.damp_hz", "comb_damp_hz", 4000.0, RANGES, "Damping")
+	if has_param("comb.damp_hz"):
+		_slider(box, "comb.damp_track", "damp_track", RANGES, "Damp track")
 
 
 func _filter_controls(box: VBoxContainer, prop: String, t: String) -> void:
+	if t == "formant":
+		_slider(box, prop + ".vowel", "vowel", RANGES, "Vowel")
+		_menu(box, prop + ".formant_set", "Voice", AKPatch.FORMANT_SETS)
+		_slider(box, prop + ".formant_shift", "formant_shift", RANGES, "Shift")
+		_slider(box, prop + ".formant_q", "formant_q", RANGES, "Formant Q")
+		return
 	_slider(box, prop + ".cutoff_hz", "cutoff_hz")
 	if t == "ladder":
 		_slider(box, prop + ".resonance", "resonance")
@@ -776,6 +1386,7 @@ func _filter_controls(box: VBoxContainer, prop: String, t: String) -> void:
 		_slider(box, prop + ".gain_db", "shelf_db", RANGES, "Gain")
 	if t == "comb":
 		_slider(box, prop + ".comb_feedback", "comb_fb", RANGES, "Feedback")
+		_opt_slider(box, prop + ".comb_damp_hz", "comb_damp_hz", 4000.0, RANGES, "Damping")
 
 
 ## Filter 2 (phase 3): off (empty), or the main filter's types, in series after filter 1 or
@@ -867,6 +1478,9 @@ func _env_panel(prop: String, title: String, removable := -1) -> void:
 			mob.select(k)
 	mob.item_selected.connect(func(k: int) -> void: set_env_mode(prop, ENV_MODES[k]))
 	mrow.add_child(mob)
+	if mode == "adsr" or mode == "stages":
+		_menu_unset(box, prop + ".trigger", "Trigger", ["", "release"], ["key down", "key up (a release layer)"]).tooltip_text = \
+			"Key up: held at 0 while the key is down, then runs once from the release"
 	var view := AKEnvView.new()
 	box.add_child(view)
 	var redraw := func() -> void:
@@ -1055,11 +1669,50 @@ func env_curve(e: Dictionary, points := 160) -> PackedFloat32Array:
 func _lfo_panel(prop: String, title: String) -> VBoxContainer:
 	var box := _panel(title)
 	_menu(box, prop + ".shape", "Shape", AKPatch.LFO_SHAPES)
-	_slider(box, prop + ".rate_hz", "rate_hz")
+	var synced := AKPatch.sync_beats(get_param(prop + ".rate_sync")) > 0.0
+	_sync_menu(box, prop + ".rate_sync", "Sync", true, "off (Hz)").tooltip_text = "A note length per cycle at the tempo, instead of the rate"
+	if not synced:
+		_slider(box, prop + ".rate_hz", "rate_hz")
 	_slider(box, prop + ".delay_s", "delay_s")
-	if String(get_param(prop + ".shape")) == "square":
+	_slider(box, prop + ".phase", "lfo_phase", RANGES, "Phase")
+	_check(box, prop + ".free", "Free-running", "Runs from the start of playback instead of restarting with each note")
+	var shape := String(get_param(prop + ".shape"))
+	if shape == "square":
 		_slider(box, prop + ".width", "width")
+	if shape == "custom":
+		_points_section(box, prop)
 	return box
+
+
+## A custom LFO's drawn shape: a strip to draw on (one undoable edit per stroke), the number of
+## points, joined or stepped, and once (a drawn envelope).
+func _points_section(box: VBoxContainer, prop: String) -> void:
+	var pts: Array = get_param(prop + ".points") if get_param(prop + ".points") is Array else []
+	var strip := AKPointsStrip.new()
+	strip.name = prop.replace(".", "_") + "_points"
+	strip.set_meta(&"path", prop + ".points")
+	var shown := PackedFloat32Array()
+	for v: Variant in pts:
+		shown.append(clampf(float(v), -1.0, 1.0))
+	while shown.size() < 2:
+		shown.append(0.0)
+	strip.points = shown
+	strip.step = String(get_param(prop + ".interp")) == "step"
+	strip.edited.connect(func(a: Array) -> void: set_param(prop + ".points", a))
+	box.add_child(strip)
+	var count := AKParamSlider.make("Points", 2.0, 64.0, float(shown.size()), (RANGES.points as Array)[2])
+	count.name = prop.replace(".", "_") + "_points_count"
+	count.set_meta(&"path", prop + ".points#count")
+	count.changed.connect(func(x: float) -> void:
+		_quiet = true
+		var a := AKPointsStrip.resample(strip.points, clampi(int(x), 2, AKPatch.MAX_POINTS))
+		set_param(prop + ".points", a, prop + ".points#count")
+		_quiet = false
+		strip.points = PackedFloat32Array(a)
+		strip.queue_redraw())
+	box.add_child(count)
+	_menu(box, prop + ".interp", "Between", ["linear", "step"], ["joined", "stepped"])
+	_check(box, prop + ".once", "Once (a drawn envelope)", "From the first point to the last in one cycle, then the last held")
 
 
 ## Destinations as the matrix menu offers them: the global ones, then each
@@ -1173,8 +1826,28 @@ func _matrix_panel() -> void:
 				m[i].erase("via")
 			else:
 				m[i].via = vias[k]
+			if vias[k] == "":
+				m[i].erase("via2")
 			_commit("mods", m, "Matrix via"))
 		row.add_child(via)
+		if cv != "":
+			var via2 := OptionButton.new()
+			via2.name = "mods_%d_via2" % i
+			via2.set_meta(&"path", p + "via2")
+			via2.tooltip_text = "A third source multiplying this row"
+			var cv2 := String(patch.mods[i].get("via2", ""))
+			for k in vias.size():
+				via2.add_item("×" + vias[k] if vias[k] != "" else "× 1")
+				if vias[k] == cv2:
+					via2.select(k)
+			via2.item_selected.connect(func(k: int) -> void:
+				var m: Array[Dictionary] = _copy(patch.mods)
+				if vias[k] == "":
+					m[i].erase("via2")
+				else:
+					m[i].via2 = vias[k]
+				_commit("mods", m, "Matrix via2"))
+			row.add_child(via2)
 		var rng := fx_rng if fx_rng > 0.0 else float(MOD_RANGES.get(generic, 1.0))
 		var amt := _slider(row, p + "amount", "amount", {amount = [-rng, rng, {width = 54}]})
 		amt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1196,13 +1869,45 @@ func _effects_panel() -> void:
 		if i < patch.effects.size() - 1:
 			_head_button(box, "↓", "Later in the chain", func() -> void: move_effect(i, 1))
 		_head_button(box, "x", "Remove this effect", func() -> void: remove_effect(i))
+		var ranges: Dictionary = FX_TYPE_RANGES.get(t, {}).duplicate()
+		ranges.merge(FX_RANGES)
+		ranges.merge(RANGES)
+		var synced := t == "delay" and AKPatch.sync_beats(e.get("time_sync", "")) > 0.0
 		for k in AKStreamFx.DEFAULTS.get(t, {}):
 			if t == "flanger" and k == "voices":
 				continue
-			var ranges: Dictionary = FX_TYPE_RANGES.get(t, {}).duplicate()
-			ranges.merge(FX_RANGES)
-			ranges.merge(RANGES)
+			if (k == "time_ms" and synced) or (t == "stutter" and AKPatch.sync_beats(e.get(k.replace("_hz", "_sync"), "")) > 0.0):
+				continue
 			_slider(box, "effects.%d.%s" % [i, k], k, ranges)
+		var fx := "effects.%d." % i
+		if t == "delay":
+			_sync_menu(box, fx + "time_sync", "Sync", true, "off (ms)").tooltip_text = "A note length at the tempo, instead of the time"
+			_menu(box, fx + "mode", "Mode", ["stereo", "cross", "pingpong"], ["stereo", "cross", "ping-pong"])
+			_slider(box, fx + "spread_ms", "spread_ms", ranges, "Spread")
+		if t == "stutter":
+			_sync_menu(box, fx + "rate_sync", "Rate sync", true, "off (Hz)").tooltip_text = "Repeats a note length long, at the tempo"
+			_sync_menu(box, fx + "resample_sync", "Resample sync", true, "off (Hz)").tooltip_text = "A new slice every note length, at the tempo"
+		if (AKStreamFx.DEFAULTS.get(t, {}) as Dictionary).has("mix"):
+			var drow := HBoxContainer.new()
+			box.add_child(drow)
+			for k in ["dry", "wet"]:
+				var sl := _slider(drow, fx + k, k, ranges, k.capitalize())
+				sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				if not e.has(k):
+					sl.modulate.a = 0.55
+					sl.tooltip_text = "From mix until you move it; then a gain of its own"
+			if e.has("dry") or e.has("wet"):
+				var back := Button.new()
+				back.text = "mix"
+				back.flat = true
+				back.tooltip_text = "Go back to the mix knob (forget dry and wet)"
+				back.pressed.connect(func() -> void:
+					var fxs: Array[Dictionary] = _copy(patch.effects)
+					for k in ["dry", "wet"]:
+						fxs[i].erase(k)
+						fxs[i].erase(StringName(k))
+					_commit("effects", fxs, "Effect %d: back to mix" % (i + 1)))
+				drow.add_child(back)
 	var add := _panel("Add effect")
 	var row := HFlowContainer.new()
 	add.add_child(row)
