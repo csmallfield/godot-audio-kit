@@ -318,6 +318,13 @@ Airwindows algorithms GAK lacks, scene B, and the approximations each caveat nam
 | 12 | Surge effects (16 + granular + Airwindows) | done: group A done (6, a6b4883), group B done (8, 1e06355), granular done (0221bca), Airwindows group 1 done (84c4541), group 2 done (see git log "Airwindows group 2"): feature complete | |
 | – | Converter updates (Helm formant, Surge string/effects) | done, UNVERIFIED against renders: Helm formant (helm.gd v4, a719d4e), Surge string, effects, effect modulation (surge.gd v3, see git log "Surge string oscillator"; v4: the string's real decay, comb cap 0.9999) | |
 
-Deferred UI: the patch editor's shape menu offers `sample` (and grains' `source = "sample"`) but
-has no picker for the sound yet (set `sample` in code or the inspector); effect panels show every knob of the new effects (from
-`AKStreamFx.DEFAULTS`), with ranges in `patch_editor.gd` `FX_RANGES`.
+Deferred UI: done (branch synth-ui). The Synth page's panels now cover the engine-expansion
+settings (drift, key-up envelope triggers, the formant filter in both filters, the sample picker
+reusing `AKSoundBrowser`, partials and modal lists, grains, `fxN.key` matrix destinations) and the
+older ones that had none (stacks, noise color, phase, FM mode, note priority, the arpeggiator and
+tempo, LFO sync, phase, free and a drawn custom shape, via2, the comb, pre-filter, diode and
+saturation, voice-slot pan, slop, key levels, the quality switches, effect dry/wet, the delay's and
+stutter's sync). Still without a control (inspector or text): `phase_with`, `pole_mix`, an ADSR's
+two-stage release, a stages envelope's loop/start/delay/hold/curve amount/time and level scaling,
+DX7 envelope key scaling and LFO mode, custom wavetable frames, an airwindows `name`; see
+`docs/sound_lab.md`.
