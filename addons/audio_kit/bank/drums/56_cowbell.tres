@@ -1,10 +1,10 @@
 [gd_resource type="Resource" script_class="AKRecipe" load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_lavem"]
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_d6vxf"]
 
 [resource]
 resource_name = "gm_drum_cowbell"
-script = ExtResource("1_lavem")
+script = ExtResource("1_d6vxf")
 voice = &"tone"
 params = {
 &"attack_s": 0.001,
@@ -13,7 +13,7 @@ params = {
 &"gate_s": 0.1,
 &"release_s": 0.04,
 &"sustain": 0.0,
-&"wave": "square"
+&"wave": &"square"
 }
 layers = Array[Dictionary]([{
 &"gain_db": -3.0,
@@ -24,13 +24,19 @@ layers = Array[Dictionary]([{
 &"gate_s": 0.1,
 &"release_s": 0.04,
 &"sustain": 0.0,
-&"wave": "square"
+&"wave": &"square"
 },
 &"voice": &"tone"
 }])
 fx = Array[Dictionary]([{
 &"cutoff_hz": 800.0,
 &"q": 1.5,
-&"type": "bandpass"
+&"type": &"bandpass"
+}, {
+&"type": &"dcblock"
+}, {
+&"peak_db": -3.0,
+&"type": &"normalize"
 }])
-gain_db = -14.0
+gain_db = -13.0
+pan = -0.2

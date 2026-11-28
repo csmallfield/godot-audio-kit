@@ -50,6 +50,8 @@ var _synths := {}   # channel (0-15) -> AKSynthStream
 var _players := {}  # channel -> AudioStreamPlayer
 var _drums: AudioStreamPlayer
 var _drum_cache := {}
+## Choke group -> the stream ids its last hit plays on.
+var _choke_ids := {}
 var _sounding := {}  # "ch:note" -> true
 
 
@@ -238,4 +240,11 @@ func _drum(note: int, vel: float) -> void:
 	var wav: AudioStreamWAV = AK.bake(recipe)
 	var pb := _drums.get_stream_playback() as AudioStreamPlaybackPolyphonic
 	if pb:
-		pb.play_stream(wav, 0.0, volume_db + linear_to_db(maxf(vel, 1e-3)))
+		# A choke group (the hats ...): this hit stops the group's sounds still ringing.
+		var g := String(d.get("choke", ""))
+		if g != "":
+			for id: int in _choke_ids.get(g, []):
+				pb.stop_stream(id)
+		var id := pb.play_stream(wav, 0.0, volume_db + linear_to_db(maxf(vel, 1e-3)))
+		if g != "":
+			_choke_ids[g] = [id]

@@ -5,8 +5,8 @@ Goal: replace the starter bank (one patch per General MIDI family) with an origi
 ## Architecture
 
 - **One sound model per family**, a static function in `AKGeneralMidi` (`addons/audio_kit/midi/general_midi.gd`) that builds a patch from a handful of parameters: `_organ` (tonewheel drawbars or pipe ranks), `_reed` (free reeds), `_epiano`, `_synth_bass`, `_strings`, `_brass`, `_lead`, `_pad`, `_fx`. Each program of the family is a variant: the model's parameters, plus a touch of its own where the instrument needs it (a comb, a formant filter, a grain cloud). Where one family holds two kinds of instrument (organs: tonewheels and pipes against free reeds) it has two models.
-- **`AKGeneralMidi.program_patch(n)`** gives a program's patch: its own for programs in `REBUILT`, else its family's (`family_patch`). It applies `PROGRAM_TRIM_DB` (levels) and `BALANCE_DB` (the mix), names it `gm_<nnn>_<slug>` and seeds it with the program number.
-- **Files.** `tools/make_bank.gd` writes each rebuilt program to `addons/audio_kit/bank/programs/<nnn>_<slug>.tres`, a family patch to `bank/patches/gm_<family>.tres` only while the family has programs left to rebuild (a fully rebuilt family's `families` entry is its first program), the drum recipes to `bank/drums/`, and `gm_bank.tres`, an `AKBank` whose `programs` lists the rebuilt programs. Stale files are removed. The Sound Lab, the library browser and the loop and speech labs list `bank/programs/` beside `bank/patches/`.
+- **`AKGeneralMidi.program_patch(n)`** gives a program's patch (`_program`, its family's model). It applies `PROGRAM_TRIM_DB` (levels) and `BALANCE_DB` (the mix), names it `gm_<nnn>_<slug>` and seeds it with the program number.
+- **Files.** `tools/make_bank.gd` writes each program to `addons/audio_kit/bank/programs/<nnn>_<slug>.tres`, each drum recipe to `bank/drums/<note>_<slug>.tres` and `gm_bank.tres`, an `AKBank` listing them (`families`: each family's first program). Stale files are removed. (Until batch 3 a family patch stood in under `bank/patches/` for programs not yet rebuilt.) The Sound Lab, the library browser and the loop and speech labs list `bank/programs/`.
 - **Levels.** One C4 note at velocity 1, held 1.5 s (pads swell slowly), peaks near −6 dBFS (`tools/measure_levels.gd` prints the trims), then `BALANCE_DB` lowers sustained, dense patches against percussive ones at the same peak, checked by rendering the GM fixtures and a multi-part arrangement through the bank (`tests/test_midi.gd`).
 - **Listening.** `addons/audio_kit/tools/gm_listen.gd` renders a demo phrase per rebuilt program to `<out>/<n>_<slug>.wav` and prints the C4 peak, the phrase's peak and loudness, CPU, and warnings (silence, clipping, a mod wheel that changes nothing).
 - **Conventions.** The mod wheel does something musical on every program (a tremolo on the electric pianos, rotor speed on tonewheel organs, bellows pressure or a hand wah on reeds, vibrato on leads, brightness or vowels on pads); velocity brightens and loudens; polyphony 8 (leads, basses) to 16 (keys, organs, pads, strings); effects are part of each patch (reverb sends are not used).
@@ -31,7 +31,7 @@ Goal: replace the starter bank (one patch per General MIDI family) with an origi
 | Ethnic | 104–111 | `_ethnic` (`_string`, `_bowed`, `_woodwind`, a modal kalimba) | done (batch 3) |
 | Percussive | 112–119 | `_percussive` (modal banks, pitch drops, a noise swell) | done (batch 3) |
 | Sound effects | 120–127 | `_sound_fx` (noise, grains, LFO gates, recipes) | done (batch 3) |
-| Drums | channel 10, notes 35–81 | `drum_recipe` (17 lanes + `perc`) | lanes from the starter bank; the full per-note map is next |
+| Drums | channel 10, notes 35–81 | `drum_recipe` (a recipe per note: library sounds and recipes of the same voices), `DRUM_CHOKE` | done (batch 3) |
 
 ### Batch 1 (the families synthesis does best): done, waiting for Chris's listening
 
@@ -162,7 +162,7 @@ Engine fix made on the way: `AKPatch.tail_s()` multiplied a stages amp envelope'
 - Pipes: 0.8–1.5% a voice (the comb and two noises); no balance trims beyond ±1.
 - For Chris's ears: the flutes' breath and chiff levels, the shakuhachi bend; the brass blat and scoop, the muted trumpet's mute, the sax growl, the oboe's nasality; the bowed attack (scratch level, the flat landing), the choir's men-to-women crossfade around C4, the orchestra hit's chord (root, fifth, octaves); the fret squeaks (level), the distortion guitar's fuzz, the fretless slide, the slaps; the piano's hammer knock and damper levels, the honky-tonk's detune (13 cents), the harpsichord's brightness, the clavinet's wah range, the tubular bells' strike pitch, the music box wobble.
 
-### Batch 3 (the last three families and the drums): in progress
+### Batch 3 (the last three families and the drums): done, waiting for Chris's listening
 
 | Program | Design |
 | --- | --- |
@@ -195,12 +195,39 @@ Sound effects are noises played from the keyboard: the key moves their pitch or 
 
 Shared in batch 3: the ethnic plucks reuse `_string` (the comb, a pluck, the pick's click, fret squeaks, vibrato on the mod wheel), the fiddle `_bowed`, the bagpipe and shanai `_woodwind`. Filter 2 in parallel only takes the oscillators, not the comb's output (`synth_core.gd`: route 2 feeds `mix2` before the comb), so the sitar and shamisen put their jawari bell in series. The comb's damping one-pole is clamped at 0.49 × the sample rate and linear interpolation of the period loses highs too, so even a damping of 24 kHz lets a sitar's upper harmonics fade within a second: the bell and fold keep the buzz.
 
+### The drum map
+
+A recipe per GM note 35–81 (`AKGeneralMidi.drum_recipe`), its lane and file named after the GM drum (`drums/42_closed_hi_hat.tres`, lane `closed_hi_hat`); notes outside play `percussion` (a dry tick).
+
+| Notes | Sounds |
+| --- | --- |
+| 35, 36 | Acoustic bass drum: a new kick (46 Hz, softer beater, longer, in the room); bass drum 1: the library's `kick_room` |
+| 37–40 | Side stick `rim`, acoustic snare `snare_room`, hand clap `clap_room`, electric snare `snare_909` |
+| 41, 43, 45, 47, 48, 50 | Six toms as the library's room toms (a head falling from a fifth above, a click, the room), 82, 98, 118, 140, 166 and 198 Hz, the floor toms with a sub |
+| 42, 44, 46 | Hats: `hat_room`, `hat_pedal`, `hat_open_room`, choke group `hats` |
+| 49, 51, 52, 53, 55, 57, 59 | Cymbals: `crash`, `ride`, `china`, `ride_bell`, `splash`, `crash_bright`, `ride_dry` |
+| 54, 56, 70, 75, 76, 77, 81 | Tambourine, cowbell, maracas (`shaker`), claves, wood blocks, open triangle: the library's |
+| 58 | Vibraslap: a fast fading ratchet ringing at 2.6 kHz, a wooden knock |
+| 60–64 | Bongos and congas: the library's, plus a muted high conga (a short, high slap) |
+| 65, 66 | Timbales: a head (520 / 390 Hz) and the steel shell's ring (a metal mallet layer) |
+| 67, 68 | Agogo: metal cone bells at 880 and 620 Hz |
+| 69 | Cabasa: a dense crackle in a bright hiss |
+| 71, 72 | Whistles: a sine at 2.35 kHz trilling (vibrato at 26 Hz: the pea), short or long, breath; choke group `whistle` |
+| 73, 74 | Guiros: a ratchet scraped short or long (36–60 clicks a second), a hiss; choke group `guiro` |
+| 78, 79 | Cuicas: a triangle tone falling (muted) or whooping up (open); choke group `cuica` |
+| 80, 81 | Triangles: a muted metal strike and the library's open one; choke group `triangle` |
+
+Levels (`DRUM_TRIM_DB`, on recipes normalised to −3 dBFS as the library's are): a kick at velocity 1 peaks at −6 dBFS; in `groove_meter_pedal.mid` the kick reads −17.4 LUFS against the bass −21.3 and keys −14.8, the snare 4.6 LU under the kick, the hats 13 LU under. Pans (`DRUM_PAN`) as the audience hears the kit. The import (`midi.gd`) gives each hit in a choke group a fifth value, the beats until the group's next later hit in any lane or track, and the lane its `choke`; `AKLoop.from_song` keeps it as the kit piece's choke group, and `AKMidiRouter` stops a group's ringing streams live. `test_bank_drum_map` checks the map (35–81, distinct recipes and GM-named lanes, audible and under full scale), the groups and an open hat cut by a closed one.
+
+### Batch 3 measurements
+
+- CPU (native, `gm_listen.gd`): ethnic 0.27–0.78% a voice (sitar and fiddle the heaviest; the sitar's fixed effects 0.5%), percussive 0.25–0.57%, effects 0.26–0.74% (telephone 0.74%, applause's clap grains 0.69%). Drums are baked recipes: no synth CPU.
+- Levels: every program's C4 within the test window. Plucks read quiet for their peak and carry +3 to +5 balance (banjo and shamisen +5); the woodblock and fret noise +5, the gunshot +4; the bird tweet −4, kalimba −2. The sitar, shamisen and gunshot pass through folds or saturation, so their trims settle over a few `measure_levels` runs.
+- Spectrogram pass: no silence or runaway levels; every mod-wheel row changes the sound in the demos (the effects phrase raises the wheel on short notes too). Seashore, helicopter and applause releases were cut to 0.8–1.2 s.
+- For Chris's ears: the sitar's buzz (the jawari bell and fold) and sympathetic shimmer, the shamisen's slap, the bagpipe drones' level, the shanai's scoop; the taiko's depth, the steel drums' settle, the reverse cymbal's stop; the bird tweet and telephone (the most synthetic), the applause density, the gunshot echo; in the drums the whistle and cuica, the guiro's ridge rate, the timbales' ring and the kit balance (snare and hats against the kick).
+
 ## Next
 
-Batch 2 so far: pianos, chromatic percussion, guitars, basses, strings, voices, solo brass, reeds and pipes (five commits on `gm-bank`). Left, in order:
+Every program and drum note is built (batch 1, five commits of batch 2, three of batch 3 on `gm-bank`), and the family-patch path is gone: `program_patch` builds every program, `make_bank()` lists all 128 (`families` name each family's first program, for code that asks by family), `bank/patches/` is removed. Left: Chris's listening, then fixes from it, then merging `gm-bank` into main.
 
-1. ~~Ethnic 104–111~~, 2. ~~Percussive 112–119~~ and 3. ~~Sound effects 120–127~~: done (batch 3, above).
-4. **Drums**: a recipe per GM note 35–81 named after the GM drum name (library recipes where they fit), hi-hat choke group, levels; replace `DRUM_LANES` and update `make_bank`, `make_bank()`'s drum entries, the import's lane naming (`midi.gd`), `test_import_structure` (its `drums.kick`/`drums.snare`/`drums.hat` lanes and `drums/kick.tres`) and `test_bank_is_complete_and_fresh`'s lane checks.
-5. Then: a test that the drum map covers 35–81 with distinct recipes, the docs' drum paragraph, and the families' `FAMILY_TRIM_DB`/`family_patch` cleanup once every family is rebuilt.
-
-Workflow notes: wire a family into `_program` and `REBUILT`, add a phrase to `gm_listen.gd` (`phrase` matches by family), render to `/home/claude/out/gm2`, run `measure_levels.gd` twice and copy the programs' trims, then read the balance phrase's loudness against the median (as `test_bank_balance`) and set `BALANCE_DB`; check peaks across the keyboard (comb and formant instruments need `key_levels`); `make_bank.gd`; the bank tests; the full suite. A song's imported `.mid` caches the bank's file paths in `.godot/imported`: when a family patch file goes away, delete the stale import (as `minuet.mid`'s) and run `godot --headless --import`.
+Workflow notes (for fixes): change a model or program, render it with `gm_listen.gd` (`--drums` for the kit), run `measure_levels.gd` twice and copy the trims, read the balance phrase's loudness against the median (as `test_bank_balance`) and set `BALANCE_DB`; check peaks across the keyboard (comb and formant instruments need `key_levels`); `make_bank.gd`; the bank tests; the full suite. A song's imported `.mid` caches the bank's file paths in `.godot/imported`: when a bank file is renamed or removed, delete the stale import and run `godot --headless --import`.

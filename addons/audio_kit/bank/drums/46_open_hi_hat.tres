@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="AKRecipe" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_2p57s"]
+
+[resource]
+resource_name = "gm_drum_open_hi_hat"
+script = ExtResource("1_2p57s")
+voice = &"hat"
+params = {
+&"decay_s": 0.3,
+&"metal": 0.6,
+&"tone_hz": 7800.0
+}
+fx = Array[Dictionary]([{
+&"damp": 0.4,
+&"mix": 0.28,
+&"quality": &"small",
+&"room": 0.45,
+&"type": &"room"
+}, {
+&"type": &"dcblock"
+}, {
+&"peak_db": -3.0,
+&"type": &"normalize"
+}])
+gain_db = -9.0
+pan = 0.3

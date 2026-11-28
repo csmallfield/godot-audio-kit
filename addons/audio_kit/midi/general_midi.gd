@@ -1,21 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 @tool
-## General MIDI: instrument and family names, and the kit's GM bank: an
-## original patch per GM program (built from a sound model per family; programs
-## not yet rebuilt play their family's patch) plus a drum kit built from the
-## kit's drum voices. `tools/make_bank.gd` writes them to BANK_DIR; this file is
-## their source (docs/plans/gm-bank.md).
+## General MIDI: instrument, family and drum names, and the kit's GM bank: an
+## original patch per GM program (built from a sound model per family) and a
+## recipe per GM drum note (35-81, from the kit-made library's sounds and the
+## same voices), with GM's choke groups. `tools/make_bank.gd` writes them to
+## BANK_DIR; this file is their source (docs/plans/gm-bank.md).
 class_name AKGeneralMidi
 extends RefCounted
 
 const BANK_DIR := "res://addons/audio_kit/bank/"
 const DEFAULT_BANK := "res://addons/audio_kit/bank/gm_bank.tres"
 
+## The 16 GM family names (family = program / 8).
 const FAMILIES: Array[String] = ["piano", "chromatic_percussion", "organ", "guitar", "bass", "strings", "ensemble", "brass",
 	"reed", "pipe", "synth_lead", "synth_pad", "synth_effects", "ethnic", "percussive", "sound_effects"]
-## Each family patch's AKPatch.category, by family.
-const FAMILY_CATEGORY: Array[String] = ["keys", "bell", "organ", "pluck", "bass", "strings", "pad", "brass",
-	"lead", "lead", "lead", "pad", "fx", "pluck", "bell", "fx"]
 
 ## The 128 GM program names (program number = index).
 const PROGRAMS: Array[String] = [
@@ -36,16 +34,6 @@ const PROGRAMS: Array[String] = [
 	"Tinkle Bell", "Agogo", "Steel Drums", "Woodblock", "Taiko Drum", "Melodic Tom", "Synth Drum", "Reverse Cymbal",
 	"Guitar Fret Noise", "Breath Noise", "Seashore", "Bird Tweet", "Telephone Ring", "Helicopter", "Applause", "Gunshot"]
 
-## Drum lanes: name -> [GM notes]. Notes not listed go to "perc".
-const DRUM_LANES := {
-	"kick": [35, 36], "snare": [38, 40], "rim": [37], "clap": [39], "hat": [42, 44], "open_hat": [46],
-	"tom_low": [41, 43], "tom_mid": [45, 47], "tom_high": [48, 50], "crash": [49, 52, 55, 57], "ride": [51, 59], "ride_bell": [53],
-	"tambourine": [54], "cowbell": [56], "shaker": [69, 70, 82], "wood": [75, 76, 77], "conga": [60, 61, 62, 63, 64, 65, 66, 67, 68]}
-
-## Levels so one note of each family patch peaks near -6 dBFS (measured).
-const FAMILY_TRIM_DB := {0: -4.8, 3: -0.8, 4: -1.9, 6: -2.1, 8: -3.4, 9: -4.5, 12: 4.1, 13: -1.2, 15: -1.3}
-
-
 static func program_name(program: int) -> String:
 	return PROGRAMS[clampi(program, 0, 127)]
 
@@ -54,137 +42,173 @@ static func family_of(program: int) -> int:
 	return clampi(program, 0, 127) / 8
 
 
-## The starter patch for a family (0-15).
-static func family_patch(family: int) -> AKPatch:
-	var p: AKPatch
-	match family:
-		0:   # piano: a struck FM tone, brighter and louder with velocity, decaying
-			p = _new([{shape = "sine", level = 0.8, fm_from = 2, fm_index = 0.4}, {shape = "sine", level = 0.0, fm_index = 0.0},
-				{shape = "sine", semitones = 12.0, level = 0.18, fm_from = 4, fm_index = 0.3}, {shape = "sine", semitones = 26.0, level = 0.0}],
-				{type = "lowpass", cutoff_hz = 5000.0, q = 0.7}, {attack_s = 0.002, decay_s = 2.2, sustain = 0.0, release_s = 0.35})
-			p.env2 = {attack_s = 0.0, decay_s = 0.35, sustain = 0.0, release_s = 0.3, curve = "exp"}
-			p.mods = [{source = "env2", dest = "osc1.fm", amount = 0.8}, {source = "velocity", dest = "osc1.fm", amount = 0.5},
-				{source = "key", dest = "cutoff", amount = 0.6}]
-			p.velocity_sens = 0.75
-			p.effects = [{type = "eq", low_db = 2.0, high_db = -2.0}, {type = "chorus", rate_hz = 0.4, depth_ms = 1.5, mix = 0.15}]
-		1:   # chromatic percussion: bell-like mallets
-			p = AKPatchLib.preset(&"fm_bell")
-			p.amp_env = {attack_s = 0.001, decay_s = 1.6, sustain = 0.0, release_s = 0.8, curve = "linear"}
-		2:
-			p = AKPatchLib.preset(&"organ")
-		3:   # guitar: a plucked, darkening saw
-			p = _new([{shape = "saw", level = 0.6}, {shape = "pulse", width = 0.25, level = 0.3, cents = 6.0}],
-				{type = "ladder", cutoff_hz = 500.0, resonance = 0.25, drive = 1.3}, {attack_s = 0.001, decay_s = 1.2, sustain = 0.0, release_s = 0.25})
-			p.effects = [{type = "chorus", rate_hz = 0.8, depth_ms = 1.5, mix = 0.2}]
-			p.env2 = {attack_s = 0.0, decay_s = 0.2, sustain = 0.15, release_s = 0.2, curve = "exp"}
-			p.mods = [{source = "env2", dest = "cutoff", amount = 3.0}, {source = "key", dest = "cutoff", amount = 0.7},
-				{source = "velocity", dest = "cutoff", amount = 1.0}]
-			p.velocity_sens = 0.6
-		4:   # bass: saw and sub, a short filter blip
-			p = _new([{shape = "saw", level = 0.55}, {shape = "sine", semitones = -12.0, level = 0.5}],
-				{type = "ladder", cutoff_hz = 280.0, resonance = 0.3, drive = 1.5}, {attack_s = 0.003, decay_s = 0.5, sustain = 0.6, release_s = 0.08})
-			p.env2 = {attack_s = 0.0, decay_s = 0.12, sustain = 0.0, release_s = 0.1, curve = "exp"}
-			p.mods = [{source = "env2", dest = "cutoff", amount = 2.0}, {source = "velocity", dest = "cutoff", amount = 0.8}]
-			p.velocity_sens = 0.5
-		5:
-			p = AKPatchLib.preset(&"strings")
-		6:   # ensemble: a soft, wide choir on the vowel wavetable
-			p = _new([{shape = "table", table = "vowel", position = 0.3, level = 0.6}, {shape = "sine", semitones = 12.0, level = 0.15}],
-				{type = "lowpass", cutoff_hz = 2800.0, q = 0.7}, {attack_s = 0.25, decay_s = 0.6, sustain = 0.85, release_s = 0.6})
-			p.unison = 5
-			p.detune_cents = 22.0
-			p.spread = 0.8
-			p.effects = [{type = "chorus", rate_hz = 0.35, depth_ms = 4.0, mix = 0.3}]
-			p.lfo1 = {shape = "sine", rate_hz = 4.8, delay_s = 0.3}
-			p.mods = [{source = "lfo1", dest = "pitch", amount = 0.07}]
-			p.velocity_sens = 0.3
-		7:
-			p = AKPatchLib.preset(&"brass")
-		8:   # reed: a nasal pulse with breathy vibrato
-			p = _new([{shape = "pulse", width = 0.3, level = 0.6}, {shape = "saw", level = 0.25}, {shape = "noise", level = 0.04}],
-				{type = "bandpass", cutoff_hz = 1300.0, q = 0.9}, {attack_s = 0.04, decay_s = 0.3, sustain = 0.8, release_s = 0.1})
-			p.lfo1 = {shape = "sine", rate_hz = 5.2, delay_s = 0.3}
-			p.mods = [{source = "lfo1", dest = "pitch", amount = 0.15}, {source = "velocity", dest = "cutoff", amount = 0.8},
-				{source = "key", dest = "cutoff", amount = 0.8}]
-			p.effects = [{type = "saturate", drive_db = 5.0, tone_hz = 5000.0, mix = 0.5}]
-		9:   # pipe: sine and breath
-			p = _new([{shape = "sine", level = 0.75}, {shape = "triangle", semitones = 12.0, level = 0.08}, {shape = "noise", level = 0.05}],
-				{type = "lowpass", cutoff_hz = 3500.0, q = 0.7}, {attack_s = 0.06, decay_s = 0.2, sustain = 0.85, release_s = 0.12})
-			p.lfo1 = {shape = "sine", rate_hz = 5.0, delay_s = 0.25}
-			p.mods = [{source = "lfo1", dest = "pitch", amount = 0.08}, {source = "lfo1", dest = "amp", amount = 0.05}]
-			p.velocity_sens = 0.4
-		10:
-			p = AKPatchLib.preset(&"saw_lead")
-			p.mode = "poly"
-			p.glide_s = 0.0
-		11:
-			p = AKPatchLib.preset(&"wavetable_pad")
-		12:  # synth effects: a sweeping, wandering pad through a phaser
-			p = _new([{shape = "table", table = "digital", position = 0.4, level = 0.5}, {shape = "square", semitones = 7.0, level = 0.3}],
-				{type = "ladder", cutoff_hz = 900.0, resonance = 0.7}, {attack_s = 0.3, decay_s = 1.0, sustain = 0.7, release_s = 0.8})
-			p.effects = [{type = "phaser", rate_hz = 0.2, stages = 6, mix = 0.5}]
-			p.lfo1 = {shape = "random", rate_hz = 6.0}
-			p.lfo2 = {shape = "sine", rate_hz = 0.25}
-			p.mods = [{source = "lfo1", dest = "cutoff", amount = 0.8}, {source = "lfo2", dest = "cutoff", amount = 1.2}]
-		13:  # ethnic: a buzzy plucked string with a ring-modulated jangle
-			p = _new([{shape = "saw", level = 0.6, fm_from = 1, fm_index = 0.3}, {shape = "sine", level = 0.12, semitones = 19.0, ring_from = 1}],
-				{type = "bandpass", cutoff_hz = 1200.0, q = 2.0}, {attack_s = 0.001, decay_s = 1.0, sustain = 0.0, release_s = 0.2})
-			p.env2 = {attack_s = 0.0, decay_s = 0.3, sustain = 0.0, release_s = 0.2, curve = "exp"}
-			p.mods = [{source = "env2", dest = "cutoff", amount = 1.5}, {source = "key", dest = "cutoff", amount = 0.8}]
-		14:  # percussive: a short metallic hit
-			p = AKPatchLib.preset(&"fm_bell")
-			p.oscillators[1].semitones = 12.0 * log(1.41) / log(2.0)
-			p.amp_env = {attack_s = 0.001, decay_s = 0.35, sustain = 0.0, release_s = 0.15, curve = "linear"}
-		15:  # sound effects: filtered noise with a sweep
-			p = _new([{shape = "noise", level = 0.6}, {shape = "saw", level = 0.2}],
-				{type = "bandpass", cutoff_hz = 800.0, q = 2.5}, {attack_s = 0.05, decay_s = 0.6, sustain = 0.5, release_s = 0.4})
-			p.effects = [{type = "flanger", rate_hz = 0.3, mix = 0.5}]
-			p.env2 = {attack_s = 0.3, decay_s = 0.6, sustain = 0.2, release_s = 0.4, curve = "linear"}
-			p.mods = [{source = "env2", dest = "cutoff", amount = 2.5}, {source = "key", dest = "cutoff", amount = 1.0}]
-		_:
-			return null
-	p.polyphony = 16
-	p.gain_db += float(FAMILY_TRIM_DB.get(family, 0.0))
-	p.resource_name = "gm_" + FAMILIES[family]
-	p.category = FAMILY_CATEGORY[family]
-	return p
+## The GM drum map: notes 35-81 on channel 10, by their General MIDI names.
+const DRUM_NAMES := {35: "Acoustic Bass Drum", 36: "Bass Drum 1", 37: "Side Stick", 38: "Acoustic Snare", 39: "Hand Clap",
+	40: "Electric Snare", 41: "Low Floor Tom", 42: "Closed Hi-Hat", 43: "High Floor Tom", 44: "Pedal Hi-Hat", 45: "Low Tom",
+	46: "Open Hi-Hat", 47: "Low-Mid Tom", 48: "Hi-Mid Tom", 49: "Crash Cymbal 1", 50: "High Tom", 51: "Ride Cymbal 1",
+	52: "Chinese Cymbal", 53: "Ride Bell", 54: "Tambourine", 55: "Splash Cymbal", 56: "Cowbell", 57: "Crash Cymbal 2",
+	58: "Vibraslap", 59: "Ride Cymbal 2", 60: "Hi Bongo", 61: "Low Bongo", 62: "Mute Hi Conga", 63: "Open Hi Conga",
+	64: "Low Conga", 65: "High Timbale", 66: "Low Timbale", 67: "High Agogo", 68: "Low Agogo", 69: "Cabasa", 70: "Maracas",
+	71: "Short Whistle", 72: "Long Whistle", 73: "Short Guiro", 74: "Long Guiro", 75: "Claves", 76: "Hi Wood Block",
+	77: "Low Wood Block", 78: "Mute Cuica", 79: "Open Cuica", 80: "Mute Triangle", 81: "Open Triangle"}
+
+## Choke groups (GM's exclusive classes): a hit cuts the group's sounds still ringing. The closed
+## and pedal hats stop the open hat; a short whistle or guiro, a muted cuica or triangle stop the
+## open or long one.
+const DRUM_CHOKE := {42: "hats", 44: "hats", 46: "hats", 71: "whistle", 72: "whistle", 73: "guiro", 74: "guiro",
+	78: "cuica", 79: "cuica", 80: "triangle", 81: "triangle"}
+
+## The lane and recipe for notes outside 35-81 (GS's extra notes and the like).
+const DRUM_OTHER := "percussion"
+
+## The kit's levels (dB on recipes normalised to -3 dBFS): a kick at velocity 1 peaks at -6 dBFS
+## as a program's note does; from the library's room kit's balance, the snare, clap, toms and hats
+## come up (in a GM groove the snare sits about 5 LU under the kick, the hats 13); cymbals and hand
+## percussion sit under the drums, sustained or dense sounds (whistles, shakers) lower still.
+const DRUM_TRIM_DB := {35: -3.0, 36: -3.0, 37: -9.0, 38: -1.0, 39: -3.0, 40: -6.0, 41: -5.0, 42: -8.0, 43: -5.0,
+	44: -10.0, 45: -5.0, 46: -9.0, 47: -5.0, 48: -5.0, 49: -12.0, 50: -5.0, 51: -14.0, 52: -14.0,
+	53: -13.0, 54: -12.0, 55: -14.0, 56: -13.0, 57: -12.0, 58: -12.0, 59: -14.0, 60: -9.0, 61: -9.0,
+	62: -9.0, 63: -9.0, 64: -9.0, 65: -9.0, 66: -9.0, 67: -13.0, 68: -13.0, 69: -15.0, 70: -15.0,
+	71: -19.0, 72: -19.0, 73: -14.0, 74: -14.0, 75: -12.0, 76: -11.0, 77: -11.0, 78: -12.0, 79: -12.0,
+	80: -14.0, 81: -14.0}
+
+## The kit across the stereo field, as the audience hears it: hats and high toms to the right, floor
+## toms and the ride to the left, hand percussion spread either side.
+const DRUM_PAN := {37: 0.05, 42: 0.3, 44: 0.3, 46: 0.3, 41: -0.4, 43: -0.3, 45: -0.15, 47: 0.0, 48: 0.15, 50: 0.3, 49: 0.35,
+	51: -0.35, 52: -0.45, 53: -0.35, 54: 0.2, 55: 0.45, 56: -0.2, 57: -0.3, 58: 0.25, 59: -0.3, 60: 0.35, 61: 0.25, 62: -0.25,
+	63: -0.25, 64: -0.35, 65: 0.3, 66: 0.2, 67: -0.3, 68: -0.2, 69: 0.4, 70: -0.4, 71: 0.15, 72: 0.15, 73: -0.3, 74: -0.3,
+	75: 0.3, 76: 0.4, 77: 0.3, 78: -0.15, 79: -0.15, 80: 0.45, 81: 0.45}
 
 
-## The recipe for a drum lane (see DRUM_LANES).
-static func drum_recipe(lane: String) -> AKRecipe:
-	var r := AKRecipe.new()
-	match lane:
-		"kick": r.voice = &"kick"; r.params = {tune_hz = 52.0, punch = 3.0, decay_s = 0.32, click = 0.4, drive = 0.2}
-		"snare": r.voice = &"snare"; r.params = {tone_hz = 190.0, noise_hz = 5200.0, noise_decay_s = 0.16}
-		"rim": r.voice = &"click"; r.params = {mode = "band", freq_hz = 1700.0, q = 6.0, decay_s = 0.012, body_hz = 400.0, body = 0.4}
-		"clap": r.voice = &"clap"; r.params = {}
-		"hat": r.voice = &"hat"; r.params = {decay_s = 0.045, tone_hz = 8500.0}
-		"open_hat": r.voice = &"hat"; r.params = {decay_s = 0.35, tone_hz = 8000.0}
-		"tom_low": r.voice = &"boing"; r.params = {start_hz = 120.0, end_hz = 80.0, drop_s = 0.08, decay_s = 0.25, click = 0.3, sub = 0.2}
-		"tom_mid": r.voice = &"boing"; r.params = {start_hz = 170.0, end_hz = 115.0, drop_s = 0.07, decay_s = 0.22, click = 0.3}
-		"tom_high": r.voice = &"boing"; r.params = {start_hz = 240.0, end_hz = 160.0, drop_s = 0.06, decay_s = 0.2, click = 0.3}
-		"crash": r.voice = &"hat"; r.params = {decay_s = 1.4, tone_hz = 6500.0, metal = 0.75, tune = 0.8}
-		"ride": r.voice = &"hat"; r.params = {decay_s = 0.7, tone_hz = 9500.0, metal = 0.85, tune = 1.3}
-		"ride_bell": r.voice = &"mallet"; r.params = {freq_hz = 1900.0, material = "metal", decay_s = 0.5, hardness = 0.7}
-		"tambourine": r.voice = &"hat"; r.params = {decay_s = 0.12, tone_hz = 11000.0, metal = 0.9, tune = 1.6}
-		"cowbell":
-			r.voice = &"tone"
-			r.params = {wave = "square", freq_hz = 560.0, attack_s = 0.001, decay_s = 0.12, sustain = 0.0, gate_s = 0.1, release_s = 0.04}
-			r.layers = [{voice = &"tone", gain_db = -3.0, params = {wave = "square", freq_hz = 845.0, attack_s = 0.001, decay_s = 0.1, sustain = 0.0, gate_s = 0.1, release_s = 0.04}}]
-			r.fx = [{type = "bandpass", cutoff_hz = 800.0, q = 1.5}]
-		"shaker": r.voice = &"static"; r.params = {length_s = 0.09, hiss = 0.8, color_hz = 7000.0, q = 0.8, crackles_per_s = 0.0, fade_s = 0.04}
-		"wood": r.voice = &"mallet"; r.params = {freq_hz = 900.0, material = "wood", decay_s = 0.06, hardness = 0.8}
-		"conga": r.voice = &"boing"; r.params = {start_hz = 300.0, end_hz = 220.0, drop_s = 0.03, decay_s = 0.15, click = 0.5}
-		_: r.voice = &"click"; r.params = {mode = "band", freq_hz = 2500.0, q = 3.0, decay_s = 0.02}   # perc
-	r.gain_db = float(DRUM_TRIM_DB.get(lane, -6.0))
-	r.resource_name = "gm_drum_" + lane
+## A drum's name ("Closed Hi-Hat"; notes outside the map: "Percussion").
+static func drum_name(note: int) -> String:
+	return DRUM_NAMES.get(note, "Percussion")
+
+
+## A drum's lane name: its GM name as a slug ("closed_hi_hat").
+static func drum_slug(note: int) -> String:
+	if not DRUM_NAMES.has(note):
+		return DRUM_OTHER
+	return _slug(DRUM_NAMES[note])
+
+
+## Where the bank keeps a drum's recipe.
+static func drum_path(note: int) -> String:
+	if not DRUM_NAMES.has(note):
+		return BANK_DIR + "drums/%s.tres" % DRUM_OTHER
+	return BANK_DIR + "drums/%d_%s.tres" % [note, drum_slug(note)]
+
+
+## The recipe for a GM drum note: the kit-made library's sounds where one fits (its room kit: a
+## room on the kick, snare, toms and hats), recipes of the same voices where none does (the deeper
+## kick, six toms, the Latin percussion, whistles, guiros, cuicas), each normalised as the library's
+## are, then levelled (DRUM_TRIM_DB) and placed (DRUM_PAN).
+static func drum_recipe(note: int) -> AKRecipe:
+	var r: AKRecipe
+	match note:
+		35:  # a bigger, softer-beatered kick: lower, longer, less click
+			r = _drum_rcp(&"kick", {tune_hz = 46.0, punch = 2.4, drop_s = 0.035, decay_s = 0.42, click = 0.3, drive = 0.15}, [_DRUM_ROOM])
+		36: r = _lib("kicks", "kick_room")
+		37: r = _lib("perc", "rim")
+		38: r = _lib("snares", "snare_room")
+		39: r = _lib("claps", "clap_room")
+		40: r = _lib("snares", "snare_909")
+		41: r = _tom(82.0, 0.3, true)
+		43: r = _tom(98.0, 0.28, true)
+		45: r = _tom(118.0, 0.25)
+		47: r = _tom(140.0, 0.23)
+		48: r = _tom(166.0, 0.22)
+		50: r = _tom(198.0, 0.2)
+		42: r = _lib("hats", "hat_room")
+		44: r = _lib("hats", "hat_pedal")
+		46: r = _lib("hats", "hat_open_room")
+		49: r = _lib("cymbals", "crash")
+		51: r = _lib("cymbals", "ride")
+		52: r = _lib("cymbals", "china")
+		53: r = _lib("cymbals", "ride_bell")
+		54: r = _lib("perc", "tambourine")
+		55: r = _lib("cymbals", "splash")
+		56: r = _lib("perc", "cowbell")
+		57: r = _lib("cymbals", "crash_bright")
+		58:  # vibraslap: a wooden ball rattling the teeth of a metal box: a fast, fading ratchet ringing
+			r = _drum_rcp(&"ratchet", {length_s = 0.9, start_rate_hz = 32.0, end_rate_hz = 24.0, click_hz = 2600.0, q = 9.0, click_decay_s = 0.012,
+				jitter = 0.15, fade = 0.95},
+				[{type = &"highpass", cutoff_hz = 600.0}],
+				[{voice = &"click", gain_db = -4.0, params = {mode = &"band", freq_hz = 900.0, q = 2.0, decay_s = 0.01, body_hz = 220.0, body = 0.4}}])
+		59: r = _lib("cymbals", "ride_dry")
+		60: r = _lib("perc", "bongo_high")
+		61: r = _lib("perc", "bongo_low")
+		62:  # mute high conga: the palm left on the head: short and higher, a slap
+			r = _drum_rcp(&"boing", {start_hz = 360.0, end_hz = 300.0, drop_s = 0.015, decay_s = 0.05, click = 0.8, click_hz = 4000.0})
+		63: r = _lib("perc", "conga_high")
+		64: r = _lib("perc", "conga_low")
+		65, 66:  # timbales: a thin head on a steel shell: the head's pitch and the shell's ring
+			var hz := 520.0 if note == 65 else 390.0
+			r = _drum_rcp(&"boing", {start_hz = hz * 1.12, end_hz = hz, drop_s = 0.02, decay_s = 0.22, click = 0.7, click_hz = 5000.0},
+				[{type = &"eq", mid_db = 3.0, mid_hz = 2500.0, mid_q = 0.8}],
+				[{voice = &"mallet", gain_db = -9.0, params = {freq_hz = hz * 2.9, material = &"metal", decay_s = 0.35, damping = 0.5, hardness = 0.7}}])
+		67, 68:  # agogo: two cone bells, high and low, struck with a stick
+			r = _drum_rcp(&"mallet", {freq_hz = 880.0 if note == 67 else 620.0, material = &"metal", decay_s = 0.45, damping = 0.6, hardness = 0.85},
+				[{type = &"highpass", cutoff_hz = 300.0}])
+		69:  # cabasa: steel beads rolled on a gourd: a dense crackle of grains in a bright hiss
+			r = _drum_rcp(&"static", {length_s = 0.16, hiss = 0.7, color_hz = 8500.0, q = 1.0, crackles_per_s = 900.0, crackle = 0.6, fade_s = 0.01, fade_out_s = 0.12})
+		70: r = _lib("perc", "shaker")
+		71, 72:  # samba whistle: a pea trilling a high tone, short or long, breath around it
+			var long := note == 72
+			r = _drum_rcp(&"tone", {wave = &"sine", freq_hz = 2350.0, vibrato_hz = 26.0, vibrato_semitones = 0.9, attack_s = 0.006, decay_s = 0.05, sustain = 0.85,
+				gate_s = 0.42 if long else 0.07, release_s = 0.025},
+				[{type = &"eq", high_db = -3.0, high_hz = 8000.0}],
+				[{voice = &"static", gain_db = -16.0, params = {length_s = 0.47 if long else 0.12, hiss = 1.0, color_hz = 3000.0, q = 0.8, crackles_per_s = 0.0, fade_s = 0.01}}])
+		73, 74:  # guiro: a stick scraped along the ridges of a gourd, a short flick or a long stroke
+			var long := note == 74
+			r = _drum_rcp(&"ratchet", {length_s = 0.42 if long else 0.1, start_rate_hz = 36.0 if long else 48.0, end_rate_hz = 50.0 if long else 60.0,
+				click_hz = 3200.0, q = 3.5, click_decay_s = 0.003, jitter = 0.12, fade = 0.2 if long else 0.4},
+				[{type = &"bandpass", cutoff_hz = 2600.0, q = 0.7}],
+				[{voice = &"static", gain_db = -12.0, params = {length_s = 0.42 if long else 0.1, hiss = 0.8, color_hz = 4000.0, q = 1.2, crackles_per_s = 0.0, fade_s = 0.02}}])
+		75: r = _lib("perc", "clave")
+		76: r = _lib("perc", "wood_block_high")
+		77: r = _lib("perc", "wood_block_low")
+		78, 79:  # cuica: a stick rubbed inside a drum, the head's pitch squeezed by the thumb: a short muted
+			# "huh", or an open whoop rising
+			if note == 78:
+				r = _drum_rcp(&"tone", {wave = &"triangle", freq_hz = 700.0, end_hz = 560.0, glide_s = 0.03, attack_s = 0.004, decay_s = 0.06, sustain = 0.0,
+					gate_s = 0.06, release_s = 0.02}, [{type = &"lowpass", cutoff_hz = 2400.0}])
+			else:
+				r = _drum_rcp(&"tone", {wave = &"triangle", freq_hz = 380.0, end_hz = 720.0, glide_s = 0.07, attack_s = 0.01, decay_s = 0.18, sustain = 0.3,
+					gate_s = 0.2, release_s = 0.05}, [{type = &"lowpass", cutoff_hz = 2600.0}])
+		80: r = _drum_rcp(&"mallet", {freq_hz = 3200.0, material = &"metal", decay_s = 0.07, damping = 0.4, hardness = 0.7})
+		81: r = _lib("perc", "triangle")
+		_:   # anything else on channel 10: a dry tick
+			r = _drum_rcp(&"click", {mode = &"band", freq_hz = 2500.0, q = 3.0, decay_s = 0.02})
+	r.gain_db = float(DRUM_TRIM_DB.get(note, -12.0))
+	r.pan = float(DRUM_PAN.get(note, 0.0))
+	r.resource_name = "gm_drum_" + drum_slug(note)
 	return r
 
 
-## Drum levels against each other (a kit, not a normalised set).
-const DRUM_TRIM_DB := {"kick": -3.0, "snare": -3.0, "rim": -8.0, "clap": 0.0, "hat": -2.0, "open_hat": -4.0, "ride": -3.0,
-	"crash": -4.0, "ride_bell": -12.0, "tambourine": 0.0, "cowbell": -14.0, "shaker": -8.0, "wood": -8.0, "conga": -6.0, "perc": -8.0}
+const _DRUM_ROOM := {type = &"room", room = 0.45, damp = 0.4, mix = 0.28, quality = &"small"}
 
+
+## A library sound (a copy, its own resource).
+static func _lib(folder: String, sound: String) -> AKRecipe:
+	var r: AKRecipe = (load(AKLibrary.path_of(folder, sound)) as AKRecipe).duplicate(true)
+	for m in r.get_meta_list():
+		r.remove_meta(m)
+	return r
+
+
+## A drum recipe made here, finished as the library's are: a DC block and a peak at -3 dBFS.
+static func _drum_rcp(voice: StringName, params: Dictionary, fx: Array = [], layers: Array = []) -> AKRecipe:
+	var f := fx.duplicate(true)
+	f.append({type = &"dcblock"})
+	f.append({type = &"normalize", peak_db = -3.0})
+	return _rcp(voice, params, f, layers)
+
+
+## A tom as the library's room toms: a head's pitch falling from a third above, a stick's click,
+## the floor toms' sub, the room.
+static func _tom(hz: float, decay_s: float, floor := false) -> AKRecipe:
+	return _drum_rcp(&"boing", {start_hz = hz * 1.5, end_hz = hz, drop_s = 0.07, decay_s = decay_s, click = 0.35, sub = 0.2 if floor else 0.0}, [_DRUM_ROOM])
 
 
 # ------------------------------------------------------------------ the per-program bank
@@ -192,16 +216,7 @@ const DRUM_TRIM_DB := {"kick": -3.0, "snare": -3.0, "rim": -8.0, "clap": 0.0, "h
 # Each GM family has a sound model: a function building a patch from a handful of parameters
 # (`_organ`, `_reed`, `_lead`, `_pad`, `_fx`, `_epiano`, `_synth_bass`, `_strings`, `_brass`), and
 # each program in it is a variant: the model's parameters plus, where a program needs it, a
-# touch of its own. Programs in REBUILT have their own patch (`program_patch`); the rest still
-# play their family's patch until their family is rebuilt (docs/plans/gm-bank.md).
-
-## Programs with their own patch (batch 1: the families synthesis does best).
-const REBUILT: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
-	27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51,
-	52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76,
-	77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
-	101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120,
-	121, 122, 123, 124, 125, 126, 127]
+# touch of its own (`program_patch`; docs/plans/gm-bank.md).
 
 ## Levels so one C4 note (velocity 1, held 1.5 s) of each program patch peaks near -6 dBFS
 ## (measured by tools/measure_levels.gd; BALANCE_DB is added on top).
@@ -238,14 +253,14 @@ const BALANCE_DB := {0: 1.0, 1: 2.0, 2: 3.5, 3: 3.5, 4: 2.0, 5: 2.0, 6: 4.0, 7: 
 	120: 5.0, 123: -4.0, 124: -2.0, 125: 3.0, 127: 4.0}
 
 
-## Whether `program` has its own patch (else it plays its family's).
-static func is_rebuilt(program: int) -> bool:
-	return REBUILT.has(program)
-
-
 ## A program name as a file name: "Lead 2 (sawtooth)" -> "lead_2_sawtooth".
 static func program_slug(program: int) -> String:
-	var s := program_name(program).to_lower()
+	return _slug(program_name(program))
+
+
+## A name as a file name: lower case, runs of anything but letters and digits as one "_".
+static func _slug(name: String) -> String:
+	var s := name.to_lower()
 	var out := ""
 	for ch in s:
 		out += ch if (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9") else "_"
@@ -259,14 +274,10 @@ static func program_path(program: int) -> String:
 	return BANK_DIR + "programs/%03d_%s.tres" % [program, program_slug(program)]
 
 
-## The patch for a GM program: its own (rebuilt programs), else its family's.
+## The patch for a GM program (0-127), levelled and named.
 static func program_patch(program: int) -> AKPatch:
 	program = clampi(program, 0, 127)
-	if not is_rebuilt(program):
-		return family_patch(program / 8)
 	var p := _program(program)
-	if p == null:
-		return family_patch(program / 8)
 	p.gain_db += float(PROGRAM_TRIM_DB.get(program, 0.0)) + float(BALANCE_DB.get(program, 0.0))
 	p.resource_name = "gm_%03d_%s" % [program, program_slug(program)]
 	p.seed = program
@@ -1947,33 +1958,28 @@ static func _sound_fx(program: int) -> AKPatch:
 	return p
 
 
-## Families every program of which is rebuilt: they need no family patch.
-static func family_rebuilt(family: int) -> bool:
-	for k in 8:
-		if not is_rebuilt(family * 8 + k):
-			return false
-	return true
-
-
-## The bank as built here, referring to files under BANK_DIR: a patch per rebuilt program
-## (`programs`), and for the other programs their family's patch (`families`; a fully rebuilt
-## family's entry is its first program's patch).
+## The bank as built here, referring to files under BANK_DIR: a patch per program (`programs`;
+## `families` names each family's first program, for code that asks by family), a recipe per drum
+## note 35-81 (`drums`, each with its lane, the GM name as a slug, and its choke group) and one for
+## the notes around them (`drum_default`).
 static func make_bank() -> AKBank:
 	var b := AKBank.new()
 	var fams := []
 	for i in 16:
-		fams.append(program_path(i * 8) if family_rebuilt(i) else BANK_DIR + "patches/gm_%s.tres" % FAMILIES[i])
+		fams.append(program_path(i * 8))
 	b.families = fams
 	var progs := {}
-	for n in REBUILT:
+	for n in 128:
 		progs[n] = program_path(n)
 	b.programs = progs
 	var drums := {}
-	for lane in DRUM_LANES:
-		for note in DRUM_LANES[lane]:
-			drums[int(note)] = {lane = lane, recipe = BANK_DIR + "drums/%s.tres" % lane}
+	for note in DRUM_NAMES:
+		var d := {lane = drum_slug(note), recipe = drum_path(note)}
+		if DRUM_CHOKE.has(note):
+			d["choke"] = DRUM_CHOKE[note]
+		drums[int(note)] = d
 	b.drums = drums
-	b.drum_default = {lane = "perc", recipe = BANK_DIR + "drums/perc.tres"}
+	b.drum_default = {lane = DRUM_OTHER, recipe = drum_path(0)}
 	b.resource_name = "General MIDI bank"
 	return b
 

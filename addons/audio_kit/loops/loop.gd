@@ -305,6 +305,8 @@ static func from_pattern(p: AKPattern, lane_names: Array = [], bars := 0, beats_
 			var piece := {name = String(ln).trim_prefix("drums."), sound = sound}
 			if float(lane.get("gain_db", 0.0)) != 0.0:
 				piece["gain_db"] = float(lane.gain_db)
+			if String(lane.get("choke", "")) != "":
+				piece["choke"] = String(lane.choke)
 			kit.pieces.append(piece)
 		kit.resource_name = "kit"
 		l.instrument = kit

@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="AKRecipe" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_mkcn1"]
+
+[resource]
+resource_name = "gm_drum_cabasa"
+script = ExtResource("1_mkcn1")
+voice = &"static"
+params = {
+&"color_hz": 8500.0,
+&"crackle": 0.6,
+&"crackles_per_s": 900.0,
+&"fade_out_s": 0.12,
+&"fade_s": 0.01,
+&"hiss": 0.7,
+&"length_s": 0.16,
+&"q": 1.0
+}
+fx = Array[Dictionary]([{
+&"type": &"dcblock"
+}, {
+&"peak_db": -3.0,
+&"type": &"normalize"
+}])
+gain_db = -15.0
+pan = 0.4

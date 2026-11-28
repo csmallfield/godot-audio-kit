@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
-# Renders a demo phrase for each rebuilt GM program (AKGeneralMidi.REBUILT, or the programs named)
+# Renders a demo phrase for each GM program (all 128, or the programs named)
 # to <out>/<program>_<name>.wav, for listening, and prints what each measures like: the C4 note's
 # peak (the bank's convention is -6 dBFS), the phrase's peak and loudness, the CPU of a voice, of the
 # patch's fixed part (effects) and of the phrase, and warnings for obvious breakage (silence, a peak
 # far past full scale, a mod wheel that changes nothing). The WAVs are brought under -1 dBFS.
-#   godot --headless --path . -s res://addons/audio_kit/tools/gm_listen.gd -- [--out /path] [program ...]
+# With --drums: each GM drum note (35-81) to <out>/drums/<note>_<name>.wav with its peak and
+# loudness, the kit in note order (drums_tour.wav) and a groove through the .mid import with the
+# hats choking (drums_groove.wav).
+#   godot --headless --path . -s res://addons/audio_kit/tools/gm_listen.gd -- [--out /path] [--drums] [program ...]
 extends SceneTree
 
 const PRESET_AB := preload("res://addons/audio_kit/tools/preset_ab.gd")
@@ -19,11 +22,16 @@ func _init() -> void:
 		if args[i] == "--out" and i + 1 < args.size():
 			out = args[i + 1]
 			i += 1
+		elif args[i] == "--drums":
+			_drums(out)
+			quit()
+			return
 		elif args[i].is_valid_int():
 			progs.append(args[i].to_int())
 		i += 1
 	if progs.is_empty():
-		progs = AKGeneralMidi.REBUILT.duplicate()
+		for n in 128:
+			progs.append(n)
 	DirAccess.make_dir_recursive_absolute(out)
 	print("native core: %s" % ("yes" if AKSynth.available() else "no (GDScript: CPU figures are ~100x)"))
 	print("%-4s %-26s %7s %7s %7s %7s %7s %7s  %s" % ["prog", "name", "C4 pk", "pk dB", "LUFS", "voice%", "fixed%", "phrase%", "notes"])
@@ -390,3 +398,104 @@ static func _sfx_phrase(_program: int) -> Array:
 		notes.append({time_s = t, note = k, length_s = 1.5, velocity = 0.9})
 		t += 1.85
 	return notes
+
+
+## The drum map: each note alone, the kit in order, and a groove through the .mid import.
+static func _drums(out: String) -> void:
+	var bank := AKGeneralMidi.make_bank()
+	DirAccess.make_dir_recursive_absolute(out.path_join("drums"))
+	print("%-4s %-22s %7s %7s %7s  %s" % ["note", "name", "pk dB", "LUFS", "len s", "choke"])
+	for note in range(35, 82):
+		var r := AKGeneralMidi.drum_recipe(note)
+		var b := AK.render(r, 1.0)
+		print("%-4d %-22s %7.1f %7.1f %7.2f  %s" % [note, AKGeneralMidi.drum_name(note), linear_to_db(b.peak()), AKDynamics.lufs(b), b.seconds(),
+			AKGeneralMidi.DRUM_CHOKE.get(note, "")])
+		b.save_wav(out.path_join("drums/%d_%s.wav" % [note, AKGeneralMidi.drum_slug(note)]))
+	var tour := []
+	for k in 47:
+		tour.append([k * 48, 35 + k, 100])
+	_save_song(_drum_song(tour, 120.0), out.path_join("drums_tour.wav"), bank)
+	# Two bars of a rock beat (open hats closed by the next hat, a fill on the toms, a crash), then a
+	# Latin bar of congas, bongos, timbales, agogo, guiro, cabasa, whistle and cuica, twice.
+	var g := []
+	for bar in 2:
+		var t0 := bar * 384
+		for s8 in 8:
+			var t := t0 + s8 * 48
+			g.append([t, 46 if s8 == 7 else 42, 90 if s8 % 2 == 0 else 60])
+			if s8 in [0, 3, 5]:
+				g.append([t, 36, 110])
+			if s8 in [2, 6]:
+				g.append([t, 38, 105])
+	g.append([768, 49, 110])
+	g.append([768, 36, 110])
+	for i in 8:
+		g.append([768 + i * 24, [50, 50, 48, 48, 47, 45, 43, 41][i], 100])
+	g.append([960, 57, 105])
+	g.append([960, 35, 110])
+	g.append([960, 44, 80])
+	for rep in 2:
+		var t0 := 1152 + rep * 384
+		for s16 in 16:
+			var t := t0 + s16 * 24
+			g.append([t, 69 if s16 % 2 == 0 else 70, 70 if s16 % 4 == 0 else 50])
+			if s16 in [0, 6, 8, 14]:
+				g.append([t, [64, 63, 62, 63][[0, 6, 8, 14].find(s16)], 95])
+			if s16 in [3, 11]:
+				g.append([t, 60, 90])
+			if s16 in [4, 12]:
+				g.append([t, 61, 90])
+			if s16 in [0, 3, 6, 10, 12]:
+				g.append([t, 75, 85])
+		g.append([t0 + 96, 67, 90])
+		g.append([t0 + 144, 68, 90])
+		g.append([t0 + 192, 74, 85])
+		g.append([t0 + 288, 73, 85])
+		g.append([t0 + 336, 65, 95])
+		g.append([t0 + 360, 66, 95])
+		g.append([t0 + 240, 79 if rep == 0 else 78, 90])
+		g.append([t0 + 264, 78, 80])
+		g.append([t0 + 312, 72 if rep == 0 else 71, 90])
+		g.append([t0 + 0, 56, 70])
+		g.append([t0 + 192, 56, 70])
+	g.append([1920, 81, 90])
+	g.append([1968, 80, 90])
+	g.append([1992, 58, 100])
+	g.append([1920, 53, 80])
+	g.append([1944, 51, 70])
+	g.append([1968, 59, 70])
+	g.append([2016, 54, 90])
+	g.append([2040, 55, 95])
+	g.append([2064, 52, 95])
+	g.append([2064, 36, 110])
+	g.append([2064, 39, 100])
+	g.append([2064, 37, 90])
+	g.append([2064, 40, 90])
+	g.append([2064, 76, 80])
+	g.append([2088, 77, 80])
+	_save_song(_drum_song(g, 100.0), out.path_join("drums_groove.wav"), bank)
+
+
+## A channel-10 song of [tick (96 a beat), note, velocity] hits, through the .mid import.
+static func _drum_song(hits: Array, bpm: float) -> AKMidiFile:
+	var m := AKMidiFile.new()
+	m.ppq = 96
+	var evs := [{tick = 0, type = "tempo", us_per_quarter = roundi(60e6 / bpm)}]
+	var last := 0
+	for h: Array in hits:
+		evs.append({tick = int(h[0]), type = "note_on", ch = 9, key = int(h[1]), vel = int(h[2])})
+		evs.append({tick = int(h[0]) + 12, type = "note_off", ch = 9, key = int(h[1]), vel = 0})
+		last = maxi(last, int(h[0]) + 96)
+	evs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.tick < b.tick)
+	evs.append({tick = last + 192, type = "end"})
+	m.tracks = [{name = "drums", events = evs}]
+	return m
+
+
+static func _save_song(m: AKMidiFile, path: String, bank: AKBank) -> void:
+	var song := AKMidi.to_song(m, {bank = bank})
+	var buf: AKBuffer = song.render().mix
+	print("%s: peak %.1f dB, %.1f LUFS, %.1f s" % [path.get_file(), linear_to_db(buf.peak()), AKDynamics.lufs(buf), buf.seconds()])
+	if buf.peak() > db_to_linear(-1.0):
+		buf.apply_gain(db_to_linear(-1.0) / buf.peak())
+	buf.save_wav(path)

@@ -27,7 +27,7 @@ Latency is Godot's mix buffer (about 15–30 ms by default). For playing in, a s
 
 ## The Sound Lab's Synth page
 
-In the **Sound Lab** tab, **Synth**: pick a patch (presets, the bank's program and family patches and your own), edit it in the panels (or the inspector) while playing, and save a copy (`res://audio/patches/`). Play it from the on-screen keyboard (click, drag; lower on a key is louder) or the computer keyboard (`Z S X D C V G B H N J M` for one octave, `Q 2 W 3 E R 5 T 6 Y 7 U` for the next, `[` and `]` to move an octave), or tick **MIDI input** for a connected keyboard. **Sustain** and **All off** do what they say.
+In the **Sound Lab** tab, **Synth**: pick a patch (presets, the bank's programs and your own), edit it in the panels (or the inspector) while playing, and save a copy (`res://audio/patches/`). Play it from the on-screen keyboard (click, drag; lower on a key is louder) or the computer keyboard (`Z S X D C V G B H N J M` for one octave, `Q 2 W 3 E R 5 T 6 Y 7 U` for the next, `[` and `]` to move an octave), or tick **MIDI input** for a connected keyboard. **Sustain** and **All off** do what they say.
 
 Under **Song**, open a `.mid` file or a song `.tres`, play it (live with the native core), pick another patch for any lane from its menu, and save the song as text (`res://audio/songs/`).
 
@@ -45,7 +45,7 @@ print(AKMidi.summary(song))
 | --- | --- |
 | Tempo and time-signature changes | The song's `AKTempoMap`, exactly: changes mid-bar sit at fractional bars; 7/8 is 3.5 beats a bar |
 | Each track, channel and program | A lane playing the bank's patch for the program (`patch` key); a program change mid-track starts a new lane |
-| Channel 10 | A lane per kind of drum (`drums.kick`, `drums.snare`, `drums.hat` ...) playing the bank's drum recipes |
+| Channel 10 | A lane per GM drum, named after it (`drums.bass_drum_1`, `drums.acoustic_snare`, `drums.closed_hi_hat` ...), playing the bank's drum recipes; in a choke group (the hats; whistles, guiros, cuicas, triangles) each hit carries a fifth value, the beats until the group's next hit, where it is cut (a closed or pedal hat stops the open hat), and the lane its `choke` group |
 | Notes | The lane's `events`: `[beat, length_beats, midi, velocity]`, beats from the section start; drum events are unpitched (`-1`) |
 | Overlapping notes on one key | Closed first in, first out |
 | Sustain pedal (CC 64) | Notes held on until the pedal lifts |
@@ -60,15 +60,14 @@ The reader handles formats 0, 1 and 2, running status, note-on with velocity 0 a
 
 ## The GM bank
 
-`addons/audio_kit/bank/gm_bank.tres` (`AKBank`) is being rebuilt from one patch per General MIDI family into an original patch per GM program (`docs/plans/gm-bank.md` has the plan and status). Each family has a sound model in `AKGeneralMidi` (`addons/audio_kit/midi/general_midi.gd`), and each program is a variant of it; `tools/make_bank.gd` writes them:
+`addons/audio_kit/bank/gm_bank.tres` (`AKBank`) has an original patch for each of the 128 General MIDI programs and a recipe for each GM drum note (`docs/plans/gm-bank.md` has the designs and measurements). Each family has a sound model in `AKGeneralMidi` (`addons/audio_kit/midi/general_midi.gd`), and each program is a variant of it; `tools/make_bank.gd` writes them:
 
-- `bank/programs/<nnn>_<name>.tres`: the rebuilt programs, listed in the bank's `programs`;
-- `bank/patches/gm_<family>.tres`: a family patch, for the programs of families not yet rebuilt (the bank's `families`);
-- `bank/drums/<lane>.tres`: the drum recipes.
+- `bank/programs/<nnn>_<name>.tres`: the programs, listed in the bank's `programs` (its `families` name each family's first program);
+- `bank/drums/<note>_<name>.tres`: a recipe per drum note 35–81 (`bank/drums/percussion.tres` for the notes around them), listed in the bank's `drums`.
 
-`AKGeneralMidi.program_patch(n)` builds a program's patch from code (its own, or its family's), and `bank.patch_for(n)` loads it from the bank. Every patch is original and synthesised: no samples, no third-party patches.
+`AKGeneralMidi.program_patch(n)` builds a program's patch from code and `bank.patch_for(n)` loads it from the bank; `AKGeneralMidi.drum_recipe(note)` and `bank.drum_for(note)` do the same for drums. Every sound is original and synthesised: no samples, no third-party patches.
 
-**Rebuilt so far (batch 1, the families synthesis does best; batch 2, the acoustic families, in progress):**
+**The programs:**
 
 | Programs | What they are |
 | --- | --- |
@@ -91,16 +90,19 @@ The reader handles formats 0, 1 and 2, running status, note-on with velocity 0 a
 | 80–87 | Synth leads: square, sawtooth, calliope (breath pitched by a note-tuned comb), chiff, charang (plucked and overdriven), voice (formant filter), fifths, bass + lead |
 | 88–95 | Synth pads: new age (an FM bell over a swelling pad), warm, polysynth, choir (formants), bowed (bow noise in a long comb), metallic (inharmonic FM, a frequency shifter), halo (soprano formants, shimmer), sweep |
 | 96–103 | Synth effects: rain (a grain cloud of droplets), soundtrack, crystal (FM bell and grain sparkle), atmosphere (a plucked comb over air), brightness, goblins (wandering formants, a frequency shifter), echoes, sci-fi (FM, a swept shifter with feedback, a stutter on the mod wheel) |
+| 104–111 | Ethnic: sitar (a bright comb string, a jawari bell sweeping down each note and a fold for the buzz, sympathetic strings on a drone), banjo (a drum-head body), shamisen (a big plectrum, the sawari buzz), koto (oshide: the pitch pressed up after the pluck), kalimba (modal tines), bagpipe (a chanter over A drones, one voice), fiddle (the violin played folk), shanai (a tiny double reed, wide vibrato, big scoops) |
+| 112–119 | Percussive: tinkle bell (two detuned bell banks; the mod wheel shakes them), agogo (a cone bell's modes), steel drums (a pan's tuned modes, the pitch settling), woodblock, taiko (a membrane two octaves down, a pitch drop, a hall), melodic tom, synth drum (a diving triangle), reverse cymbal (a cluster swelling to a dead stop) |
+| 120–127 | Sound effects, played from the keyboard (the key moves pitch or rate): guitar fret noise, breath noise (noise through formants), seashore (slow swells, grain foam), bird tweet (a drawn chirp and a gate), telephone ring (FM bells on a 20 Hz clapper, two seconds in four), helicopter (a rotor chopping noise, its rate following the key), applause (a cloud of clap grains), gunshot (a crack, a falling boom, an echo) |
 
-The other programs play their family's starter patch for now: ethnic (`gm_ethnic`), percussive (`gm_percussive`) and sound effects (`gm_sound_effects`).
-
-**Playing them.** The mod wheel does something on every rebuilt program: a tremolo on the electric pianos, rotor speed on the tonewheel organs, bellows or a hand wah on the reeds, vibrato on leads and strings, brightness or the vowel on pads, and so on. Velocity brightens as well as loudens. Effects (chorus, rotary, echoes, reverb) are part of each patch.
+**Playing them.** The mod wheel does something on every program: a tremolo on the electric pianos, rotor speed on the tonewheel organs, bellows or a hand wah on the reeds, vibrato on leads and strings, brightness or the vowel on pads, and so on. Velocity brightens as well as loudens. Effects (chorus, rotary, echoes, reverb) are part of each patch.
 
 **Levels.** One C4 note (velocity 1, held 1.5 s) of each program patch peaks near −6 dBFS, plus a balance trim (`AKGeneralMidi.BALANCE_DB`, −6 to +3.5 dB) that brings each program, played in a phrase for its role, toward the same loudness: reeds and formant voices come down, basses and thin strings come up. `tools/measure_levels.gd` prints the trims; `tests/test_midi.gd` holds the levels, the loudness window and the GM fixtures' parts.
 
-**CPU** (native, one core of the test machine): a voice of a rebuilt program costs 0.2–1.8% of a core (the heaviest: FX 2 soundtrack 1.8%, rock organ 1.6%, FX 7 echoes 1.3%, new age pad 1.3%), and each playing patch has a fixed 0.1–2.2% for its effects (halo's shimmer and hall 2.2%, rain and the drawbar organ about 1.6%). Polyphony is 8 for leads and basses, 12 for reeds, brass and effects, 16 for keys, organs, pads and strings. A dense GM file (16 channels with pads and strings holding chords) can reach 30–60% of a core live; songs bake note by note, so they cost only render time. `addons/audio_kit/tools/gm_listen.gd` prints each program's figures and renders a demo phrase per program for listening.
+**CPU** (native, one core of the test machine): a voice costs 0.2–1.8% of a core (the heaviest: FX 2 soundtrack 1.8%, rock organ 1.6%, FX 7 echoes 1.3%, new age pad 1.3%; the acoustic families 0.3–0.9%, pianos about 0.8% for their partial banks; the ethnic, percussive and effects programs 0.25–0.8%, the sitar and fiddle the heaviest of those), and each playing patch has a fixed 0.1–2.2% for its effects (halo's shimmer and hall 2.2%, rain and the drawbar organ about 1.6%). Polyphony is 8 for leads and basses, 12 for reeds, brass and effects, 16 for keys, organs, pads and strings. A dense GM file (16 channels with pads and strings holding chords) can reach 30–60% of a core live; songs bake note by note, so they cost only render time. `addons/audio_kit/tools/gm_listen.gd` prints each program's figures and renders a demo phrase per program for listening.
 
-Drums (channel 10) map GM notes to 17 lanes built from the kit's drum voices: kick, snare, rim, clap, hat, open_hat, three toms, crash, ride, ride_bell, tambourine, cowbell, shaker, wood, conga; anything else plays `perc`. To change a sound, edit its patch, or copy the bank and point `programs`, `families` or `drums` at your own files.
+**Drums** (channel 10): every GM note 35–81 has its own recipe and lane, named after the GM drum (`acoustic_bass_drum`, `bass_drum_1`, `side_stick`, ... `open_triangle`). Most are the kit-made library's sounds (its room kit's kick, snare, toms and hats, its cymbals, bongos, congas, clave, wood blocks, shaker, tambourine, cowbell and triangle); the rest are recipes of the same voices: a deeper acoustic kick, six toms spaced from the low floor tom up, a muted conga, timbales (a head and a steel shell's ring), agogo bells, a cabasa, samba whistles (a trilling pea), guiros (a ratchet scraped short or long), cuicas (a muted "huh" and a rising whoop), a muted triangle and a vibraslap. They are normalised as the library's are and levelled as a kit (`AKGeneralMidi.DRUM_TRIM_DB`: a kick at velocity 1 peaks at −6 dBFS, as a program's note does; the snare about 5 LU under it in a groove, cymbals and hand percussion lower) and placed across the field (`DRUM_PAN`). GM's choke groups (`DRUM_CHOKE`): the closed and pedal hats stop the open hat, and the short whistle, short guiro, muted cuica and muted triangle stop their long or open partners, in imported songs (a cut on each hit) and live through `AKMidiRouter`. Drums are baked once and cost nothing to play beyond mixing. Notes outside 35–81 play `percussion`, a dry tick. `gm_listen.gd -- --drums` renders each drum, the kit in note order and a groove.
+
+To change a sound, edit its patch or recipe, or copy the bank and point `programs`, `families` or `drums` at your own files.
 
 ## Patch lanes in patterns
 

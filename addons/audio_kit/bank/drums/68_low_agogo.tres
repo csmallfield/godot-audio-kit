@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="AKRecipe" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_knn1o"]
+
+[resource]
+resource_name = "gm_drum_low_agogo"
+script = ExtResource("1_knn1o")
+voice = &"mallet"
+params = {
+&"damping": 0.6,
+&"decay_s": 0.45,
+&"freq_hz": 620.0,
+&"hardness": 0.85,
+&"material": &"metal"
+}
+fx = Array[Dictionary]([{
+&"cutoff_hz": 300.0,
+&"type": &"highpass"
+}, {
+&"type": &"dcblock"
+}, {
+&"peak_db": -3.0,
+&"type": &"normalize"
+}])
+gain_db = -13.0
+pan = -0.2

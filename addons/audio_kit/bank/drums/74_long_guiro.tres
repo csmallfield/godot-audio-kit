@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="AKRecipe" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_0tt5g"]
+
+[resource]
+resource_name = "gm_drum_long_guiro"
+script = ExtResource("1_0tt5g")
+voice = &"ratchet"
+params = {
+&"click_decay_s": 0.003,
+&"click_hz": 3200.0,
+&"end_rate_hz": 50.0,
+&"fade": 0.2,
+&"jitter": 0.12,
+&"length_s": 0.42,
+&"q": 3.5,
+&"start_rate_hz": 36.0
+}
+layers = Array[Dictionary]([{
+&"gain_db": -12.0,
+&"params": {
+&"color_hz": 4000.0,
+&"crackles_per_s": 0.0,
+&"fade_s": 0.02,
+&"hiss": 0.8,
+&"length_s": 0.42,
+&"q": 1.2
+},
+&"voice": &"static"
+}])
+fx = Array[Dictionary]([{
+&"cutoff_hz": 2600.0,
+&"q": 0.7,
+&"type": &"bandpass"
+}, {
+&"type": &"dcblock"
+}, {
+&"peak_db": -3.0,
+&"type": &"normalize"
+}])
+gain_db = -14.0
+pan = -0.3

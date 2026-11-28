@@ -28,7 +28,6 @@ var library := AKPatchLibrary.new()
 ## page points the last at its save folder).
 var sources: Array = [
 	["res://addons/audio_kit/patches/", "kit"],
-	["res://addons/audio_kit/bank/patches/", "bank"],
 	["res://addons/audio_kit/bank/programs/", "bank"],
 	["res://audio/patches/", "yours"],
 ]
