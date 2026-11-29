@@ -1,6 +1,7 @@
 # Flavor v2
 
-Status: planned (written 2026-11-28). Comes after the engine expansion
+Status: steps 1 and 2 built on branch `flavor-v2` (2026-11-29), waiting for Chris's ears before
+step 3; not merged. Written 2026-11-28. Comes after the engine expansion
 (`docs/plans/engine-expansion.md`) and the 128-patch General MIDI bank, before the SFX tab.
 
 ## Why
@@ -83,6 +84,108 @@ listing it as its own source (`creative`).
 - **Determinism.** Randomise and Mutate stay seeded and repeatable.
 - **Docs and tutorial.** `docs/flavor.md` and tutorial 8 are rewritten for v2 (new screenshots
   later), including what each knob changes per body.
+
+## Built: step 1, the body plumbing
+
+- `AKFlavor.BODIES` (one entry so far: `analogue`, v1's base) and `DEFAULT_BODY`; a `body` setting
+  stored with the knobs (`META_VERSION` 2; `clean` reads an unknown body as the default).
+  `randomise(seed, body)` and `mutate` keep the body; Randomise-picks-a-body is for step 3.
+- **The knob map.** A body is a base state (the keys every knob function adds to) plus `map`: the
+  settings behind the handles the knobs share, as paths into that state. Knobs call
+  `_move(s, handle, amount)`, so a knob means the same thing on every body; a handle a body leaves
+  out is one the knobs leave alone on it. The handles so far:
+
+  | Handle | Means | Analogue |
+  | --- | --- | --- |
+  | `tone` | the main voice's colour, round to bright and square (Silky/Gritty, Woody/Glassy, Sparkly, Farty) | `osc[0].position` (morph) |
+  | `sub` | the weight beneath the note (Lean/Beefy) | `osc[1].level` |
+  | `bite` | how far the filter envelope opens | row 0, env2 → cutoff |
+  | `key_track`, `vel_track` | how far the filter follows key and velocity | rows 1 and 2 |
+
+  Besides the map, a body names its main oscillator (`voice`: where Gritty's FM and sync go) and
+  the oscillator Note/Chord's added notes copy (`chord`). Everything else the knobs touch (filter,
+  envelopes, EQ, compressor, saturation, effects) is common to every body. Step 3 will show which
+  handles each GM family model needs; expect `tone` to map to a modal `hardness`, a table
+  position or a formant vowel on other bodies.
+- The Flavor page's toolbar has a **Body** drop-down beside the name; Reset and Randomise keep the
+  body, Save stores it, reopening restores it.
+- With only the analogue body, every control sounded exactly as v1 (122 settings compared,
+  identical fingerprints) before step 2 began.
+
+## Built: step 2, the existing knobs on the new engine
+
+Each knob keeps its name, ends and character; the values below are in `addons/audio_kit/synth/flavor.gd`
+and pinned in `tests/test_flavor.gd` (`test_v2_ingredients`, `test_approved_end_values`). Every v2
+knob was levelled against v1 on the listening phrase (`tools/flavor_listen.gd`'s two bass bars and
+a chord): each step lands within 1.5 LU of v1's, except where v1 itself dipped (Swirl at full).
+Tuning was by measurement (loudness, band energies, spectrograms) only: **every v2 value is
+waiting for Chris's ears.**
+
+| Control | v2 ingredients (u: how far up, d: how far down) | Why |
+| --- | --- | --- |
+| Woody ↔ Glassy | Woody: a `modal` **wood** bar an octave up (level 0.6 d, decay 0.35 − 0.15 d s, hardness 0.85) under v1's damped envelope. Glassy: `modal` **glass** two octaves up (level 0.45 u, hardness 1, decay 1–2.5 s); past 0.5 a `modal` **bell** an octave up joins (level up to 0.5, decay 2.5 s). v1's FM bell is gone; its envelope, filter and EQ moves stay. | Real resonances instead of FM. At the note's own pitch the glass sat at 65–600 Hz on bass notes and sounded dull, and a bell's hum (0.5 ratio) at C2 is sub-audible mud, so both moved up. The glass lines ring visibly apart in a spectrogram (inharmonic, 2.32, 4.25, 6.63 ...). Glassy's gain is trimmed 4 dB more past half way, where the bell adds level. |
+| Silky ↔ Gritty | Silky: v1's sheen sines plus an `exciter` (800 Hz, drive 0.8 d, mix 0.8 d); EQ high +4 d (was +6). Gritty: v1's noise FM and synced overtone, plus the shared **tape** (drive +16 u dB, hysteresis +0.6 u, output +5 u dB). | Tape saturation's ceiling is 1 / drive, so it compresses hard: output gain makes up about a third of the drive. The exciter only works on highs that exist; above 1.8 kHz the silky sound has almost none, so at 800 Hz it adds +6–10 dB from 2 to 16 kHz, still 25 dB under the body: a faint air, not a brightening. |
+| Clean ↔ Filthy | 0–0.5: v1's saturation. 0.3–0.8: `chow` (threshold −6 → −24 dB, ratio 2 → 20, mix 0.85) and a lighter growl (mix 0.5). 0.65–1: `waveshaper` **fold** (drive 3 → 15 dB, low-pass 7 kHz, output −12 dB at full, mix 0.6), then the crush (12 → 3 bits). A 20 Hz high-pass follows the dirt. | Lopsided fuzz, then folding, then falling apart. The fold alone made full Filthy 7 LU louder than v1 until its output was trimmed. The high-pass: lopsided saturation and crush left a constant offset of a quarter to a half of full scale at full tilt (in v1 as well), which held the limiter and blocked Save's levelling. |
+| Still ↔ Swirl | 0–0.5: `ensemble` (dry 1 − 0.35, wet 0.75). 0.4–1: `rotary`, speed 0.1 → 0.85 (squared, so it spins up late), `accel_s` 0.8 (knob moves ease in), mix 0.5 → 0.95, drive to 0.2. Auto-pan and the position wobble stay; v1's phaser, flanger and pitch wobble are gone. Gain +1 dB, then +3.5 → +3 dB while the rotary runs. | Ensemble's crossfade lost 5 dB (its delayed taps) and a half-mixed rotary 4.5 dB (its Doppler copy combs against the dry): explicit dry/wet for the ensemble, a fixed make-up for the rotary. Rotary at 1.0 is full tremolo; the top stops short of it at 0.85 (a guess, for Chris to judge). |
+| Steady ↔ Wonky | Oscillator `drift`: 3 + 37 u² cents at 0.3 + 1.2 u Hz (each oscillator of each voice on its own). Per-note random pitch 0.25 u (was 0.4), random cutoff 0.5 u. From 0.5: the shared tape's wow (to 0.8) and flutter (to 0.5). v1's lfo4 is gone (lfo4 is free). | Drift is per voice and per oscillator, so a little is warmth and 40 cents a failing synth; the shared bend v1 got from one LFO now comes from tape wow, at the top only. |
+| Dry ↔ Drenched | v1's delay (0–0.6) and room reverb (0.2–1). A **spring** between 0.1 and 0.8, loudest at 0.45 (mix 0.45, decay 3 s). From 0.6: **Galactic** (`airwindows`, replace 0.5, brightness 0.4, a wet share of 0.6 at full) in place of v1's second Freeverb. Gain: v1's −2 u − 12 u², +12 dB as Galactic comes in. | Galactic's `dry_wet` takes the dry away as 1 − (1 − x)³ (0.25 already removes 58% of the dry), and its wet is about 9 dB under its input: the knob asks for the wet share it wants and makes up the level. Spring and Galactic never run together, so Drenched alone is never more than one heavy effect. |
+| Murky ↔ Sparkly | Sparkly's ting: a `partials` strike three octaves up (1 and 2.76, decays 0.25 and 0.12 s, around the filter), no envelope (env3 is free). Shimmer: a `freqshift` echo (+4 Hz, the right side the other way, 110 ms, feedback 0.6 u, mix 0.3 u) in place of v1's octave-up pitch shift. Beating octaves, chorus and the rest as v1. | The echoes climb (and on the right fall) a few hertz each time round: a barber-pole sparkle, very wide (side/mid 0.47 against v1's 0.32). Murky is unchanged. |
+| Shut ↔ Quack | Quack adds a mouth: a saw through a `formant` filter (filter 2, in parallel, tenor, Q 1.2) whose vowel env2 throws from 0.85 ("oo") toward "ah", while the wah's own oscillators step back to 1 − 0.4 u. Shut is unchanged. | In parallel the mouth's level is its oscillator's, so it fades in with the knob; at first it sat 7 dB under the wah and was barely there, so the wah steps back and the two now sit level. |
+| Lo-Fi | The shared tape: drive +4 dB, hysteresis +0.2, wow 0.35, flutter 0.4, the highs gone above 5.5 kHz, before the crush (8 bits, hold 5). EQ high cut −8 dB (was −15: the tape takes the highs). Noise and the boxy EQ as v1. | |
+| Solo ↔ Crowd | Crowd adds drift (6 u cents) to its random pitch per note. | Players wander while they hold a note. |
+| Others | Lean ↔ Beefy, Pluck ↔ Bloom, Note ↔ Chord, Polite ↔ Farty, Stiff ↔ Slinky, Bounce, Pump, Wide, Minor: unchanged (Farty's growl now runs in the dirt stage). | Nothing in the engine clearly improved them. `bonsai` (bass harmonics for small speakers) is the candidate for Beefy if Chris wants it. |
+
+**Shared and staged.** One `tape` machine serves Gritty, Wonky and Lo-Fi (drive and wow add up,
+the lowest high cut wins), right after the saturation. The knobs' own effects now run in stages,
+whichever knob added them: dirt (chow, growl, fold, crush), movement (chorus, ensemble, rotary),
+shimmer (freqshift), polish (exciter); Filthy's and Lo-Fi's crushes merge as the choruses do.
+
+**Heavy effects budgeted.** Of tape, rotary, spring and granular at most two run: when tape and
+rotary both run and Drenched asks for its spring, the spring gives way to the room reverb (half its
+mix added there). `test_combinations_stay_inside_the_engine` checks full tilt, that case and 60
+random settings on every body.
+
+**Engine limits at full tilt** (every knob at full, every switch on): 15 oscillators (v1 13), 13
+merged rows (v1 16), 5 LFOs, 18 effects (v1 15). Partials: glass 5 + bell 10 + ting 2 of the 64 a
+patch may have.
+
+**CPU** (native render time over audio time, best of three, a held four-note chord, this machine):
+
+| Setting | v1 | v2 |
+| --- | --- | --- |
+| Base | 2.9% | 2.8% |
+| Full tilt (mono and the arpeggiator, as every knob at full plays) | 7.7% | 9.7% |
+| Full tilt with Slinky and Bounce off (four voices, unison 7) | 25.7% | 25.0% |
+| Gritty + Swirl + Drenched 0.45 (tape, rotary; the spring yields) | 4.9% | 4.6% |
+| Glassy 1 | 4.7% | 3.8% |
+
+Effects run once per patch, not per voice, so v2's heavier effects cost little next to v1's
+per-voice oscillators; the modal banks are one per voice (unison doesn't copy them).
+
+**Also changed.** `AKFlavor.fingerprint` rounds numbers to 1e-9 before hashing: a .tres keeps 16
+digits, so a value such as the spring's 0.385714285714285**73** came back as ...**8** and a
+just-saved patch read as "edited since". Full tilt is very quiet on average (about −29 LUFS
+against the base's −15: the stacked tape, dirt and rotary squash it); with the offset gone Save's
+levelling now raises it into the window, which v1's offset-pinned peak prevented
+(`test_level_brings_full_tilt_into_the_window`).
+
+**Listening set** (outside the repo): `/home/claude/out/flavor2/knobs/<control>_v1.wav` and
+`_v2.wav` (each as `flavor_listen.gd` plays it: base, half, full, base, half down, full down, or
+the add knob's quarters; switches off then on) and `/home/claude/out/flavor2/sounds/` (a funky
+bass, a pad, something eerie, a gritty lead, wooden keys with Lo-Fi; v1 and v2, each levelled as
+Save does).
+
+### Open questions for Chris (step 2)
+
+- Every value above is by measurement: which knobs need another round by ear?
+- Glassy at full rings a bell under the glass, and the rings overlap across fast bass notes (their
+  decays are their own, not the amp envelope's alone). Keep, shorten, or tie them to the release?
+- Silky's exciter is faint by design. Stronger (which brightens Silky), or drop it?
+- Swirl's top: rotary speed 0.85 (near tremolo). Should the rotor instead spin up during each held
+  note (an envelope on its speed), which "accelerating" might have meant?
+- The spring giving way when tape and rotary run is silent to the user; is that acceptable, or should
+  the page say so?
+- Beefy with `bonsai`?
 
 ## Order of work
 

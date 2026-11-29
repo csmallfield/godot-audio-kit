@@ -146,9 +146,29 @@ func test_approved_end_values() -> String:
 	p = AKFlavor.build({clean_filthy = 1.0})
 	if not _near(_fx(p, "saturate")[0].drive_db, 24.0) or not _near(_fx(p, "crush")[0].bits, 3.0) or _fx(p, "growl").size() != 1:
 		return "Filthy's saturate, crush or growl"
+	var types := []
+	for e: Dictionary in p.effects:
+		types.append(e.type)
+	# Dirt in stages, then the offset it leaves taken off.
+	if types.slice(0, 9) != ["eq", "saturate", "chow", "growl", "waveshaper", "crush", "filter", "delay", "reverb"] \
+			or _fx(p, "filter")[0].mode != "highpass" or _fx(p, "waveshaper")[0].curve != "fold":
+		return "Filthy's chain: %s" % str(types)
+	p = AKFlavor.build({clean_filthy = 0.5})
+	if _fx(p, "chow").size() != 1 or not _fx(p, "waveshaper").is_empty() or not _fx(p, "crush").is_empty():
+		return "half Filthy should be the fuzz, before the fold and crush"
 	p = AKFlavor.build({dry_drenched = 1.0})
-	if not _near(_fx(p, "delay")[0].feedback, 0.8) or _fx(p, "reverb").size() != 2 or not _near(_fx(p, "reverb")[0].mix, 1.0):
-		return "Drenched's delay or reverbs"
+	if not _near(_fx(p, "delay")[0].feedback, 0.8) or _fx(p, "reverb").size() != 1 or not _near(_fx(p, "reverb")[0].mix, 1.0):
+		return "Drenched's delay or reverb"
+	# The far end is Galactic (a wet share of 0.6), and the spring has handed over.
+	var gal: Array = _fx(p, "airwindows")
+	if gal.size() != 1 or gal[0].name != "galactic" or not _near(1.0 - pow(1.0 - gal[0].dry_wet, 3.0), 0.6, 1e-6) or not _fx(p, "spring").is_empty():
+		return "Drenched's far end: %s" % str(gal)
+	# Half way up, the spring is in and Galactic is not.
+	p = AKFlavor.build({dry_drenched = 0.45})
+	if _fx(p, "spring").size() != 1 or not _near(_fx(p, "spring")[0].mix, 0.45) or not _fx(p, "airwindows").is_empty():
+		return "Drenched at 0.45 should be the spring at its loudest"
+	if not _fx(AKFlavor.build({dry_drenched = 0.05}), "spring").is_empty() or not _fx(AKFlavor.build({dry_drenched = 0.85}), "spring").is_empty():
+		return "the spring should be in only between 0.1 and 0.8"
 	p = AKFlavor.build({dry_drenched = -1.0})
 	if not _near(_fx(p, "delay")[0].mix, 0.0) or not _near(_fx(p, "reverb")[0].mix, 0.0) or not _near(p.amp_env.release_s, 0.0625):
 		return "Dry: release %s" % p.amp_env.release_s
@@ -160,6 +180,56 @@ func test_approved_end_values() -> String:
 		return "Slinky: mode %s, glide %s" % [p.mode, p.glide_s]
 	if AKFlavor.build({stiff_slinky = 0.0}).mode != "poly":
 		return "Slinky at rest should stay polyphonic"
+	return ""
+
+
+## Flavor v2 (docs/plans/flavor-v2.md, table 1): each rebuilt knob's ingredients.
+func test_v2_ingredients() -> String:
+	var p := AKFlavor.build({woody_glassy = -1.0})
+	if p.oscillators.back().shape != "modal" or p.oscillators.back().material != "wood":
+		return "Woody should strike a wooden bar: %s" % str(p.oscillators.back())
+	p = AKFlavor.build({woody_glassy = 1.0})
+	var mats := []
+	for o: Dictionary in p.oscillators:
+		if o.shape == "modal":
+			mats.append(o.material)
+	if mats != ["glass", "bell"] or p.oscillators[0].has("fm_from"):
+		return "Glassy should ring glass and then a bell, with no FM: %s" % str(mats)
+	if AKFlavor.build({woody_glassy = 0.4}).oscillators.filter(func(o: Dictionary) -> bool: return o.shape == "modal").size() != 1:
+		return "the bell should join only past half way"
+	p = AKFlavor.build({silky_gritty = 1.0})
+	if _fx(p, "tape").size() != 1 or not _near(_fx(p, "tape")[0].hyst, 0.6) or not _near(_fx(p, "tape")[0].wow, 0.0):
+		return "Gritty should push a tape, without wow: %s" % str(_fx(p, "tape"))
+	if _fx(AKFlavor.build({silky_gritty = -1.0}), "exciter").size() != 1:
+		return "Silky should add an exciter"
+	p = AKFlavor.build({murky_sparkly = 1.0})
+	var ting: Array = p.oscillators.filter(func(o: Dictionary) -> bool: return o.shape == "partials")
+	if ting.size() != 1 or not _near(ting[0].semitones, 36.0) or ting[0].has("level_env"):
+		return "Sparkly's ting should be struck partials, no envelope: %s" % str(ting)
+	if _fx(p, "freqshift").size() != 1 or not _fx(p, "pitch").is_empty():
+		return "Sparkly's shimmer should be a frequency-shifted echo"
+	p = AKFlavor.build({shut_quack = 1.0})
+	if p.filter2.get("type", "") != "formant" or p.filter_routing != "parallel" or _row(p, "env2", "vowel2").is_empty():
+		return "Quack should open a mouth in filter 2: %s" % str(p.filter2)
+	for o: Dictionary in p.oscillators:
+		if String(o.get("filter", "")) not in ["1", "2"]:
+			return "with filter 2 in parallel every oscillator picks one: %s" % str(o)
+	if not AKFlavor.build({shut_quack = -1.0}).filter2.is_empty():
+		return "Shut keeps one filter"
+	p = AKFlavor.build({still_swirl = 0.3})
+	if _fx(p, "ensemble").size() != 1 or not _fx(p, "rotary").is_empty() or not _fx(p, "phaser").is_empty():
+		return "low Swirl should be the ensemble alone"
+	p = AKFlavor.build({still_swirl = 1.0})
+	if _fx(p, "rotary").size() != 1 or not _near(_fx(p, "rotary")[0].speed, 0.85):
+		return "full Swirl should spin a rotary up: %s" % str(_fx(p, "rotary"))
+	p = AKFlavor.build({steady_wonky = 0.3})
+	if p.drift.is_empty() or not _near(p.drift.cents, 3.0 + 37.0 * 0.09) or not _fx(p, "tape").is_empty():
+		return "a little Wonky should be drift alone: %s" % str(p.drift)
+	p = AKFlavor.build({steady_wonky = 1.0})
+	if not _near(p.drift.cents, 40.0) or not _near(_fx(p, "tape")[0].wow, 0.8):
+		return "full Wonky should drift 40 cents, on a wowing tape"
+	if not _near(AKFlavor.build({solo_crowd = 1.0}).drift.cents, 6.0):
+		return "Crowd's players should drift"
 	return ""
 
 
@@ -175,8 +245,10 @@ func test_switches() -> String:
 	if not _near(p.spread, 1.0) or _fx(p, "delay")[0].mode != "pingpong":
 		return "Wide: spread %s" % p.spread
 	p = AKFlavor.build({lofi = true})
-	if _fx(p, "crush").size() != 1 or not _near(_fx(p, "eq")[0].high_db, -15.0):
-		return "Lo-Fi's crush or eq"
+	if _fx(p, "crush").size() != 1 or not _near(_fx(p, "eq")[0].high_db, -8.0) or _fx(p, "tape").size() != 1:
+		return "Lo-Fi's tape, crush or eq"
+	if p.effects.find(_fx(p, "tape")[0]) > p.effects.find(_fx(p, "crush")[0]) or not _near(_fx(p, "tape")[0].hf_hz, 5500.0):
+		return "Lo-Fi's worn tape should come before the crush"
 	# Minor only matters once Note/Chord's third is in (past 0.6).
 	var major := AKFlavor.build({note_chord = 1.0})
 	var minor := AKFlavor.build({note_chord = 1.0, minor = true})
@@ -197,25 +269,49 @@ func test_combinations_stay_inside_the_engine() -> String:
 	var p := AKFlavor.build(_all_up())
 	if p.oscillators.size() > AKPatch.MAX_OSC or p.mods.size() > AKPatch.MAX_MODS or p.lfos.size() + 2 > AKPatch.MAX_LFO:
 		return "everything up: %d oscillators, %d rows, %d LFOs" % [p.oscillators.size(), p.mods.size(), p.lfos.size() + 2]
-	if p.oscillators.size() != 13 or p.mods.size() != 16:
-		return "everything up should be 13 oscillators and 16 merged rows, got %d and %d" % [p.oscillators.size(), p.mods.size()]
+	if p.oscillators.size() != 15 or p.mods.size() != 13:
+		return "everything up should be 15 oscillators and 13 merged rows, got %d and %d" % [p.oscillators.size(), p.mods.size()]
 	if p.effects.back().type != "limiter":
 		return "the limiter is not last"
 	if _fx(p, "chorus").size() != 1:
 		return "Sparkly's and Crowd's choruses should merge into one"
+	if _fx(p, "crush").size() != 1 or _fx(p, "tape").size() != 1:
+		return "Filthy's and Lo-Fi's crushes, and every tape, should merge into one"
 	# Four knobs raise the resonance and the envelope's throw: both are held.
 	p = AKFlavor.build({silky_gritty = 1.0, woody_glassy = -1.0, shut_quack = 1.0, polite_farty = 1.0})
 	if not _near(p.filter.resonance, AKFlavor.MAX_RESONANCE) or not _near(_row(p, "env2", "cutoff").amount, AKFlavor.MAX_ENV_CUTOFF_OCT):
 		return "resonance %s, envelope throw %s" % [p.filter.resonance, _row(p, "env2", "cutoff").amount]
-	# Gritty and Glassy both send FM into the main oscillator.
-	p = AKFlavor.build({silky_gritty = 1.0, woody_glassy = 1.0})
-	var o: Dictionary = p.oscillators[0]
-	if (o.get("fm", []) as Array).size() != 1 or int(o.get("fm_from", 0)) < 1 or int(o.fm[0].from) == int(o.fm_from):
-		return "Gritty's noise and Glassy's bell should be two modulators: %s" % str(o)
 	# Rows with the same source and destination merge, amounts added.
 	p = AKFlavor.build({solo_crowd = 1.0, polite_farty = 1.0, steady_wonky = 1.0})
-	if not _near(_row(p, "random", "pitch").amount, 0.12 + 0.3 + 0.4):
-		return "random -> pitch should add up to 0.82, got %s" % _row(p, "random", "pitch").amount
+	if not _near(_row(p, "random", "pitch").amount, 0.12 + 0.3 + 0.25):
+		return "random -> pitch should add up to 0.67, got %s" % _row(p, "random", "pitch").amount
+	# Gritty's, Wonky's and Lo-Fi's tapes are one machine; drift adds up.
+	p = AKFlavor.build({silky_gritty = 1.0, steady_wonky = 1.0, lofi = true, solo_crowd = 1.0})
+	var t: Dictionary = _fx(p, "tape")[0]
+	if _fx(p, "tape").size() != 1 or not _near(t.drive_db, 20.0) or not _near(t.wow, 1.0) or not _near(t.hf_hz, 5500.0) or not _near(p.drift.cents, 46.0):
+		return "one shared tape: %s, drift %s" % [str(t), str(p.drift)]
+	# The heavy effects are budgeted: two at most, on every body, whatever is up.
+	for b: Dictionary in AKFlavor.BODIES:
+		var cases: Array = [_all_up(), {dry_drenched = 0.45, still_swirl = 1.0, silky_gritty = 1.0}]
+		for seed in 60:
+			cases.append(AKFlavor.randomise(seed, b.id))
+		for c: Dictionary in cases:
+			c.body = b.id
+			var q := AKFlavor.build(c)
+			if q.oscillators.size() > AKPatch.MAX_OSC or q.mods.size() > AKPatch.MAX_MODS or q.lfos.size() + 2 > AKPatch.MAX_LFO:
+				return "%s: %d oscillators, %d rows, %d LFOs" % [str(c), q.oscillators.size(), q.mods.size(), q.lfos.size() + 2]
+			var heavy := 0
+			for e: Dictionary in q.effects:
+				if String(e.type) in ["tape", "rotary", "spring", "granular"]:
+					heavy += 1
+			if heavy > 2:
+				return "%s runs %d heavy effects" % [str(c), heavy]
+			if q.effects.back().type != "limiter":
+				return "%s: the limiter is not last" % str(c)
+	p = AKFlavor.build({dry_drenched = 0.45, still_swirl = 1.0, silky_gritty = 1.0})
+	if not _fx(p, "spring").is_empty() or _fx(p, "reverb")[0].mix <= AKFlavor.build({dry_drenched = 0.45}).effects.filter(
+			func(e: Dictionary) -> bool: return e.type == "reverb")[0].mix:
+		return "with a tape and a rotary running, the spring should give way to the room"
 	# Lean's single voice gives way to Crowd.
 	if AKFlavor.build({lean_beefy = -1.0, solo_crowd = 1.0}).unison != 7:
 		return "Crowd should set the voice count over Lean"
@@ -224,11 +320,14 @@ func test_combinations_stay_inside_the_engine() -> String:
 
 func test_each_lfo_control_has_its_own_lfo() -> String:
 	var p := AKFlavor.build({solo_crowd = -1.0, still_swirl = 1.0, polite_farty = 1.0, steady_wonky = 1.0, pump = true})
-	for pair in [["lfo1", "pitch"], ["lfo2", "pan"], ["lfo3", "amp"], ["lfo4", "pitch"], ["lfo5", "amp"]]:
+	for pair in [["lfo1", "pitch"], ["lfo2", "pan"], ["lfo3", "amp"], ["lfo5", "amp"]]:
 		if _row(p, pair[0], pair[1]).is_empty():
 			return "no %s -> %s row" % pair
-	if not _near(p.lfo1.rate_hz, 5.5) or not _near(p.lfo2.rate_hz, 3.5) or p.lfos[1].shape != "smooth":
+	if not _near(p.lfo1.rate_hz, 5.5) or not _near(p.lfo2.rate_hz, 3.5) or p.lfos[0].shape != "saw":
 		return "LFO settings: %s, %s, %s" % [str(p.lfo1), str(p.lfo2), str(p.lfos)]
+	# Wonky drifts the oscillators rather than using an LFO (lfo4 is free).
+	if p.drift.is_empty() or _row(p, "lfo4", "pitch").size() > 0:
+		return "Wonky should drift, not use lfo4"
 	return ""
 
 
@@ -319,6 +418,18 @@ func test_level_sets_one_fixed_gain() -> String:
 		return "levelling twice stacked gain stages"
 	if AKFlavor.is_stale(p) or not _near(p.get_meta(AKFlavor.META_KEY).level_gain_db, g, 1e-3):
 		return "levelling should refresh the stored fingerprint and gain"
+	return ""
+
+
+## Save's levelling holds on the rebuilt knobs: full tilt (quiet on average, its
+## dirt's offset taken off) comes up into the window.
+func test_level_brings_full_tilt_into_the_window() -> String:
+	var p := AKFlavor.build(_all_up())
+	var g := AKFlavor.level(p)
+	var m := AKFlavor.measure(p)
+	var got := float(m.lufs) + g
+	if got < AKFlavor.base_lufs() - AKFlavor.LOUDNESS_WINDOW - 0.5 and float(m.peak_db) + g < AKFlavor.CEILING_DB - 0.5:
+		return "full tilt levelled to %.1f LUFS (base %.1f), peak %.1f dB, with headroom left" % [got, AKFlavor.base_lufs(), float(m.peak_db) + g]
 	return ""
 
 

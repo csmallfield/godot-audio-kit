@@ -17,6 +17,14 @@ Every move rebuilds the same patch in place, the way an edit on the Synth page d
 
 When Stiff ↔ Slinky leaves zero the sound plays one note at a time, and a note by the keyboard says so.
 
+## What the knobs are made of
+
+Flavor v2 (`docs/plans/flavor-v2.md`) rebuilt the knobs on the expanded engine, keeping their names and character: Woody ↔ Glassy strikes real `modal` materials (a wooden bar; glass, then a bell), Silky ↔ Gritty adds an exciter's air or saturated tape, Clean ↔ Filthy goes saturation, a lopsided `chow` fuzz with growl, then a wavefold and crush, Still ↔ Swirl is a string ensemble and then a rotary speaker spinning up, Steady ↔ Wonky drifts every oscillator on its own and adds tape wow and flutter at the top, Dry ↔ Drenched passes a spring on the way to Galactic's vast space, Sparkly's ting is a struck partial and its shimmer a frequency-shifted echo, Quack adds a mouth (a formant filter saying "wow"), and Lo-Fi is a worn tape before the crush. The plan records every value and why.
+
+- **One tape.** Gritty, Wonky and Lo-Fi share one tape machine; their amounts add up.
+- **Stages.** The knobs' own effects run in a fixed order, whichever knob added them: dirt, then movement, then shimmer, then polish. After the dirt, a 20 Hz high-pass takes off the offset lopsided distortion leaves.
+- **A budget for heavy effects.** Of tape, rotary and spring at most two run at once: when Gritty, Wonky or Lo-Fi (tape) and Swirl past 0.4 (rotary) are both in, Drenched's spring gives way to more room reverb.
+
 ## Saving and reopening
 
 **Save** writes `res://audio/patches/<name>.tres`. The control positions are stored in the patch (as metadata), so choosing it from the page's menu puts every knob back.

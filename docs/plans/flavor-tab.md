@@ -1,5 +1,7 @@
 # Flavor tab: plan
 
+Flavor v2 (`docs/plans/flavor-v2.md`) adds bodies and rebuilt most knobs on the expanded engine; the Controls table below describes v1, and v2's values and reasons are in that plan.
+
 The live, commentable version of this plan, with every control's tuning history and measurements, is the doc "Audio Kit: Flavor Tab" (https://claude.ai/artifact/FNwRnMQCohfwEGmnPYncq4; its title still reads "Vibe Tab"). This file is the in-repo summary that work on the Flavor tab follows; if the two disagree, ask.
 
 ## Goal and principles

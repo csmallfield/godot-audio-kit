@@ -761,13 +761,13 @@ Set four knobs, playing low notes after each one:
 3. **Pluck ↔ Bloom** (3) down to about **−0.30**, so each note starts with a snap and settles quickly.
 4. **Shut ↔ Quack** (4) up to about **0.90**. This is a wah pedal rocked on every note: play a few and you'll hear each one go "wow". Play harder (click lower on a key, or raise **Velocity**) and it opens further.
 
-Knobs add up. Murky closed the filter and Quack throws it open on each note, so together they give a bigger sweep than Quack alone. Try turning Murky ↔ Sparkly the other way, up toward Sparkly: the quack mostly disappears, because the filter is already open.
+Knobs add up. Murky closed the filter and Quack throws it open on each note, so together they give a bigger sweep than Quack alone. Try turning Murky ↔ Sparkly the other way, up toward Sparkly: the wah mostly disappears, because the filter is already open (Quack's "mouth" still says its vowel).
 
 ### Step 3: add dirt, glide and a pump
 
 ![Filthy and Slinky turned up, Pump ticked](images/flavor_dirt.png)
 
-1. Turn **Clean ↔ Filthy** (1) up to about **0.40**. It adds dirt in stages: saturation first, then a growl, and near the top a digital crush that falls apart. At 0.40 you have the saturation and the start of the growl.
+1. Turn **Clean ↔ Filthy** (1) up to about **0.40**. It adds dirt in stages: saturation first, then a lopsided fuzz with a growl, and near the top it folds over and crushes. At 0.40 you have the saturation and the start of the fuzz.
 2. Turn **Stiff ↔ Slinky** (2) up to about **0.25**. The sound now plays **one note at a time** and slides from each note to the next. A reminder appears beside the keyboard controls (4), because chords stop working while this knob is up. Play a line with big jumps to hear the slides.
 3. Tick **Pump** (3). The level ducks on every beat and swells back, like a bass ducking under a kick drum. Hold a note to hear it breathe.
 
@@ -854,6 +854,8 @@ Knobs take −1 to 1 (two-way) or 0 to 1 (add); switches take `true` or `false`;
 ### Behind the knobs: what each one changes
 
 Every knob is a recipe. Turning it moves a handful of the patch's settings together, each by its own amount, and that's all it does: there is no hidden processing. This section lists each recipe, using the names you'll see if you click **Open in Synth**.
+
+> These tables describe Flavor's first version. Flavor v2 rebuilt Woody ↔ Glassy, Silky ↔ Gritty, Clean ↔ Filthy, Still ↔ Swirl, Steady ↔ Wonky, Dry ↔ Drenched, Murky ↔ Sparkly, Shut ↔ Quack, Solo ↔ Crowd and Lo-Fi on newer engine features; until this section is rewritten, their v2 recipes are in `docs/plans/flavor-v2.md` ("Built: step 2").
 
 **How to read the tables.** Each row is one setting, with its value when the knob is fully down, at rest, and fully up. In between, a setting moves in a straight line from its rest value to its end value unless the notes say otherwise. "–" means the knob leaves that setting alone at that end, and "absent" means the oscillator, effect or modulation row doesn't exist there.
 
