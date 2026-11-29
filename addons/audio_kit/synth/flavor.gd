@@ -4,9 +4,9 @@
 ##
 ##   var patch := AKFlavor.build({lean_beefy = 0.6, shut_quack = 1.0, pump = true})
 ##
-## Fourteen knobs and five switches (KNOBS, SWITCHES) sculpt one neutral base
-## sound into an ordinary AKPatch: oscillators, filter, envelopes, LFOs, matrix
-## rows and effects, ending in a limiter. Eight knobs are two-way (-1 .. 1, 0 is
+## Fourteen knobs and five switches (KNOBS, SWITCHES) sculpt a starting sound,
+## the body (BODIES), into an ordinary AKPatch: oscillators, filter, envelopes,
+## LFOs, matrix rows and effects, ending in a limiter. Eight knobs are two-way (-1 .. 1, 0 is
 ## the base); six only add (0 .. 1). A knob moves many settings at once, and
 ## knobs that move the same setting add up. The values at each end were tuned by
 ## ear, one control at a time: docs/plans/flavor-tab.md records them and why.
@@ -50,6 +50,15 @@ const KNOBS: Array[Dictionary] = [
 	{id = "stiff_slinky", low = "Stiff", high = "Slinky", two_way = false,
 		hint = "One note at a time, gliding from each note to the next."},
 ]
+## The bodies: the starting sound every knob acts on, chosen from the page's
+## toolbar. Each builds its own base state and declares its knob map: which of
+## its settings the knobs' shared handles move (see _move), so a knob means the
+## same thing on every body ("brighter", "more weight") whatever is underneath.
+const BODIES: Array[Dictionary] = [
+	{id = "analogue", name = "Analogue",
+		hint = "A warm two-oscillator synth with a sub and a ladder filter: the neutral start."},
+]
+const DEFAULT_BODY := "analogue"
 ## The switches, in display order.
 const SWITCHES: Array[Dictionary] = [
 	{id = "bounce", name = "Bounce", hint = "Held keys play one at a time, climbing two octaves in sixteenth notes."},
@@ -60,7 +69,7 @@ const SWITCHES: Array[Dictionary] = [
 ]
 ## Where the settings are kept on a patch (Resource metadata, saved in its .tres).
 const META_KEY := &"flavor"
-const META_VERSION := 1
+const META_VERSION := 2
 ## The limiter that ends every Flavor patch.
 const CEILING_DB := -1.0
 ## `level` leaves a patch alone within this many LU of the base sound.
@@ -72,9 +81,9 @@ const MAX_ENV_CUTOFF_OCT := 5.0
 static var _base_lufs := NAN
 
 
-## Every control at rest: the base sound.
+## Every control at rest: the base sound (of the default body).
 static func defaults() -> Dictionary:
-	var d := {}
+	var d := {body = DEFAULT_BODY}
 	for k: Dictionary in KNOBS:
 		d[k.id] = 0.0
 	for sw: Dictionary in SWITCHES:
@@ -82,9 +91,12 @@ static func defaults() -> Dictionary:
 	return d
 
 
-## `settings` with every control present and in range (unknown keys dropped).
+## `settings` with every control present and in range (unknown keys dropped,
+## an unknown body read as the default).
 static func clean(settings: Dictionary) -> Dictionary:
 	var d := defaults()
+	if has_body(String(settings.get("body", ""))):
+		d.body = String(settings.body)
 	for k: Dictionary in KNOBS:
 		if settings.has(k.id):
 			d[k.id] = clampf(float(settings[k.id]), -1.0 if k.two_way else 0.0, 1.0)
@@ -95,12 +107,20 @@ static func clean(settings: Dictionary) -> Dictionary:
 	return d
 
 
-## The patch for `settings` ({knob id: -1 .. 1 or 0 .. 1, switch id: bool}; missing
-## controls are at rest). Controls apply in a fixed order, so the result does not
-## depend on the order of the keys.
+## True when `id` names a body in BODIES.
+static func has_body(id: String) -> bool:
+	for b: Dictionary in BODIES:
+		if b.id == id:
+			return true
+	return false
+
+
+## The patch for `settings` ({body: id, knob id: -1 .. 1 or 0 .. 1, switch id:
+## bool}; missing controls are at rest, a missing body is the default). Controls
+## apply in a fixed order, so the result does not depend on the order of the keys.
 static func build(settings: Dictionary = {}) -> AKPatch:
 	var v := clean(settings)
-	var s := _base()
+	var s := _body(v.body)
 	s.minor = v.minor
 	_lean_beefy(s, v.lean_beefy)
 	_silky_gritty(s, v.silky_gritty)
@@ -224,12 +244,13 @@ static func level(patch: AKPatch) -> float:
 	return g
 
 
-## New settings from scratch: most knobs near rest, a few pushed far, and now
-## and then a switch.
-static func randomise(seed: int) -> Dictionary:
+## New settings from scratch on `body`: most knobs near rest, a few pushed far,
+## and now and then a switch.
+static func randomise(seed: int, body := DEFAULT_BODY) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var d := defaults()
+	d.body = body if has_body(body) else DEFAULT_BODY
 	for k: Dictionary in KNOBS:
 		var x := rng.randfn(0.0, 0.12)
 		d[k.id] = clampf(x if k.two_way else absf(x) - 0.08, -1.0 if k.two_way else 0.0, 1.0)
@@ -262,10 +283,45 @@ static func mutate(settings: Dictionary, seed: int, amount := 0.15) -> Dictionar
 	return d
 
 
-# --- the base sound -------------------------------------------------------
+# --- the bodies -------------------------------------------------------------
+#
+# A body is a base state: the keys every knob function reads and adds to (osc,
+# filter, the envelopes, mods, the effects' slots ...), plus its knob map. The
+# map names the settings behind the handles knobs share, as paths into the
+# state; a handle a body leaves out is one the knobs leave alone on it.
+#
+#   tone        the main voice's colour, 0 round .. 1 bright and square
+#               (Silky/Gritty, Woody/Glassy, Murky/Sparkly, Polite/Farty)
+#   sub         the weight beneath the note (Lean/Beefy)
+#   bite        how far the filter envelope opens (env2 -> cutoff)
+#   key_track   how far the filter follows the key
+#   vel_track   how far the filter follows velocity
+#
+# `voice` is the main oscillator's index (what FM is sent into), and `chord`
+# the oscillator Note/Chord's added notes copy (taking the main voice's tone).
 
-static func _base() -> Dictionary:
+static func _body(id: String) -> Dictionary:
+	match id:
+		_:
+			return _analogue()
+
+
+static func _move(s: Dictionary, handle: String, amount: float) -> void:
+	var path: Array = s.map.get(handle, [])
+	if path.is_empty():
+		return
+	var at: Variant = s
+	for i in path.size() - 1:
+		at = at[path[i]]
+	at[path.back()] = float(at[path.back()]) + amount
+
+
+static func _analogue() -> Dictionary:
 	return {
+		map = {tone = ["osc", 0, "position"], sub = ["osc", 1, "level"], bite = ["mods", 0, "amount"],
+			key_track = ["mods", 1, "amount"], vel_track = ["mods", 2, "amount"]},
+		voice = 0,
+		chord = {shape = "morph", position = 0.55},
 		osc = [
 			{shape = "morph", position = 0.55, level = 0.6},
 			{shape = "sine", semitones = -12.0, level = 0.25},
@@ -298,7 +354,7 @@ static func _base() -> Dictionary:
 static func _lean_beefy(s: Dictionary, k: float) -> void:
 	var u := maxf(k, 0.0)
 	var d := maxf(-k, 0.0)
-	s.osc[1].level += 0.35 * u - 0.25 * d
+	_move(s, "sub", 0.35 * u - 0.25 * d)
 	if u > 0.0:
 		s.osc.append({shape = "square", semitones = -12.0, level = 0.6 * u})
 	s.eq.low_hz += 100.0 * u + 550.0 * d
@@ -320,7 +376,7 @@ static func _lean_beefy(s: Dictionary, k: float) -> void:
 static func _silky_gritty(s: Dictionary, k: float) -> void:
 	var u := maxf(k, 0.0)
 	var d := maxf(-k, 0.0)
-	s.osc[0].position += 0.17 * u - 0.19 * d
+	_move(s, "tone", 0.17 * u - 0.19 * d)
 	if d > 0.0:
 		# Sheen: pure tones one and two octaves up.
 		s.osc.append({shape = "sine", semitones = 12.0, level = 0.3 * d})
@@ -329,12 +385,12 @@ static func _silky_gritty(s: Dictionary, k: float) -> void:
 		# Roughness at the source: noise bending the main oscillator's phase, and a
 		# hard-synced overtone. (Ladder drive and oscillator feedback dull the tone.)
 		s.osc.append({shape = "noise", level = 0.0})
-		s.osc[0].fm = [{from = s.osc.size(), index = 0.8 * u}]
-		s.osc.append({shape = "saw", semitones = 19.0, sync_to = 1, level = 0.35 * u})
+		s.osc[s.voice].fm = [{from = s.osc.size(), index = 0.8 * u}]
+		s.osc.append({shape = "saw", semitones = 19.0, sync_to = s.voice + 1, level = 0.35 * u})
 	s.filter.drive += 1.8 * u - 0.6 * d
 	s.filter.resonance += 0.25 * u - 0.15 * d
 	s.cutoff_oct += 1.0 * u + 0.5 * d
-	s.mods[0].amount += 0.5 * u - 0.7 * d
+	_move(s, "bite", 0.5 * u - 0.7 * d)
 	s.sat.mix -= 0.4 * d
 	s.eq.high_db += 6.0 * d
 	s.amp_env.attack_s += 0.025 * d
@@ -344,16 +400,16 @@ static func _silky_gritty(s: Dictionary, k: float) -> void:
 static func _woody_glassy(s: Dictionary, k: float) -> void:
 	var u := maxf(k, 0.0)
 	var d := maxf(-k, 0.0)
-	s.osc[0].position += 0.35 * d - 0.40 * u
+	_move(s, "tone", 0.35 * d - 0.40 * u)
 	if u > 0.0:
 		# A bell: FM from 3.5 times the note, brightest at the strike.
 		s.osc.append({shape = "sine", ratio = 3.5, level = 0.0})
-		s.osc[0].fm_from = s.osc.size()
-		s.osc[0].fm_index = 1.2 * u
-		s.mods.append({source = "env2", dest = "osc1.fm", amount = 2.5 * u})
+		s.osc[s.voice].fm_from = s.osc.size()
+		s.osc[s.voice].fm_index = 1.2 * u
+		s.mods.append({source = "env2", dest = "osc%d.fm" % (s.voice + 1), amount = 2.5 * u})
 	s.cutoff_oct += 1.5 * u - 1.0 * d
 	s.filter.resonance += 0.15 * d - 0.10 * u
-	s.mods[0].amount += 1.5 * d
+	_move(s, "bite", 1.5 * d)
 	s.env2.decay_s += -0.27 * d + 0.4 * u
 	s.env2.sustain += -0.15 * d
 	s.amp_env.decay_s += -0.25 * d + 1.0 * u
@@ -370,10 +426,10 @@ static func _murky_sparkly(s: Dictionary, k: float) -> void:
 	var u := maxf(k, 0.0)
 	var d := maxf(-k, 0.0)
 	s.cutoff_oct += 2.5 * u - 3.0 * d
-	s.mods[0].amount += -0.7 * d
-	s.mods[1].amount += 0.6 * u - 0.4 * d
-	s.mods[2].amount += 0.5 * u - 0.3 * d
-	s.osc[0].position += 0.10 * u
+	_move(s, "bite", -0.7 * d)
+	_move(s, "key_track", 0.6 * u - 0.4 * d)
+	_move(s, "vel_track", 0.5 * u - 0.3 * d)
+	_move(s, "tone", 0.10 * u)
 	if u > 0.0:
 		# Shimmer: beating upper octaves, a ting three octaves up on every note
 		# (env3), chorus, and an octave-up copy into a slightly larger reverb.
@@ -404,7 +460,7 @@ static func _pluck_bloom(s: Dictionary, k: float) -> void:
 	s.env2.decay_s += -0.23 * d
 	s.env2.sustain += 0.85 * u - 0.15 * d
 	s.env2.release_s += 1.0 * u
-	s.mods[0].amount += 0.5 * u + 2.0 * d
+	_move(s, "bite", 0.5 * u + 2.0 * d)
 	s.cutoff_oct += -1.0 * u
 	s.gain_db += -0.5 * u + 3.5 * d
 
@@ -455,8 +511,8 @@ static func _shut_quack(s: Dictionary, k: float) -> void:
 	var d := maxf(-k, 0.0)
 	s.cutoff_oct += -2.0 * u - 2.0 * d
 	s.filter.resonance += 0.55 * u + 0.40 * d
-	s.mods[0].amount += 4.0 * u - 1.0 * d
-	s.mods[2].amount += 1.5 * u - 0.5 * d
+	_move(s, "bite", 4.0 * u - 1.0 * d)
+	_move(s, "vel_track", 1.5 * u - 0.5 * d)
 	s.env2.attack_s += 0.04 * u
 	s.env2.decay_s += -0.13 * u
 	s.env2.sustain += -0.15 * u
@@ -507,12 +563,22 @@ static func _note_chord(s: Dictionary, u: float) -> void:
 	var t2 := clampf((u - 0.25) / 0.4, 0.0, 1.0)
 	var t3 := clampf((u - 0.6) / 0.4, 0.0, 1.0)
 	# `follow`: these take the main oscillator's final shape.
-	s.osc.append({shape = "morph", position = 0.55, semitones = 12.0, level = 0.6 * t1, follow = true})
+	s.osc.append(_chord_note(s, 12.0, 0.6 * t1))
 	if t2 > 0.0:
-		s.osc.append({shape = "morph", position = 0.55, semitones = 7.0, level = 0.6 * t2, follow = true})
+		s.osc.append(_chord_note(s, 7.0, 0.6 * t2))
 	if t3 > 0.0:
-		s.osc.append({shape = "morph", position = 0.55, semitones = 15.0 if s.minor else 16.0, level = 0.55 * t3, follow = true})
+		s.osc.append(_chord_note(s, 15.0 if s.minor else 16.0, 0.55 * t3))
 	s.gain_db += -4.5 * u
+
+
+# An added note: a copy of the body's chord oscillator, taking the main voice's
+# final tone (`follow`).
+static func _chord_note(s: Dictionary, semitones: float, level: float) -> Dictionary:
+	var o: Dictionary = (s.chord as Dictionary).duplicate(true)
+	o.semitones = semitones
+	o.level = level
+	o.follow = true
+	return o
 
 
 static func _polite_farty(s: Dictionary, u: float) -> void:
@@ -525,7 +591,7 @@ static func _polite_farty(s: Dictionary, u: float) -> void:
 	s.mods.append({source = "random", dest = "lfo3.rate", amount = 0.4 * u})
 	# Rasp: a square-leaning, brassy shape and a growl. (A narrow pulse carries a
 	# constant offset, which the growl turns into a sub-bass thump.)
-	s.osc[0].position += 0.4 * u
+	_move(s, "tone", 0.4 * u)
 	s.mid_fx.append({type = "growl", rate_hz = 28.0, depth = 0.7 * u, jitter = 0.8, mix = 0.6 * u})
 	# Squelch: a lower, more resonant filter for the flap to open.
 	s.cutoff_oct += -1.2 * u
@@ -597,7 +663,7 @@ static func _assemble(s: Dictionary) -> AKPatch:
 	var p := AKPatch.new()
 	# Silent oscillators stay, so the numbers FM and sync refer to never shift.
 	var oscs: Array[Dictionary] = []
-	var main_pos := clampf(float(s.osc[0].position), 0.0, 1.0)
+	var main_pos := clampf(float(s.osc[s.voice].get("position", 0.0)), 0.0, 1.0)
 	for o: Dictionary in s.osc:
 		o.level = clampf(float(o.level), 0.0, 1.0)
 		if o.has("position"):

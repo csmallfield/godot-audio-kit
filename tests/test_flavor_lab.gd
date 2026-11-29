@@ -63,6 +63,12 @@ func test_page_has_every_control() -> String:
 		err = "the page should start on the base sound"
 	if err == "" and lab.router.patch != lab.patch:
 		err = "the keyboard does not play the page's patch"
+	# The Body drop-down: one entry per body, beside the name, on the default.
+	if err == "" and (lab._body == null or lab._body.item_count != AKFlavor.BODIES.size() or lab._body.selected != 0
+			or lab._body.get_parent() != lab._name.get_parent() or lab._body.get_index() != lab._name.get_index() + 2):
+		err = "the Body drop-down should sit beside the name with every body"
+	if err == "" and lab.settings.body != AKFlavor.DEFAULT_BODY:
+		err = "the page should start on the default body"
 	_done(lab)
 	return err
 
@@ -93,6 +99,29 @@ func test_controls_rebuild_the_same_patch() -> String:
 		(lab.switches["wide"] as CheckBox).button_pressed = true
 		if not lab.settings.wide or not _near(p.spread, 1.0):
 			err = "ticking a switch did not reach the patch"
+	_done(lab)
+	return err
+
+
+func test_body_choice() -> String:
+	var lab := _lab()
+	var err := ""
+	lab.set_knob("lean_beefy", 0.6)
+	lab.set_body("kazoo")
+	if lab.settings.body != AKFlavor.DEFAULT_BODY:
+		err = "an unknown body should be ignored"
+	for i in AKFlavor.BODIES.size():
+		var id: String = AKFlavor.BODIES[i].id
+		lab.set_body(id)
+		if err == "" and (lab.settings.body != id or lab._body.selected != i or not _near(lab.settings.lean_beefy, 0.6)
+				or AKFlavor.fingerprint(lab.patch) != AKFlavor.fingerprint(AKFlavor.build({body = id, lean_beefy = 0.6}))):
+			err = "choosing %s should rebuild the sound on it and keep the knobs" % id
+		lab.reset()
+		if err == "" and (lab.settings.body != id or not _near(lab.settings.lean_beefy, 0.0)):
+			err = "reset should put the knobs at rest and keep the body"
+		lab.randomise()
+		if err == "" and lab.settings.body != id:
+			err = "randomise should keep the body"
 	_done(lab)
 	return err
 
@@ -146,6 +175,10 @@ func test_undo_reset_randomise_mutate() -> String:
 		lab.reset()
 		if err == "" and lab.settings != AKFlavor.defaults():
 			err = "reset should put every control at rest"
+		if err == "":
+			lab.set_settings({body = AKFlavor.DEFAULT_BODY, bounce = true})
+			if lab._body.selected != 0:
+				err = "set_settings should show the body in the drop-down"
 	_done(lab)
 	return err
 
@@ -164,6 +197,7 @@ func test_save_open_and_stale_notice() -> String:
 	if err == "" and not lab.open_flavor(path):
 		err = "could not reopen the saved sound"
 	if err == "" and (not _near(lab.settings.woody_glassy, 1.0) or not _near(lab.settings.dry_drenched, 0.4) or not lab.settings.lofi
+			or lab.settings.body != AKFlavor.DEFAULT_BODY
 			or not _near((lab.knobs["woody_glassy"] as AKKnob).value, 1.0) or lab._notice.visible):
 		err = "the controls did not return to the saved positions"
 	if err == "" and not lab._saved_paths.has(path):

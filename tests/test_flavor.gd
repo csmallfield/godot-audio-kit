@@ -57,6 +57,39 @@ func test_base_sound() -> String:
 	return ""
 
 
+func test_bodies_and_their_knob_maps() -> String:
+	if AKFlavor.BODIES.is_empty() or AKFlavor.BODIES[0].id != AKFlavor.DEFAULT_BODY:
+		return "the default body should be the first in BODIES"
+	if AKFlavor.defaults().body != AKFlavor.DEFAULT_BODY or AKFlavor.DEFAULT_BODY != "analogue":
+		return "the defaults should be on the analogue body"
+	if AKFlavor.clean({body = "kazoo"}).body != AKFlavor.DEFAULT_BODY or not AKFlavor.has_body("analogue") or AKFlavor.has_body("kazoo"):
+		return "an unknown body should read as the default"
+	if AKFlavor.fingerprint(AKFlavor.build({body = "analogue"})) != AKFlavor.fingerprint(AKFlavor.build()):
+		return "the analogue body is not the base sound"
+	for b: Dictionary in AKFlavor.BODIES:
+		if String(b.get("name", "")) == "" or String(b.get("hint", "")) == "":
+			return "body %s needs a name and a hint" % b.id
+		# Every handle a body maps must lead to a number in its base state.
+		var st: Dictionary = AKFlavor._body(b.id)
+		for handle: String in st.map:
+			var at: Variant = st
+			for key: Variant in st.map[handle]:
+				if not ((at is Dictionary and (at as Dictionary).has(key)) or (at is Array and int(key) < (at as Array).size())):
+					return "%s's %s handle leads nowhere: %s" % [b.id, handle, str(st.map[handle])]
+				at = at[key]
+			if not (at is float or at is int):
+				return "%s's %s handle is not a number" % [b.id, handle]
+		if int(st.voice) < 0 or int(st.voice) >= (st.osc as Array).size() or not (st.chord is Dictionary):
+			return "%s's main voice or chord oscillator" % b.id
+		# The body travels with the settings, under the new version.
+		var p := AKFlavor.build({body = b.id, lean_beefy = 0.3})
+		if AKFlavor.settings_of(p).body != b.id or int(p.get_meta(AKFlavor.META_KEY).version) != 2:
+			return "%s: stored %s" % [b.id, str(p.get_meta(AKFlavor.META_KEY))]
+		if AKFlavor.randomise(5, b.id).body != b.id or AKFlavor.mutate({body = b.id}, 5).body != b.id:
+			return "randomise and mutate should keep the body %s" % b.id
+	return ""
+
+
 func test_missing_and_out_of_range_settings() -> String:
 	var base := AKFlavor.fingerprint(AKFlavor.build())
 	if AKFlavor.fingerprint(AKFlavor.build(AKFlavor.defaults())) != base:

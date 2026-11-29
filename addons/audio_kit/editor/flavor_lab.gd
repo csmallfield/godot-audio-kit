@@ -2,8 +2,9 @@
 ## The Sound Lab's Flavor page: a synth patch from a few knobs named for what
 ## you hear (AKFlavor; docs/plans/flavor-tab.md).
 ##
-##   Toolbar    name the sound, Randomise, Mutate (with how far), Undo, Reset,
-##              Save, open one you saved, and Open in Synth to fine-tune it
+##   Toolbar    name the sound, its body (the starting sound the knobs act
+##              on), Randomise, Mutate (with how far), Undo, Reset, Save,
+##              open one you saved, and Open in Synth to fine-tune it
 ##   Two-way    eight knobs that rest in the middle and turn either way
 ##   Add        six knobs that rest at zero and only turn up, and the switches
 ##   Play       the scope, a light when the limiter acts, and the keyboard:
@@ -56,6 +57,7 @@ var level_gain_db := 0.0
 
 var _status: Label
 var _name: LineEdit
+var _body: OptionButton
 var _saved: OptionButton
 var _saved_paths: Array = []
 var _amount: HSlider
@@ -130,6 +132,17 @@ func set_knob(id: String, value: float) -> void:
 	_changed()
 
 
+## Choose the body, the starting sound every knob acts on (an id in
+## AKFlavor.BODIES). The knobs stay where they are.
+func set_body(id: String) -> void:
+	if not AKFlavor.has_body(id) or settings.get("body", "") == id:
+		return
+	settings.body = id
+	_show_body()
+	_changed()
+	_settle_due = 0.0
+
+
 func set_switch(id: String, on: bool) -> void:
 	if not switches.has(id):
 		return
@@ -148,6 +161,7 @@ func set_settings(d: Dictionary) -> void:
 		(knobs[id] as AKKnob).value = settings[id]
 	for id: String in switches:
 		(switches[id] as CheckBox).button_pressed = settings[id]
+	_show_body()
 	_quiet = false
 	_pickup.clear()
 	_changed()
@@ -176,7 +190,7 @@ func level_now() -> float:
 ## A new sound from scratch.
 func randomise() -> void:
 	_seed += 1
-	set_settings(AKFlavor.randomise(_seed))
+	set_settings(AKFlavor.randomise(_seed, settings.body))
 	settle()
 	_say("Randomised. Undo steps back.")
 
@@ -201,9 +215,11 @@ func undo() -> bool:
 	return true
 
 
-## Every control to rest: the base sound.
+## Every control to rest: the body's base sound (the body stays).
 func reset() -> void:
-	set_settings(AKFlavor.defaults())
+	var d := AKFlavor.defaults()
+	d.body = settings.body
+	set_settings(d)
 	settle()
 	_say("Reset to the base sound.")
 
@@ -397,6 +413,15 @@ func _update_scope() -> void:
 		_limit_t = 0.3
 
 
+func _show_body() -> void:
+	if _body == null:
+		return
+	for i in AKFlavor.BODIES.size():
+		if AKFlavor.BODIES[i].id == settings.body:
+			_body.select(i)
+			_body.tooltip_text = "Body: the starting sound every knob acts on.\n%s" % AKFlavor.BODIES[i].hint
+
+
 func _knob_title(id: String) -> String:
 	for k: Dictionary in AKFlavor.KNOBS:
 		if k.id == id:
@@ -455,6 +480,18 @@ func _build() -> void:
 	_name.custom_minimum_size = AKUiScale.px(150, 0)
 	_name.tooltip_text = "The sound's name: Save writes res://audio/patches/<name>.tres"
 	bar.add_child(_name)
+	var bl := Label.new()
+	bl.text = "Body"
+	bl.modulate = Color(1, 1, 1, 0.6)
+	bar.add_child(bl)
+	_body = OptionButton.new()
+	for b: Dictionary in AKFlavor.BODIES:
+		_body.add_item(b.name)
+	_body.item_selected.connect(func(i: int) -> void:
+		if not _quiet:
+			set_body(AKFlavor.BODIES[i].id))
+	bar.add_child(_body)
+	_show_body()
 	_button(bar, "Randomise", randomise).tooltip_text = "A new sound from scratch: most knobs near rest, a few pushed far"
 	_button(bar, "Mutate", mutate).tooltip_text = "A near neighbour of this sound"
 	_amount = HSlider.new()
@@ -467,7 +504,7 @@ func _build() -> void:
 	_amount.tooltip_text = "How far Mutate moves the knobs"
 	bar.add_child(_amount)
 	_button(bar, "Undo", func() -> void: undo()).tooltip_text = "Back to the sound before the last change"
-	_button(bar, "Reset", reset).tooltip_text = "Every control to rest: the base sound"
+	_button(bar, "Reset", reset).tooltip_text = "Every control to rest: the body's base sound"
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(gap)

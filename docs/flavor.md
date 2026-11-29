@@ -10,7 +10,7 @@ A step-by-step walk-through, with what each knob changes inside the patch, is tu
 - **Add knobs** (lower row) rest at zero and only turn up.
 - **Switches** are beside the add knobs. Minor is greyed out until Note ↔ Chord is past 0.6, where the third it changes comes in.
 - **Knobs:** drag up or right to turn one up (Shift for fine steps), roll the wheel, or use the arrow keys. Double-click returns a knob to rest. Hover for what it does.
-- **Toolbar:** name the sound; **Randomise** (a new sound: most knobs near rest, a few pushed far); **Mutate** (a near neighbour; the slider sets how far); **Undo**; **Reset** (the base sound); a menu of sounds you saved; **Save**; **Open in Synth**.
+- **Toolbar:** name the sound; choose its **Body**, the starting sound every knob acts on (for now one, **Analogue**: a warm two-oscillator synth with a sub and a ladder filter; more come with Flavor v2, `docs/plans/flavor-v2.md`); **Randomise** (a new sound: most knobs near rest, a few pushed far); **Mutate** (a near neighbour; the slider sets how far); **Undo**; **Reset** (the body's base sound); a menu of sounds you saved; **Save**; **Open in Synth**.
 - **Play:** click the keyboard, use the computer keys (Z S X … / Q 2 W …), or tick **MIDI input** for a MIDI keyboard. The scope shows the output, and the **Limiter** light comes on when the sound reaches the limiter's ceiling.
 
 Every move rebuilds the same patch in place, the way an edit on the Synth page does, so the sound changes as you turn. Playing live needs the native core, as on the Synth page.
@@ -47,7 +47,7 @@ var edited := AKFlavor.is_stale(patch)      # changed since?
 var next := AKFlavor.mutate(settings, 42)   # a near neighbour
 ```
 
-`AKFlavor.KNOBS` and `AKFlavor.SWITCHES` list the controls. Knobs take −1 .. 1 (two-way) or 0 .. 1; switches take `true` or `false`; anything left out is at rest.
+`AKFlavor.KNOBS`, `AKFlavor.SWITCHES` and `AKFlavor.BODIES` list the controls and bodies. `body` takes a body's id (default `"analogue"`). Knobs take −1 .. 1 (two-way) or 0 .. 1; switches take `true` or `false`; anything left out is at rest.
 
 To hear a control's range without the editor:
 
