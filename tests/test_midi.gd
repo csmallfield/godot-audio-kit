@@ -499,11 +499,14 @@ func _rms(b: AKBuffer, a: int, z: int) -> float:
 	return sqrt(s / (z - a))
 
 
-## Live chokes fade as baked ones do: through AKHitMixer (what AKMidiRouter plays channel 10 with),
-## a closed hat cut into a ringing open hat fades it over AK.CHOKE_FADE_S with AK.cut's ramp, sample
-## for sample the bake's tail (live, the ramp starts at the cut; baked, it ends there), leaving no
-## step at the cut; and the router's channel 10 chokes through its mixer.
+## Live chokes fade as baked ones do: through AKHitStream (what AKMidiRouter plays channel 10
+## with), a closed hat cut into a ringing open hat fades it over AK.CHOKE_FADE_S with AK.cut's
+## ramp, sample for sample the bake's tail (live, the ramp starts at the cut; baked, it ends there),
+## leaving no step at the cut; and every hit starts at its scheduled sample (no added latency).
 func test_router_drum_choke_fades() -> String:
+	if not ClassDB.class_exists(&"AKHitStream"):
+		print("        (native core not built: skipped)")
+		return ""
 	var bank := AKGeneralMidi.default_bank()
 	var rec := func(note: int) -> AKRecipe:
 		var r: Variant = bank.drum_for(note).recipe
@@ -513,22 +516,29 @@ func test_router_drum_choke_fades() -> String:
 	var sr := open.sample_rate
 	var cut := roundi(0.1 * sr)
 	var fade := roundi(AK.CHOKE_FADE_S * sr)
-	var m := AKHitMixer.new()
-	m.sample_rate = sr
-	if m.fade_frames() != fade:
-		return "the live fade should be the bake's length (%d frames, got %d)" % [fade, m.fade_frames()]
-	m.play(open, 1.0, "hats")
-	var before := m.mix(cut)
-	m.play(closed, 1.0, "hats")
-	if m.active() != 2:
-		return "the choked hat should keep sounding while it fades (%d hits)" % m.active()
-	var after := m.mix(roundi(0.1 * sr))
-	if m.active() != 1:
-		return "the open hat should be gone after its fade (%d hits)" % m.active()
-	# The open hat's part after the cut: the mix less the closed hat alone.
+	var hs: Object = ClassDB.instantiate(&"AKHitStream")
+	hs.set(&"sample_rate", sr)
+	if hs.fade_frames() != fade:
+		return "the live fade should be the bake's length (%d frames, got %d)" % [fade, hs.fade_frames()]
+	var o_id: int = hs.add_buffer(open.l, open.r)
+	var c_id: int = hs.add_buffer(closed.l, closed.r)
+	hs.trigger(o_id, 1.0, 0.0, 1)
+	var before: PackedFloat32Array = hs.render_offline(cut)[0]
+	# No added delay: the open hat's first sample is the first sample played.
+	for k in cut:
+		if before[k] != open.l[k]:
+			return "the open hat should start at the scheduled sample (frame %d: %.6f, not %.6f)" % [k, before[k], open.l[k]]
+	hs.trigger(c_id, 1.0, 0.0, 1)
+	var after: PackedFloat32Array = hs.render_offline(10)[0]
+	if hs.voice_count() != 2:
+		return "the choked hat should keep sounding while it fades (%d hits)" % hs.voice_count()
+	after.append_array(hs.render_offline(roundi(0.1 * sr) - 10)[0])
+	if hs.voice_count() != 1:
+		return "the open hat should be gone after its fade (%d hits)" % hs.voice_count()
+	# The open hat's part after the cut: the mix less the closed hat alone (which starts at the cut).
 	var tail := PackedFloat32Array()
 	for i in after.size():
-		tail.append(after[i].x - (closed.l[i] if i < closed.frames() else 0.0))
+		tail.append(after[i] - (closed.l[i] if i < closed.frames() else 0.0))
 	# The bake's tail: the open hat cut where its fade ends.
 	var baked := open.duplicate_buffer()
 	AK.cut(baked, float(cut + fade) / sr)
@@ -536,37 +546,146 @@ func test_router_drum_choke_fades() -> String:
 	for k in fade:
 		worst = maxf(worst, absf(tail[k] - baked.l[cut + k]))
 	if worst > 1e-6:
-		return "the live fade should be the bake's ramp (differs by %.2e)" % worst
+		return "the live fade should be the bake's ramp (differs by %.9f)" % worst
 	var lvl := 0.0
 	for i in range(cut - roundi(0.01 * sr), cut):
-		lvl = maxf(lvl, absf(before[i].x))
+		lvl = maxf(lvl, absf(before[i]))
 	for k in range(fade, tail.size()):
 		if absf(tail[k]) > 1e-7:
-			return "the open hat should be silent after the fade (%.2e at %d)" % [tail[k], k]
+			return "the open hat should be silent after the fade (%.9f at %d)" % [tail[k], k]
 	# No step: the last faded sample (what a hard stop would drop to zero from) is tiny against the
 	# hat's level, and the fade's own steps are no bigger than the ringing hat's.
 	var ring_step := 0.0
 	for i in range(cut - roundi(0.01 * sr) + 1, cut):
-		ring_step = maxf(ring_step, absf(before[i].x - before[i - 1].x))
-	var step := absf(before[cut - 1].x - tail[0])
+		ring_step = maxf(ring_step, absf(before[i] - before[i - 1]))
+	var step := absf(before[cut - 1] - tail[0])
 	for k in range(1, fade + 1):
 		step = maxf(step, absf(tail[k] - tail[k - 1]))
 	if lvl <= 0.0 or absf(tail[fade - 1]) > 0.02 * lvl or step > ring_step * 1.05:
 		return "the choke should leave no step (last faded sample %.4f against the hat's %.4f; largest step %.4f, ringing %.4f)" % [tail[fade - 1], lvl, step, ring_step]
-	# The router: channel 10's closed hat chokes its open hat through its mixer.
-	var r := AKMidiRouter.new()
-	r.open_inputs = false
-	r.listen = false
-	r.omni = false
-	(Engine.get_main_loop() as SceneTree).root.add_child(r)
-	r.note_on(46, 0.8, 10)
-	r.note_on(42, 0.8, 10)
-	var n := r.drum_mixer.active()
-	r.drum_mixer.mix(fade)
-	var left := r.drum_mixer.active()
-	r.queue_free()
-	if n != 2 or left != 1:
-		return "the router's closed hat should fade out its open hat (%d hits after it, %d after the fade)" % [n, left]
+	print("        live choke tail vs bake: largest difference %s over %d frames; the open hat starts at frame 0" % [str(worst), fade])
+	return ""
+
+
+## AKHitStream schedules to the sample: a hit triggered `delay_s` ahead lands exactly there, across
+## mix blocks; pan turns the far side down (as AK's pan); a choke() with a delay fades from there.
+func test_hit_stream_delay_is_exact() -> String:
+	if not ClassDB.class_exists(&"AKHitStream"):
+		print("        (native core not built: skipped)")
+		return ""
+	var hs: Object = ClassDB.instantiate(&"AKHitStream")
+	hs.set(&"sample_rate", 48000)
+	var l := PackedFloat32Array()
+	l.resize(4000)
+	for i in l.size():
+		l[i] = 0.25 + 0.5 * float(i) / l.size()
+	var id: int = hs.add_buffer(l, l)
+	hs.render_offline(1000)  # the timeline moves on: delays count from the next mix
+	hs.trigger(id, 0.5, 0.5, 0, 0.0125)  # 600 frames ahead
+	var out: Array = hs.render_offline(300)
+	var more: Array = hs.render_offline(1700)
+	var ol: PackedFloat32Array = out[0] + more[0]
+	var orr: PackedFloat32Array = out[1] + more[1]
+	for i in 600:
+		if ol[i] != 0.0 or orr[i] != 0.0:
+			return "nothing should sound before the hit (frame %d: %.4f)" % [i, ol[i]]
+	for i in range(600, 2000):
+		var want := l[i - 600] * 0.5
+		if absf(ol[i] - want * 0.5) > 1e-7 or absf(orr[i] - want) > 1e-7:
+			return "the hit should land at frame 600, panned right (frame %d: %.5f %.5f, want %.5f %.5f)" % [i, ol[i], orr[i], want * 0.5, want]
+	# A delayed choke fades from its frame (group 3).
+	var hs2: Object = ClassDB.instantiate(&"AKHitStream")
+	var id2: int = hs2.add_buffer(l, l)
+	hs2.trigger(id2, 1.0, 0.0, 3)
+	hs2.choke(3, 0.01)  # frame 480
+	var c: PackedFloat32Array = hs2.render_offline(1000)[0]
+	var fade: int = hs2.fade_frames()
+	if c[479] != l[479] or absf(c[480] - l[480] * float(fade) / (fade + 1)) > 1e-7 or c[480 + fade - 1] == 0.0 or c[480 + fade] != 0.0:
+		return "a delayed choke should fade from its frame (%.5f %.5f %.5f %.5f)" % [c[479], c[480], c[480 + fade - 1], c[480 + fade]]
+	return ""
+
+
+## Past the voice limit the oldest ringing hit fades out over the choke fade (no click) while the
+## new one starts; the newest `voice_limit` hits keep sounding.
+func test_hit_stream_voice_limit_steals_oldest() -> String:
+	if not ClassDB.class_exists(&"AKHitStream"):
+		print("        (native core not built: skipped)")
+		return ""
+	var hs: Object = ClassDB.instantiate(&"AKHitStream")
+	hs.set(&"voice_limit", 4)
+	if hs.get(&"voice_limit") != 4:
+		return "the voice limit should be 4"
+	var l := PackedFloat32Array()
+	l.resize(20000)
+	l.fill(1.0)
+	var id: int = hs.add_buffer(l, l)
+	for k in 6:  # gains 1, 2, 4 ... 32, one frame apart
+		hs.trigger(id, float(1 << k), 0.0, 0, float(k) / 48000.0)
+	hs.render_offline(10)
+	if hs.voice_count() != 6:
+		return "two stolen hits should be fading beside the four (%d voices)" % hs.voice_count()
+	var fade: int = hs.fade_frames()
+	var out: PackedFloat32Array = hs.render_offline(fade)[0]
+	if hs.voice_count() != 4:
+		return "the stolen hits should be gone after the fade (%d voices)" % hs.voice_count()
+	if out[out.size() - 1] != 60.0:
+		return "the four newest hits should sound (%.1f, want 60)" % out[out.size() - 1]
+	# The first stolen hit faded from 1 rather than stopping: its level 1 frame into the fade.
+	var hs2: Object = ClassDB.instantiate(&"AKHitStream")
+	hs2.set(&"voice_limit", 1)
+	var id2: int = hs2.add_buffer(l, l)
+	hs2.trigger(id2, 1.0)
+	hs2.trigger(id2, 2.0, 0.0, 0, 100.0 / 48000.0)
+	var o2: PackedFloat32Array = hs2.render_offline(100 + fade + 2)[0]
+	if o2[99] != 1.0 or absf(o2[100] - (2.0 + float(fade) / (fade + 1))) > 1e-6 or o2[100 + fade] != 2.0:
+		return "a stolen hit should fade out under the new one (%.4f %.4f %.4f)" % [o2[99], o2[100], o2[100 + fade]]
+	return ""
+
+
+## The router's channel 10 plays through an AKHitStream with the native core (the closed hat fades
+## out the open hat there), and through AudioStreamPolyphonic without it (AKDsp.native_enabled off).
+func test_router_drums_native_and_fallback() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	if ClassDB.class_exists(&"AKHitStream"):
+		# Out of the tree, so no audio thread plays the stream while the test renders it.
+		var r := AKMidiRouter.new()
+		r.open_inputs = false
+		r.listen = false
+		r.omni = false
+		r.note_on(46, 0.8, 10)
+		r.note_on(42, 0.8, 10)
+		var hs: Object = r.drum_stream
+		if hs == null or not hs.is_class("AKHitStream") or r.drum_player().stream != hs:
+			r.free()
+			return "channel 10 should play through an AKHitStream with the native core"
+		var pend: int = hs.pending_count()
+		hs.render_offline(1)
+		var n: int = hs.voice_count()
+		hs.render_offline(hs.fade_frames())
+		var left: int = hs.voice_count()
+		r.free()
+		if pend != 2 or n != 2 or left != 1:
+			return "the router's closed hat should fade out its open hat (%d queued, %d hits, %d after the fade)" % [pend, n, left]
+	else:
+		print("        (native core not built: native half skipped)")
+	var was := AKDsp.native_enabled
+	AKDsp.native_enabled = false
+	var f := AKMidiRouter.new()
+	f.open_inputs = false
+	f.listen = false
+	f.omni = false
+	tree.root.add_child(f)
+	f.note_on(46, 0.8, 10)
+	f.note_on(42, 0.8, 10)
+	AKDsp.native_enabled = was
+	var p := f.drum_player()
+	var ok := f.drum_stream == null and p != null and p.stream is AudioStreamPolyphonic
+	var pb: AudioStreamPlaybackPolyphonic = p.get_stream_playback() as AudioStreamPlaybackPolyphonic if p else null
+	var hats: Array = f._choke_ids.get("hats", [])
+	var playing := pb != null and hats.size() == 1 and pb.is_stream_playing(hats[0])
+	f.queue_free()
+	if not ok or not playing:
+		return "without the native core channel 10 should play through AudioStreamPolyphonic (stream %s, hat playing %s)" % [p.stream if p else null, playing]
 	return ""
 
 

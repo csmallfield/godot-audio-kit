@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "register_types.h"
+#include "ak_hits.h"
 #include "ak_live.h"
 #include "ak_native.h"
 #include "ak_match.h"
@@ -23,6 +24,8 @@ void initialize_aknative(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(AKLivePlayback);   // not internal: the engine may look it up by name
 	GDREGISTER_CLASS(AKSynthStream);
 	GDREGISTER_CLASS(AKSynthPlayback);
+	GDREGISTER_CLASS(AKHitStream);
+	GDREGISTER_CLASS(AKHitPlayback);
 	GDREGISTER_VIRTUAL_CLASS(AKBusEffect);
 	GDREGISTER_CLASS(AKBusEffectInstance);
 	GDREGISTER_CLASS(AKChorus);
