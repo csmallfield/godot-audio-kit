@@ -63,6 +63,12 @@ func test_page_has_every_control() -> String:
 		err = "the page should start on the base sound"
 	if err == "" and lab.router.patch != lab.patch:
 		err = "the keyboard does not play the page's patch"
+	# The Body drop-down: one entry per body, beside the name, on the default.
+	if err == "" and (lab._body == null or lab._body.item_count != AKFlavor.BODIES.size() or lab._body.selected != 0
+			or lab._body.get_parent() != lab._name.get_parent() or lab._body.get_index() != lab._name.get_index() + 2):
+		err = "the Body drop-down should sit beside the name with every body"
+	if err == "" and lab.settings.body != AKFlavor.DEFAULT_BODY:
+		err = "the page should start on the default body"
 	_done(lab)
 	return err
 
@@ -93,6 +99,32 @@ func test_controls_rebuild_the_same_patch() -> String:
 		(lab.switches["wide"] as CheckBox).button_pressed = true
 		if not lab.settings.wide or not _near(p.spread, 1.0):
 			err = "ticking a switch did not reach the patch"
+	_done(lab)
+	return err
+
+
+func test_body_choice() -> String:
+	var lab := _lab()
+	var err := ""
+	lab.set_knob("lean_beefy", 0.6)
+	lab.set_body("kazoo")
+	if lab.settings.body != AKFlavor.DEFAULT_BODY:
+		err = "an unknown body should be ignored"
+	for i in AKFlavor.BODIES.size():
+		var id: String = AKFlavor.BODIES[i].id
+		lab.reset()
+		lab.set_knob("lean_beefy", 0.6)
+		lab.set_body(id)
+		if err == "" and (lab.settings.body != id or lab._body.selected != i or not _near(lab.settings.lean_beefy, 0.6)
+				or AKFlavor.fingerprint(lab.patch) != AKFlavor.fingerprint(AKFlavor.build({body = id, lean_beefy = 0.6}))):
+			err = "choosing %s should rebuild the sound on it and keep the knobs" % id
+		lab.reset()
+		if err == "" and (lab.settings.body != id or not _near(lab.settings.lean_beefy, 0.0)):
+			err = "reset should put the knobs at rest and keep the body"
+		lab.set_knob("lean_beefy", 0.6)
+		lab.mutate()
+		if err == "" and lab.settings.body != id:
+			err = "mutate should keep the body"
 	_done(lab)
 	return err
 
@@ -133,19 +165,35 @@ func test_undo_reset_randomise_mutate() -> String:
 		if lab.undo() or AKFlavor.fingerprint(lab.patch) != AKFlavor.fingerprint(AKFlavor.build()):
 			err = "undo should stop at the first sound"
 	if err == "":
-		lab.randomise()
+		# Randomise picks a body as well (over a few presses, more than one turns up).
+		var seen := {}
+		for i in 12:
+			lab.randomise()
+			seen[lab.settings.body] = true
+			if err == "" and AKFlavor.BODIES[lab._body.selected].id != lab.settings.body:
+				err = "the Body drop-down should show the body Randomise picked"
+		if err == "" and seen.size() < 2:
+			err = "randomise should pick a body at random, got only %s" % str(seen.keys())
 		var a := lab.settings.duplicate()
-		if a == AKFlavor.defaults():
+		if err == "" and a == AKFlavor.defaults():
 			err = "randomise left the base sound"
 		lab.mutate()
 		if err == "" and lab.settings == a:
 			err = "mutate changed nothing"
+		if err == "" and lab.settings.body != a.body:
+			err = "mutate should keep the body"
 		lab.undo()
 		if err == "" and lab.settings != a:
 			err = "undo after mutate should return the randomised sound"
 		lab.reset()
-		if err == "" and lab.settings != AKFlavor.defaults():
-			err = "reset should put every control at rest"
+		var rest := AKFlavor.defaults()
+		rest.body = a.body
+		if err == "" and lab.settings != rest:
+			err = "reset should put every control at rest and keep the body"
+		if err == "":
+			lab.set_settings({body = AKFlavor.DEFAULT_BODY, bounce = true})
+			if lab._body.selected != 0:
+				err = "set_settings should show the body in the drop-down"
 	_done(lab)
 	return err
 
@@ -160,10 +208,15 @@ func test_save_open_and_stale_notice() -> String:
 		err = "saved to %s" % path
 	if err == "" and AKPatch.library_info(ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)).get("source", "") != "flavor":
 		err = "a saved sound should carry library metadata with source flavor"
+	var saved: AKPatch = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+	if err == "" and (AKPatch.macro_names(saved)[0] != "Less Glassy" or lab.last_macros.size() != 2 or not lab._status.text.contains("Macros: 1 Less Glassy")
+			or AKFlavor.is_stale(saved)):
+		err = "a saved sound should carry its macros, named: %s; %s" % [str(AKPatch.macro_names(saved)), lab._status.text]
 	lab.reset()
 	if err == "" and not lab.open_flavor(path):
 		err = "could not reopen the saved sound"
 	if err == "" and (not _near(lab.settings.woody_glassy, 1.0) or not _near(lab.settings.dry_drenched, 0.4) or not lab.settings.lofi
+			or lab.settings.body != AKFlavor.DEFAULT_BODY
 			or not _near((lab.knobs["woody_glassy"] as AKKnob).value, 1.0) or lab._notice.visible):
 		err = "the controls did not return to the saved positions"
 	if err == "" and not lab._saved_paths.has(path):
@@ -269,5 +322,154 @@ func test_levels_on_save_only() -> String:
 				has_gain = has_gain or e.get("flavor_gain", false)
 			if not has_gain:
 				err = "the saved patch should carry its level gain"
+	_done(lab)
+	return err
+
+
+## Promote copies the sound into the creative library: levelled (when on), with
+## its knobs, macros, a category and library metadata; it reopens on the page.
+func test_promote_to_the_creative_library() -> String:
+	var lab := _lab()
+	var err := ""
+	if lab.creative_dir != OUT + "patches/creative/":
+		err = "Promote should write into the project's creative/ beside saved patches: %s" % lab.creative_dir
+	if AKFlavorLab.library_name("cave_dweller") != "Cave Dweller" or AKFlavorLab.library_name("  ghost piano 2 ") != "Ghost Piano 2" \
+			or AKFlavorLab.library_name("Lo-Fi hiss") != "Lo-Fi Hiss":
+		err = "library names should be Title Case: %s" % AKFlavorLab.library_name("cave_dweller")
+	lab.set_settings({body = "voice", hum_sing = -0.8, haunted = 0.7, dry_drenched = 0.6, lofi = true})
+	lab._name.text = "cave test"
+	var path := lab.promote()
+	var p: AKPatch = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) if path != "" else null
+	if err == "" and (p == null or path != OUT + "patches/creative/Cave Test.tres"):
+		err = "promoted to %s" % path
+	if err == "":
+		var info := AKPatch.library_info(p)
+		if p.category != "voice" or p.resource_name != "Cave Test":
+			err = "a voice-body sound should be promoted as voice, named in Title Case: %s %s" % [p.category, p.resource_name]
+		elif info.get("source", "") != "creative" or info.get("bank", "") != "creative" or info.get("made_with", "") != "flavor" \
+				or info.get("body", "") != "voice" or Array(info.get("tags", [])) != ["voice", "hum", "drenched", "haunted", "lo-fi"]:
+			err = "library metadata: %s" % info
+		elif AKFlavor.settings_of(p).is_empty() or AKFlavor.is_stale(p) or AKPatch.macro_names(p)[0] == "" or AKPatch.macro_names(p)[1] == "":
+			err = "a promoted sound should keep its knob positions and two named macros: %s" % str(AKPatch.macro_names(p))
+	# The same name again: refused, unless replacing; another category sticks.
+	if err == "" and lab.promote("Cave Test") != "":
+		err = "promoting over an existing sound should need overwrite"
+	var id_before := AKPatch.library_id(path)
+	if err == "" and lab.promote("cave test", "fx", true) != path:
+		err = "promote with overwrite should replace the sound"
+	if err == "" and AKPatch.library_id(path) != id_before:
+		err = "replacing a sound should keep its library ID: %s -> %s" % [id_before, AKPatch.library_id(path)]
+	if err == "" and (ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as AKPatch).category != "fx":
+		err = "the chosen category should be stored"
+	# It is listed on the page (after a separator) and reopens with its knobs.
+	if err == "" and not lab._saved_paths.has(path):
+		err = "the page's list should include the creative library"
+	lab.reset()
+	if err == "" and (not lab.open_flavor(path) or lab.settings.body != "voice" or not _near(lab.settings.hum_sing, -0.8)):
+		err = "a promoted sound should reopen on the Flavor page"
+	# A saved sound promoted unchanged records where it came from.
+	if err == "":
+		lab._name.text = "from saved"
+		var saved := lab.save_patch()
+		var q := lab.promote("From Saved", "", true)
+		var info := AKPatch.library_info(ResourceLoader.load(q, "", ResourceLoader.CACHE_MODE_IGNORE))
+		if info.get("derived_from", "") != AKPatch.library_id(saved):
+			err = "promoting a saved sound should record it as derived_from: %s" % info
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(saved))
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(q))
+	# The library lists the folder as its own source and bank, with the tags.
+	if err == "":
+		var lib := AKPatchLibrary.new()
+		lib.user_path = OUT + "library_user.json"
+		lib.cache_dir = OUT + "cache"
+		lib.project_dirs = [[OUT + "patches/creative/", "creative", "created"]]
+		lib.load_all()
+		var e := lib.entry_for_path(path)
+		if e.is_empty() or e.name != "Cave Test" or e.source != "creative" or e.bank != "creative" or e.category != "fx" \
+				or not e.tags.has("haunted") or lib.filter({query = "haunted"}).is_empty():
+			err = "the library should list a creative sound under source creative: %s" % str(e)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	_done(lab)
+	return err
+
+
+## The kit ships a seed creative library: each sound reopens on the page as it
+## was promoted (stale means Flavor's recipes changed: run make_creative_seed.gd).
+func test_creative_seed_library() -> String:
+	var dir := AKPatchLibrary.CREATIVE_DIR
+	var names := ["Cave Dweller", "Haunted Choir", "Struck Glass Marimba", "Grainy Wind", "Soft Pipe", "Funk String",
+		"Ghost Piano", "Drowned Bell"]
+	for n: String in names:
+		var p: AKPatch = ResourceLoader.load(dir + n + ".tres", "", ResourceLoader.CACHE_MODE_IGNORE) if ResourceLoader.exists(dir + n + ".tres") else null
+		if p == null:
+			return "the creative library is missing %s" % n
+		if AKFlavor.settings_of(p).is_empty() or AKPatch.library_info(p).get("source", "") != "creative":
+			return "%s should be a Flavor sound in the creative library" % n
+		if AKFlavor.is_stale(p):
+			return "%s no longer matches its knobs: run addons/audio_kit/tools/make_creative_seed.gd" % n
+		if AKPatch.macro_names(p)[0] == "" or AKPatch.macro_names(p)[1] == "" or not AKPatch.CATEGORIES.has(p.category):
+			return "%s should have two named macros and a category" % n
+	# The Synth page's library browser lists them as their own source.
+	var b := AKLibraryBrowser.new()
+	b.library.user_path = OUT + "library_user.json"
+	b.roots = PackedStringArray(["user://no_library_here"])
+	b.refresh()
+	b.set_facet("source", "creative")
+	var shown := b.shown()
+	b.select_path(dir + "Cave Dweller.tres")
+	var opened := []
+	b.flavor_requested.connect(func(p: String) -> void: opened.append(p))
+	if not b._flavor_btn.visible:
+		b.free()
+		return "a Flavor sound in the library should offer Open in Flavor"
+	b._flavor_btn.pressed.emit()
+	if opened != [dir + "Cave Dweller.tres"]:
+		b.free()
+		return "Open in Flavor should ask for the selected sound: %s" % str(opened)
+	b.free()
+	for n: String in names:
+		if not shown.has(dir + n + ".tres"):
+			return "the library browser's creative source should list %s: %s" % [n, str(shown)]
+	return ""
+
+
+## Promoted sounds land in the project's creative folder and are listed beside the kit's
+## seeds as one creative library; a promoted name the kit also has replaces the kit's in lists.
+func test_promote_lands_in_the_project_and_the_library() -> String:
+	var lab := _lab()
+	var err := ""
+	var kit := AKPatchLibrary.CREATIVE_DIR
+	lab.set_settings({body = "bell", haunted = 0.6})
+	var mine := lab.promote("Bell Ghost")
+	var twin := lab.promote("Cave Dweller")   # the kit has one too
+	if not mine.begins_with(OUT + "patches/creative/") or not twin.begins_with(OUT + "patches/creative/") \
+			or FileAccess.get_file_as_string(kit + "Cave Dweller.tres").contains("haunted\": 0.6"):
+		err = "Promote should write into the project folder and leave the kit's alone: %s %s" % [mine, twin]
+	var paths := AKPatchLibrary.creative_paths(OUT + "patches/creative/")
+	if err == "" and (not paths.has(mine) or not paths.has(twin) or paths.has(kit + "Cave Dweller.tres") or not paths.has(kit + "Drowned Bell.tres")):
+		err = "creative_paths should list yours and the kit's, yours winning a shared name: %s" % str(paths)
+	if err == "" and (not lab._saved_paths.has(twin) or lab._saved_paths.has(kit + "Cave Dweller.tres") or not lab._saved_paths.has(kit + "Soft Pipe.tres")):
+		err = "the page's menu should list the project's sounds with the kit's seeds"
+	if err == "":
+		var b := AKLibraryBrowser.new()
+		b.library.user_path = OUT + "library_user.json"
+		b.roots = PackedStringArray(["user://no_library_here"])
+		b.sources[4] = [OUT + "patches/creative/", "creative-yours"]
+		b.refresh()
+		b.set_facet("source", "creative")
+		var shown := b.shown()
+		if not shown.has(mine) or not shown.has(twin) or shown.has(kit + "Cave Dweller.tres") or not shown.has(kit + "Ghost Piano.tres") \
+				or shown.size() != 9:
+			err = "the browser's creative source should hold the 7 other seeds and your 2: %s" % str(shown)
+		elif b.library.entry_for_path(mine).origin != "created" or b.library.entry_for_path(kit + "Ghost Piano.tres").origin != "default":
+			err = "yours should be origin created, the kit's default"
+		else:
+			b.select_path(mine)
+			if not b._d_info.text.contains("creative library, in your project"):
+				err = "the details should say where a creative sound lives: %s" % b._d_info.text
+		b.free()
+	for p in [mine, twin]:
+		if p != "":
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 	_done(lab)
 	return err

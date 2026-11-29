@@ -257,6 +257,8 @@ func instrument_choices() -> Array:
 			for src in PATCH_DIRS + [[save_dir + "patches/", "yours"]]:
 				for f in _files(src[0]):
 					out.append({label = "%s · %s" % [f.get_basename(), src[1]], path = src[0] + f})
+			for p: String in AKPatchLibrary.creative_paths(save_dir + "patches/creative/"):
+				out.append({label = "%s · creative" % p.get_file().get_basename(), path = p})
 		"sample":
 			for e in sounds.entries():
 				out.append({label = "%s · %s" % [e.name, e.folder], path = e.path})

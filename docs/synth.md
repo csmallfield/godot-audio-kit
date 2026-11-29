@@ -345,7 +345,7 @@ Live, baked, native and GDScript give the same steps.
 | `mod_wheel`, `aftertouch` | 0..1 (from `set_mod_wheel`, `set_aftertouch`) |
 | `random` | -1..1, new for every note |
 | `bend` | -1..1 (the pitch bend also moves pitch by `bend_range` on its own) |
-| `macro1` .. `macro4` | 0..1: the patch's `macros` (`[m1, m2, m3, m4]`, default 0), knobs a host turns by editing the patch (held notes carry on) |
+| `macro1` .. `macro4` | 0..1: the patch's `macros` (`[m1, m2, m3, m4]`, default 0), knobs a host turns by editing the patch (held notes carry on). A patch may name them in its metadata (`AKPatch.macro_names(p)`, `AKPatch.set_macro_names(p, ["Brighter", ...])`): the Synth page shows the names; Flavor's saved sounds carry theirs |
 
 | Destination | Unit |
 | --- | --- |
@@ -518,7 +518,7 @@ The richer presets cost more to play: about 1% of a core per bass or lead note a
 
 ## Categories
 
-`category` (bass, lead, pad, keys, pluck, bell, strings, brass, organ, woodwind, arp, perc, fx, voice, other, or anything) groups patches in the Sound Lab's library browser. It doesn't change the sound or the bake key. Patches saved from the Sound Lab or Flavor also carry library metadata in the resource's metadata (`ak_library`: the tool that saved it, the author from the editor setting `audio_kit/library/author`, and the patch it was made from); it doesn't change the sound either.
+`category` (bass, lead, pad, keys, pluck, bell, strings, brass, organ, woodwind, arp, perc, fx, voice, other, or anything) groups patches in the Sound Lab's library browser. It doesn't change the sound or the bake key. Patches saved from the Sound Lab or Flavor also carry library metadata in the resource's metadata (`ak_library`: the tool that saved it, the author from the editor setting `audio_kit/library/author`, and the patch it was made from; the creative library's sounds also their bank, body and tags); it doesn't change the sound either.
 
 ## Scope tap
 

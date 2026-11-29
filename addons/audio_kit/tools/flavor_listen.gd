@@ -3,7 +3,7 @@
 # render the base and the control at each step to one WAV, and print a table of
 # how each step measures, so a control's range can be judged and re-tuned.
 #
-#   godot --headless --path . -s res://addons/audio_kit/tools/flavor_listen.gd -- [--only lean_beefy] [--out out/flavor]
+#   godot --headless --path . -s res://addons/audio_kit/tools/flavor_listen.gd -- [--only lean_beefy] [--body bell] [--out out/flavor]
 #
 # Two-way knobs play: base, half up, full up, base, half down, full down.
 # Add-only knobs play: base, quarter, half, three-quarters, full. Switches: off, on.
@@ -26,10 +26,13 @@ func _phrase() -> Array:
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var only := ""
+	var body := AKFlavor.DEFAULT_BODY
 	var out_dir := "res://out/flavor/"
 	for i in args.size():
 		if args[i] == "--only" and i + 1 < args.size():
 			only = args[i + 1]
+		elif args[i] == "--body" and i + 1 < args.size():
+			body = args[i + 1]
 		elif args[i] == "--out" and i + 1 < args.size():
 			out_dir = args[i + 1].trim_suffix("/") + "/"
 			if not out_dir.begins_with("res://") and not out_dir.is_absolute_path():
@@ -51,7 +54,7 @@ func _init() -> void:
 		var cache := {}
 		for step: Variant in c.steps:
 			if not cache.has(step):
-				var st := {c.id: step}
+				var st := {c.id: step, "body": body}
 				if c.id == "minor":
 					st["note_chord"] = 1.0
 				var p := AKFlavor.build(st)

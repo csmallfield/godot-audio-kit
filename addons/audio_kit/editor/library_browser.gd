@@ -14,6 +14,8 @@ signal patch_selected(path: String)
 signal patch_activated(path: String)
 ## A library patch was copied into the project (its new path).
 signal copied(path: String)
+## "Open in Flavor" on a patch made on the Flavor page (its path).
+signal flavor_requested(path: String)
 
 ## Rows listed at a time ("More" adds as many again).
 const PAGE := 300
@@ -25,11 +27,15 @@ const FACET_LABELS := {category = "Category", source = "Source", origin = "Origi
 ## The data: entries, filters, the user file.
 var library := AKPatchLibrary.new()
 ## [folder, label] pairs listed from the project; label "yours" marks your own patches (the Synth
-## page points the last at its save folder).
+## page points the third at its save folder), "creative" the kit's creative library and
+## "creative-yours" the sounds Flavor's Promote puts in the project (the Synth page points the
+## fifth at its save folder's creative/), both listed as the source "creative".
 var sources: Array = [
 	["res://addons/audio_kit/patches/", "kit"],
 	["res://addons/audio_kit/bank/programs/", "bank"],
 	["res://audio/patches/", "yours"],
+	[AKPatchLibrary.CREATIVE_DIR, "creative"],
+	[AKPatchLibrary.CREATIVE_PROJECT_DIR, "creative-yours"],
 ]
 ## Library folders; empty reads them from the editor settings.
 var roots := PackedStringArray()
@@ -55,6 +61,7 @@ var _fav_btn: Button
 var _hide_btn: Button
 var _d_cat: OptionButton
 var _d_tags: LineEdit
+var _flavor_btn: Button
 var _problems: Label
 var _folders_dialog: AcceptDialog
 var _folders_list: ItemList
@@ -82,8 +89,9 @@ func _init() -> void:
 func refresh() -> void:
 	library.project_dirs = []
 	for s in sources:
-		var yours: bool = s[1] == "yours"
-		library.project_dirs.append([s[0], "sound-lab" if yours else "kit", "created" if yours else "default"])
+		var yours: bool = s[1] == "yours" or s[1] == "creative-yours"
+		var source := "creative" if String(s[1]).begins_with("creative") else ("sound-lab" if yours else "kit")
+		library.project_dirs.append([s[0], source, "created" if yours else "default"])
 	library.roots = roots if not roots.is_empty() else AKPatchLibrary.editor_roots()
 	library.load_all()
 	_problems.text = "\n".join(library.problems)
@@ -228,7 +236,9 @@ func _show_detail(e: Dictionary) -> void:
 	_selected = e.id
 	_detail.visible = true
 	_d_title.text = e.name
-	var bits := PackedStringArray([e.source, e.bank])
+	var bits := PackedStringArray([e.source] if e.bank == e.source or e.bank == "" else [e.source, e.bank])
+	if e.source == "creative":
+		bits = PackedStringArray(["creative library, " + ("in your project" if e.origin == "created" else "shipped with the kit")])
 	if e.creator != "":
 		bits.append("by " + e.creator)
 	if e.emulates_maker != "":
@@ -237,6 +247,8 @@ func _show_detail(e: Dictionary) -> void:
 		analysis = "analysis, %d%% sure" % roundi(float(e.category_conf) * 100.0)}
 	how[""] = "not known"
 	bits.append("%s (%s)" % [e.category, "yours" if e.has("user_category") else how.get(e.category_from, e.category_from)])
+	if e.get("flavor", false):
+		bits.append("made on the Flavor page" + (": " + ", ".join(e.tags) if not e.tags.is_empty() else ""))
 	if e.also_in.size() > 0:
 		bits.append("also in " + ", ".join(e.also_in))
 	_d_info.text = "\n".join(bits)
@@ -247,6 +259,7 @@ func _show_detail(e: Dictionary) -> void:
 	_d_cat.select(0 if not e.has("user_category") else AKPatch.CATEGORIES.find(e.user_category) + 1)
 	_d_cat.set_item_text(0, "library: %s" % e._category)
 	_d_tags.text = ", ".join(e.user_tags)
+	_flavor_btn.visible = e.get("flavor", false)
 
 
 func _selected_entry() -> Dictionary:
@@ -488,6 +501,15 @@ func _build() -> void:
 	use.tooltip_text = "Copy this patch into your patch folder, with its category and where it came from"
 	use.pressed.connect(func() -> void: copy_selected())
 	crow.add_child(use)
+	_flavor_btn = Button.new()
+	_flavor_btn.text = "Open in Flavor"
+	_flavor_btn.tooltip_text = "Open this sound on the Flavor page, with its knobs where they were"
+	_flavor_btn.visible = false
+	_flavor_btn.pressed.connect(func() -> void:
+		var e := _selected_entry()
+		if not e.is_empty():
+			flavor_requested.emit(e.path))
+	crow.add_child(_flavor_btn)
 	_d_tags = LineEdit.new()
 	_d_tags.placeholder_text = "Your tags, comma separated"
 	_d_tags.text_submitted.connect(func(t: String) -> void:

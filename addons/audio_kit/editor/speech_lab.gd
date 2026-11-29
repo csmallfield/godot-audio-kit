@@ -328,6 +328,9 @@ static func sound_choices() -> Array[Dictionary]:
 			else:
 				rest.append(e)
 	speech.append_array(rest)
+	# The creative library: the project's sounds and the kit's seeds (the project's win).
+	for p: String in AKPatchLibrary.creative_paths():
+		speech.append({label = "%s · creative" % p.get_file().get_basename(), path = p})
 	speech.append({label = "scratch · vowel records", path = SCRATCH})
 	return speech
 

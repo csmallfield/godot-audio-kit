@@ -1,0 +1,341 @@
+[gd_resource type="Resource" script_class="AKPatch" load_steps=2 format=3 uid="uid://b5yu1lefrunsq"]
+
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_6vxf8"]
+
+[resource]
+resource_name = "Struck Glass Marimba"
+script = ExtResource("1_6vxf8")
+category = "perc"
+oscillators = Array[Dictionary]([{
+&"decay_s": 1.0,
+&"hardness": 0.575,
+&"level": 0.8,
+&"material": "wood",
+&"shape": "modal"
+}, {
+&"damping": 1.0,
+&"decay_s": 0.35,
+&"level": 0.42,
+&"modes": [{
+&"level": 1.0,
+&"ratio": 3.92
+}, {
+&"level": 0.6,
+&"ratio": 9.24
+}, {
+&"level": 0.3,
+&"ratio": 16.2
+}],
+&"shape": "modal",
+&"velocity_sens": 1.0
+}, {
+&"level": 0.0,
+&"semitones": -12.0,
+&"shape": "sine"
+}, {
+&"level": 1.0,
+&"modes": [{
+&"decay_s": 2.05,
+&"level": 0.22703624059928085,
+&"ratio": 2.0
+}, {
+&"decay_s": 1.5926027657205497,
+&"level": 0.1589253684194966,
+&"ratio": 4.64
+}, {
+&"decay_s": 1.3281195880859613,
+&"level": 0.11351812029964042,
+&"ratio": 8.5
+}, {
+&"decay_s": 1.1622506628341864,
+&"level": 0.0794626842097483,
+&"ratio": 13.26
+}, {
+&"decay_s": 1.0473528276134132,
+&"level": 0.05675906014982021,
+&"ratio": 18.76
+}, {
+&"decay_s": 3.5355339059327378,
+&"level": 0.09643249005861815,
+&"ratio": 0.5
+}, {
+&"decay_s": 2.5,
+&"level": 0.09744288182113123,
+&"ratio": 1.0
+}, {
+&"decay_s": 2.298516556412295,
+&"level": 0.07971944649772207,
+&"ratio": 1.183
+}, {
+&"decay_s": 2.037171176180936,
+&"level": 0.05170114342809749,
+&"ratio": 1.506
+}, {
+&"decay_s": 1.7677669529663689,
+&"level": 0.09230986891550218,
+&"ratio": 2.0
+}, {
+&"decay_s": 1.576730149202752,
+&"level": 0.03790762161505631,
+&"ratio": 2.514
+}, {
+&"decay_s": 1.5322724146891866,
+&"level": 0.03293342535675133,
+&"ratio": 2.662
+}, {
+&"decay_s": 1.4407367390950643,
+&"level": 0.027431141137258076,
+&"ratio": 3.011
+}, {
+&"decay_s": 1.2248428627404189,
+&"level": 0.017207288291109325,
+&"ratio": 4.166
+}, {
+&"decay_s": 1.0725564431591441,
+&"level": 0.00928400807571547,
+&"ratio": 5.433
+}],
+&"normalize": false,
+&"semitones": 12.0,
+&"shape": "modal"
+}, {
+&"level": 0.09,
+&"semitones": 12.0,
+&"shape": "saw",
+&"stack": 2,
+&"stack_cents": 18.0
+}, {
+&"cents": -6.0,
+&"level": 0.045,
+&"semitones": 24.0,
+&"shape": "saw"
+}, {
+&"filter": "none",
+&"level": 0.066,
+&"partials": [{
+&"decay_s": 0.25,
+&"level": 1.0,
+&"ratio": 1.0
+}, {
+&"decay_s": 0.12,
+&"level": 0.4,
+&"ratio": 2.76
+}],
+&"semitones": 36.0,
+&"shape": "partials"
+}, {
+&"level": 0.0,
+&"shape": "noise"
+}])
+spread = 0.3
+filter = {
+&"cutoff_hz": 17411.01126592248,
+&"drive": 1.0,
+&"resonance": 0.0,
+&"type": "ladder"
+}
+amp_env = {
+&"attack_s": 0.00019999999999999996,
+&"curve": "exp",
+&"decay_s": 1.9,
+&"release_s": 1.475,
+&"sustain": 0.0
+}
+env2 = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.48,
+&"release_s": 0.3,
+&"sustain": 0.3
+}
+env3 = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.02,
+&"release_s": 0.01,
+&"sustain": 0.0
+}
+macros = [0.0, 0.0, 0.0, 0.0]
+mods = Array[Dictionary]([{
+&"amount": 0.8,
+&"dest": "cutoff",
+&"source": "env2"
+}, {
+&"amount": 0.6799999999999999,
+&"dest": "cutoff",
+&"source": "key"
+}, {
+&"amount": 1.47,
+&"dest": "cutoff",
+&"source": "velocity"
+}, {
+&"amount": 0.6400000000000001,
+&"dest": "amp",
+&"source": "env3"
+}, {
+&"amount": 2.4000000000000004,
+&"dest": "cutoff",
+&"source": "env3"
+}, {
+&"amount": 0.5599999999999999,
+&"dest": "pitch",
+&"source": "env3"
+}, {
+&"amount": 0.48,
+&"dest": "osc8.level",
+&"source": "env3"
+}, {
+&"amount": 0.06,
+&"dest": "osc2.level",
+&"source": "macro1"
+}, {
+&"amount": 0.07999999999999985,
+&"dest": "cutoff",
+&"source": "velocity",
+&"via": "macro1"
+}, {
+&"amount": 0.15999999999999992,
+&"dest": "amp",
+&"source": "env3",
+&"via": "macro1"
+}, {
+&"amount": 0.5999999999999996,
+&"dest": "cutoff",
+&"source": "env3",
+&"via": "macro1"
+}, {
+&"amount": 0.14,
+&"dest": "pitch",
+&"source": "env3",
+&"via": "macro1"
+}, {
+&"amount": 0.12,
+&"dest": "osc8.level",
+&"source": "env3",
+&"via": "macro1"
+}, {
+&"amount": 0.04799690655495041,
+&"dest": "cutoff",
+&"source": "macro2"
+}, {
+&"amount": -0.2797222487616593,
+&"dest": "amp",
+&"source": "macro2"
+}, {
+&"amount": 1.5,
+&"dest": "fx1.high_db",
+&"source": "macro2"
+}])
+velocity_sens = 0.7
+gain_db = -13.079999999999998
+effects = Array[Dictionary]([{
+&"high_db": 6.5,
+&"high_hz": 4400.0,
+&"low_db": 0.0,
+&"low_hz": 150.0,
+&"mid_db": 2.0,
+&"mid_hz": 260.0,
+&"mid_q": 0.8,
+&"type": "eq"
+}, {
+&"asymmetry": 0.0,
+&"drive_db": 2.0,
+&"mix": 0.0,
+&"output_db": 0.0,
+&"tone_hz": 8000.0,
+&"type": "saturate"
+}, {
+&"delay_ms": 10.0,
+&"depth_ms": 3.0,
+&"mix": 0.12,
+&"rate_hz": 1.2,
+&"type": "chorus",
+&"voices": 3
+}, {
+&"echo_ms": 110.0,
+&"feedback": 0.18,
+&"mix": 0.09,
+&"shift_hz": 4.0,
+&"stereo": 1.0,
+&"type": "freqshift"
+}, {
+&"cutoff_hz": 20.0,
+&"mode": "highpass",
+&"q": 0.707,
+&"slope_db": 12,
+&"type": "filter"
+}, {
+&"damp_hz": 2650.0,
+&"feedback": 0.5,
+&"mix": 0.39,
+&"time_sync": "1/8.",
+&"type": "delay"
+}, {
+&"chirp": 0.6,
+&"decay_s": 2.357142857142857,
+&"length_ms": 35.0,
+&"mix": 0.2571428571428571,
+&"tone_hz": 4500.0,
+&"type": "spring",
+&"width": 1.0
+}, {
+&"damp": 0.5125,
+&"mix": 0.294,
+&"room": 0.6162500000000001,
+&"type": "reverb",
+&"width": 1.0
+}, {
+&"ceiling_db": -1.0,
+&"release_s": 0.08,
+&"type": "limiter"
+}])
+metadata/flavor = {
+&"fingerprint": "a249597f614bfca0d6c15c3e169bc006",
+&"level_gain_db": 0.0,
+&"macros": [{
+&"from": 0.8,
+&"knob": "soft_struck",
+&"name": "Struck",
+&"to": 1.0
+}, {
+&"from": 0.7,
+&"knob": "woody_glassy",
+&"name": "Glassy",
+&"to": 1.0
+}],
+&"settings": {
+&"body": "mallet",
+"bounce": false,
+"clean_filthy": 0.0,
+"dry_drenched": 0.3,
+"haunted": 0.0,
+"hum_sing": 0.0,
+"lean_beefy": 0.0,
+"lofi": false,
+"minor": false,
+"murky_sparkly": 0.3,
+"note_chord": 0.0,
+"pluck_bloom": 0.0,
+"polite_farty": 0.0,
+"pump": false,
+"shut_quack": 0.0,
+"silky_gritty": 0.0,
+"smooth_grainy": 0.0,
+"soft_struck": 0.8,
+"solo_crowd": 0.0,
+"steady_wonky": 0.0,
+"stiff_slinky": 0.0,
+"still_swirl": 0.0,
+"wide": false,
+"woody_glassy": 0.7
+},
+&"version": 2
+}
+metadata/ak_library = {
+&"bank": "creative",
+&"body": "mallet",
+&"made_with": "flavor",
+&"source": "creative",
+&"tags": PackedStringArray("mallet", "glassy", "sparkly", "struck", "drenched")
+}
+metadata/ak_macro_names = PackedStringArray("Struck", "Glassy", "", "")

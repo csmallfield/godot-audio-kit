@@ -2,6 +2,7 @@
 
 Every synth patch you can pick in the Sound Lab, in one place, with filters and ratings:
 - the kit's presets and the General MIDI bank;
+- the creative library: evocative sounds made on the Flavor page, the kit's seeds (`addons/audio_kit/patches/creative/`) and the ones you promote (`res://audio/patches/creative/`), listed together; a name in both is yours (see `docs/flavor.md`);
 - the patches you saved in your project;
 - the converted patches: 21,817 from Synth1, Surge XT, OB-Xd/OB-Xf, TAL-NoiseMaker, Helm, the DX7 and the Casio CZ.
 
@@ -18,7 +19,7 @@ The first time the Synth page opens with a library folder, it reads the folder's
 - **Search** matches words anywhere in the name, bank, creator and tags: `acid mono`, `lucknow pad`, `bright evolving`.
 - **Filters** opens the menus. Each one shows how many patches each choice leaves, given the others:
   - **Category**: bass, lead, pad, keys, pluck, bell, strings, brass, organ, woodwind, arp, perc, fx, voice, other.
-  - **Source**: the converter that made it (`synth1`, `surge`, `obxf`, `tal`, `helm`, `dx7`, `cz`), or `kit`, `sound-lab` and `flavor` for patches made in the kit.
+  - **Source**: the converter that made it (`synth1`, `surge`, `obxf`, `tal`, `helm`, `dx7`, `cz`), or `kit`, `sound-lab` and `flavor` for patches made in the kit, and `creative` for the creative library (origin `default` for the kit's sounds, `created` for yours).
   - **Origin**: `default` (ships with the kit), `ingested` (a library folder) or `created` (yours).
   - **Maker** and **Model**: the hardware a patch emulates, when known (Yamaha DX7, Casio CZ-101, the Oberheim OB-X family, Clavia Nord Lead 2 for the SOS banks, and hints in names like "Juno" or "303"). Pick a maker alone or a model too.
   - **Creator**: the person or company who made it, from the patch itself (Surge, Helm), its bank's readme, or a name suffix such as "-lk" for Lloyd McKay. 18,318 patches have one.
@@ -74,6 +75,7 @@ Pick a patch, then use the row under the list:
 - **Hide** takes it out of the list (**Show hidden** brings hidden ones back).
 - **The category menu** gives the patch your own category ("library" goes back to the library's).
 - **Your tags**: type them comma separated, then Enter.
+- **Open in Flavor** (on sounds made on the Flavor page, such as the creative library's) opens the sound on the Flavor page with its knobs where they were.
 - **Use in project** copies the patch into your patch folder (`res://audio/patches/`). The copy keeps its category and a note of where it came from: source, creator, bank, and the library patch's ID. Games can only load patches inside the project, so use this for any patch a game plays.
 
 Ratings and the rest are kept in one file per machine, in the Godot editor's data folder (`audio_kit/library_user.json`), keyed by each patch's ID. They never go into a patch file. Rebuilding the library keeps them, because the IDs don't change.

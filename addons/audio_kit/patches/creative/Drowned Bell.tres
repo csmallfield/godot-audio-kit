@@ -1,0 +1,319 @@
+[gd_resource type="Resource" script_class="AKPatch" load_steps=2 format=3 uid="uid://dqqh08isvl3he"]
+
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_hmsc1"]
+
+[resource]
+resource_name = "Drowned Bell"
+script = ExtResource("1_hmsc1")
+category = "bell"
+oscillators = Array[Dictionary]([{
+&"decay_s": 4.0,
+&"hardness": 0.75,
+&"level": 0.8,
+&"material": "bell",
+&"shape": "modal"
+}, {
+&"decay_s": 0.5,
+&"hardness": 0.9,
+&"level": 0.18,
+&"material": "metal",
+&"semitones": 24.0,
+&"shape": "modal"
+}, {
+&"level": 0.18,
+&"semitones": -12.0,
+&"shape": "square"
+}])
+spread = 0.3
+filter = {
+&"cutoff_hz": 3046.926971536434,
+&"drive": 1.0,
+&"resonance": 0.0,
+&"type": "ladder"
+}
+amp_env = {
+&"attack_s": 0.001,
+&"curve": "exp",
+&"decay_s": 5.0,
+&"release_s": 2.5,
+&"sustain": 0.0
+}
+env2 = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.6,
+&"release_s": 1.0,
+&"sustain": 0.4
+}
+lfos = Array[Dictionary]([{
+&"delay_s": 0.0,
+&"rate_hz": 1.0,
+&"shape": "sine"
+}, {
+&"delay_s": 0.0,
+&"rate_hz": 1.0,
+&"shape": "sine"
+}, {
+&"delay_s": 0.0,
+&"rate_hz": 1.0,
+&"shape": "sine"
+}, {
+&"delay_s": 0.0,
+&"rate_hz": 0.35,
+&"shape": "smooth"
+}])
+macros = [0.0, 0.0, 0.0, 0.0]
+drift = {
+&"cents": 5.0,
+&"rate_hz": 0.15
+}
+mods = Array[Dictionary]([{
+&"amount": 0.32,
+&"dest": "cutoff",
+&"source": "env2"
+}, {
+&"amount": 0.24,
+&"dest": "cutoff",
+&"source": "key"
+}, {
+&"amount": 0.68,
+&"dest": "cutoff",
+&"source": "velocity"
+}, {
+&"amount": 0.1,
+&"dest": "pitch",
+&"source": "lfo6"
+}, {
+&"amount": -0.1,
+&"dest": "amp",
+&"source": "lfo6"
+}, {
+&"amount": 0.22320711904993162,
+&"dest": "amp",
+&"source": "macro1"
+}, {
+&"amount": 0.1,
+&"dest": "pitch",
+&"source": "lfo6",
+&"via": "macro1"
+}, {
+&"amount": -0.1,
+&"dest": "amp",
+&"source": "lfo6",
+&"via": "macro1"
+}, {
+&"amount": -1.5,
+&"dest": "fx1.high_db",
+&"source": "macro1"
+}, {
+&"amount": 0.23076923076923084,
+&"dest": "fx5.position",
+&"source": "macro1"
+}, {
+&"amount": 0.26923076923076916,
+&"dest": "fx5.size",
+&"source": "macro1"
+}, {
+&"amount": -9.23076923076923,
+&"dest": "fx5.pitch",
+&"source": "macro1"
+}, {
+&"amount": 0.26923076923076916,
+&"dest": "fx5.texture",
+&"source": "macro1"
+}, {
+&"amount": 0.2692307692307692,
+&"dest": "fx5.recycle",
+&"source": "macro1"
+}, {
+&"amount": 0.3076923076923077,
+&"dest": "fx5.reverb",
+&"source": "macro1"
+}, {
+&"amount": 0.34615384615384615,
+&"dest": "fx5.mix",
+&"source": "macro1"
+}, {
+&"amount": 0.12749999999999995,
+&"dest": "fx9.damp",
+&"source": "macro1"
+}, {
+&"amount": 0.08500000000000008,
+&"dest": "fx9.mix",
+&"source": "macro1"
+}, {
+&"amount": -1.7999999999999996,
+&"dest": "cutoff",
+&"source": "macro2"
+}, {
+&"amount": 0.1885022274370185,
+&"dest": "amp",
+&"source": "macro2"
+}, {
+&"amount": -0.32,
+&"dest": "cutoff",
+&"source": "env2",
+&"via": "macro2"
+}, {
+&"amount": -0.24,
+&"dest": "cutoff",
+&"source": "key",
+&"via": "macro2"
+}, {
+&"amount": -0.18000000000000005,
+&"dest": "cutoff",
+&"source": "velocity",
+&"via": "macro2"
+}, {
+&"amount": 2.4000000000000004,
+&"dest": "fx1.mid_db",
+&"source": "macro2"
+}, {
+&"amount": -7.2,
+&"dest": "fx1.high_db",
+&"source": "macro2"
+}, {
+&"amount": -0.13326653086346424,
+&"dest": "fx1.mid_hz",
+&"source": "macro2"
+}, {
+&"amount": 0.12749999999999995,
+&"dest": "fx9.damp",
+&"source": "macro2"
+}, {
+&"amount": 0.06000000000000005,
+&"dest": "fx9.mix",
+&"source": "macro2"
+}])
+velocity_sens = 0.7
+gain_db = -16.73
+effects = Array[Dictionary]([{
+&"high_db": -5.1000000000000005,
+&"high_hz": 5000.0,
+&"low_db": 2.6999999999999997,
+&"low_hz": 180.0,
+&"mid_db": 4.6,
+&"mid_hz": 340.0,
+&"mid_q": 0.8,
+&"type": "eq"
+}, {
+&"attack_s": 0.016,
+&"makeup_db": 1.5,
+&"ratio": 1.9,
+&"threshold_db": -20.0,
+&"type": "compressor"
+}, {
+&"asymmetry": 0.0,
+&"drive_db": 4.4,
+&"mix": 0.27,
+&"output_db": -1.275,
+&"tone_hz": 8000.0,
+&"type": "saturate"
+}, {
+&"echo_ms": 260.0,
+&"feedback": 0.55,
+&"mix": 0.35,
+&"shift_hz": -2.5,
+&"stereo": 1.0,
+&"type": "freqshift"
+}, {
+&"density": 0.7,
+&"freeze": 0.0,
+&"mix": 0.10384615384615385,
+&"pan_spread": 0.5,
+&"pitch": -2.769230769230769,
+&"position": 0.5692307692307692,
+&"recycle": 0.08076923076923077,
+&"reverb": 0.09230769230769231,
+&"size": 0.5807692307692308,
+&"texture": 0.5807692307692308,
+&"type": "granular"
+}, {
+&"cutoff_hz": 20.0,
+&"mode": "highpass",
+&"q": 0.707,
+&"slope_db": 12,
+&"type": "filter"
+}, {
+&"damp_hz": 1800.0,
+&"feedback": 0.8,
+&"mix": 0.7,
+&"time_sync": "1/8.",
+&"type": "delay"
+}, {
+&"chirp": 0.6,
+&"decay_s": 1.9285714285714288,
+&"length_ms": 35.0,
+&"mix": 0.12857142857142861,
+&"tone_hz": 4500.0,
+&"type": "spring",
+&"width": 1.0
+}, {
+&"damp": 0.8725,
+&"mix": 0.9149999999999999,
+&"room": 0.98,
+&"type": "reverb",
+&"width": 1.0
+}, {
+&"bigness": 1.0,
+&"brightness": 0.4,
+&"detune": 0.5,
+&"dry_wet": 0.05273176281409042,
+&"name": "galactic",
+&"replace": 0.5,
+&"type": "airwindows"
+}, {
+&"ceiling_db": -1.0,
+&"release_s": 0.08,
+&"type": "limiter"
+}])
+metadata/flavor = {
+&"fingerprint": "11fc656e2d944ce5deedbeaec7843f40",
+&"level_gain_db": 0.0,
+&"macros": [{
+&"from": 0.5,
+&"knob": "haunted",
+&"name": "Haunted",
+&"to": 1.0
+}, {
+&"from": -0.4,
+&"knob": "murky_sparkly",
+&"name": "Murky",
+&"to": -1.0
+}],
+&"settings": {
+&"body": "bell",
+"bounce": false,
+"clean_filthy": 0.0,
+"dry_drenched": 0.7,
+"haunted": 0.5,
+"hum_sing": 0.0,
+"lean_beefy": 0.3,
+"lofi": false,
+"minor": false,
+"murky_sparkly": -0.4,
+"note_chord": 0.0,
+"pluck_bloom": 0.0,
+"polite_farty": 0.0,
+"pump": false,
+"shut_quack": 0.0,
+"silky_gritty": 0.0,
+"smooth_grainy": 0.0,
+"soft_struck": 0.0,
+"solo_crowd": 0.0,
+"steady_wonky": 0.0,
+"stiff_slinky": 0.0,
+"still_swirl": 0.0,
+"wide": false,
+"woody_glassy": 0.0
+},
+&"version": 2
+}
+metadata/ak_library = {
+&"bank": "creative",
+&"body": "bell",
+&"made_with": "flavor",
+&"source": "creative",
+&"tags": PackedStringArray("bell", "beefy", "murky", "drenched", "haunted")
+}
+metadata/ak_macro_names = PackedStringArray("Haunted", "Murky", "", "")
