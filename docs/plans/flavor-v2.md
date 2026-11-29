@@ -1,8 +1,10 @@
 # Flavor v2
 
-Status: steps 1 and 2 built on branch `flavor-v2` and approved by ear for now ("good for now",
-2026-11-29); steps 3 (bodies), 4 (the four new knobs) and the macros of step 5 built, waiting
-for Chris's ears; the creative library and Promote (rest of step 5) and step 6 to come; not merged. Written 2026-11-28. Comes after the engine expansion
+Status: **all six steps built** on branch `flavor-v2` (2026-11-29); not merged. Steps 1 and 2 were
+approved by ear for now ("good for now", 2026-11-29); everything since is tuned by measurement and
+waits for Chris's ears: the questions are gathered in "To tune by ear" at the end. Chris
+(2026-11-29): "Randomize picks a body at random but mutate doesn't. Let's continue with the full
+product and we can tune it after." Written 2026-11-28. Comes after the engine expansion
 (`docs/plans/engine-expansion.md`) and the 128-patch General MIDI bank, before the SFX tab.
 
 ## Why
@@ -48,7 +50,8 @@ Every knob then acts on that body: Lean ↔ Beefy on a reed differs from Lean �
 
 Design question for when the GM models are built: each body declares which of its settings the
 knobs move (a "knob map"), so a knob means the same thing everywhere ("more weight", "more grit")
-even though the body underneath is different. Randomise and Mutate may pick a body too (a toggle).
+even though the body underneath is different. Decided (Chris, 2026-11-29): Randomise picks a body
+at random, Mutate and Reset keep it; no toggle.
 
 ## 3. New knobs: exactly these four (approved by Chris, 2026-11-28; no more)
 
@@ -83,14 +86,15 @@ listing it as its own source (`creative`).
   inside the engine" test is extended to every body.
 - **Levelling.** Save's loudness evening (`AKFlavor.level`) must hold across bodies.
 - **Determinism.** Randomise and Mutate stay seeded and repeatable.
-- **Docs and tutorial.** `docs/flavor.md` and tutorial 8 are rewritten for v2 (new screenshots
-  later), including what each knob changes per body.
+- **Docs and tutorial.** `docs/flavor.md` and tutorial 8 are rewritten for v2, with new
+  screenshots, including what each knob changes per body (done: step 6).
 
 ## Built: step 1, the body plumbing
 
 - `AKFlavor.BODIES` (one entry so far: `analogue`, v1's base) and `DEFAULT_BODY`; a `body` setting
   stored with the knobs (`META_VERSION` 2; `clean` reads an unknown body as the default).
-  `randomise(seed, body)` and `mutate` keep the body; Randomise-picks-a-body is for step 3.
+  `randomise(seed, body)` and `mutate` keep the body (Randomise picks a body since step 5's
+  finish: see "Built: Randomise picks a body").
 - **The knob map.** A body is a base state (the keys every knob function adds to) plus `map`: the
   settings behind the handles the knobs share, as paths into that state. Knobs call
   `_move(s, handle, amount)`, so a knob means the same thing on every body; a handle a body leaves
@@ -175,18 +179,6 @@ levelling now raises it into the window, which v1's offset-pinned peak prevented
 the add knob's quarters; switches off then on) and `/home/claude/out/flavor2/sounds/` (a funky
 bass, a pad, something eerie, a gritty lead, wooden keys with Lo-Fi; v1 and v2, each levelled as
 Save does).
-
-### Open questions for Chris (step 2)
-
-- Every value above is by measurement: which knobs need another round by ear?
-- Glassy at full rings a bell under the glass, and the rings overlap across fast bass notes (their
-  decays are their own, not the amp envelope's alone). Keep, shorten, or tie them to the release?
-- Silky's exciter is faint by design. Stronger (which brightens Silky), or drop it?
-- Swirl's top: rotary speed 0.85 (near tremolo). Should the rotor instead spin up during each held
-  note (an envelope on its speed), which "accelerating" might have meant?
-- The spring giving way when tape and rotary run is silent to the user; is that acceptable, or should
-  the page say so?
-- Beefy with `bonsai`?
 
 ## Built: step 3, the bodies
 
@@ -285,7 +277,7 @@ run, in that order of priority; granular or spring giving way hands half its mix
 At full tilt (tape and rotary) the granular processor yields; Grainy's grain cloud and Haunted's
 ghosts and room stay.
 
-**Randomise.** Still keeps the body. Each body names the knobs that suit it (`likes`: Struck
+**Randomise.** Still kept the body at this step (it picks one since: see "Built: Randomise picks a body"). Each body names the knobs that suit it (`likes`: Struck
 on the string and bar, Haunted on the bell, voice and texture, Hum ↔ Sing on the reed, pipe and
 voice, Swirl on the organ and piano ...); each of the three or four far pushes picks one of them
 half the time. Seeded as before. Mutate is unchanged (it moves every knob, new ones included).
@@ -310,7 +302,7 @@ half the time. Seeded as before. Mutate is unchanged (it moves every knob, new o
 | Electric piano | 4.1% | 11.0% | 31.0% | 32.7% |
 | Texture | 2.5% | 9.6% | 23.6% | 20.2% |
 
-## Built: step 5, macros on saved sounds (the library and Promote are still to come)
+## Built: step 5, macros on saved sounds
 
 **What a macro is.** A knob turned on from where the sound has it, carried by matrix rows from
 `macro1` or `macro2`: at 0 the patch is exactly the sound as saved (the rows add nothing:
@@ -359,26 +351,139 @@ processor takes them off again ahead of the echoes (tape hysteresis and shifted 
 0.03–0.15 too, analogue included, since step 2). `test_no_offset_builds_up`; a scan of every
 body on 20 settings now finds at most 0.007.
 
-### Open questions for Chris (steps 3 to 5)
+## Built: Randomise picks a body
 
-- Every body and new knob is tuned by measurement: which bodies are not recognisable, and which
-  knob ends need another round by ear? (`/home/claude/out/flavor3/`.)
+`AKFlavor.randomise(seed)` draws the body first from the seeded generator (always, so
+`randomise(seed, body)` pins the body and leaves the knobs exactly as the seed draws them), then the
+knobs as before: most near rest, three or four pushed far, half of those toward the knobs the
+body likes. Same seed, same sound, body included. Mutate and Reset keep the body. The page's
+message names the body Randomise picked and the drop-down follows; the tooltips say so.
+
+The new draws turned up a combination over the engine's sixteen oscillators (Silky's two sheen
+tones, Sparkly's three, Sing's mouth and breath, Grainy's cloud and a full chord on the electric
+piano: 17). Note ↔ Chord's added notes now take only the oscillators left, keeping one for the
+shared noise that later controls may add: the third gives way first, then the fifth.
+`test_combinations_stay_inside_the_engine` also checks the worst case (every knob up, Silky in
+place of Gritty) on every body.
+
+## Built: step 5, the creative library and Promote
+
+**The library.** `addons/audio_kit/patches/creative/` (`AKPatchLibrary.CREATIVE_DIR`): Flavor
+sounds that ship with the kit, one `.tres` each, named in Title Case ("Cave Dweller.tres"; the
+file name is the display name, as for converted patches copied into a project). It is listed
+as its own source and bank, `creative` (origin `default`), wherever patches are picked: the
+Synth page's library browser (Filters → Source → creative; a sound's tags are searchable), the
+song-lane menus, and the Loops, Sequencer and Pseudo-Speech instrument menus ("· creative").
+The Flavor page's saved-sounds menu lists it after your own sounds, under a "Creative library"
+separator, so a creative sound reopens with its knobs; the library browser also offers **Open in
+Flavor** on any patch made on the Flavor page (`flavor_requested`; the plugin switches tabs).
+
+**Promote.** **Promote…** sits in the Flavor page's toolbar after Save. Its dialog suggests the
+library name (`AKFlavorLab.library_name`: Title Case words, "cave_dweller" → "Cave Dweller") and
+a category from the body (`BODY_CATEGORY`: analogue lead, pluck pluck, mallet perc, bell bell,
+bowed strings, reed and pipe woodwind, voice voice, organ organ, epiano keys, texture pad); both
+can be changed. `promote(title, category, overwrite)` then does what Save does (settle, level,
+copy, two macros with their names) into the creative folder, with library metadata `{source:
+"creative", bank: "creative", made_with: "flavor", body, tags, author, derived_from}`. Tags are the
+body and every knob end the sound leans toward (0.3 or further) and the switches that are on
+("voice, hum, haunted, drenched, lo-fi"). `derived_from` is the saved sound's library ID when the
+page's sound is a saved file unchanged (saved or opened, no control moved since). An existing
+name is replaced only with `overwrite`: the dialog warns and its button reads **Replace**.
+`promoted(path)` lets the plugin refresh the Synth page's library.
+
+**The seed set:** the eight demo sounds from the step 3–5 listening round, written by
+`addons/audio_kit/tools/make_creative_seed.gd` through `promote` (so exactly as Promote writes
+them). Re-run it after tuning: `test_creative_seed_library` fails ("run make_creative_seed.gd")
+once a seed sound no longer matches what its knobs build.
+
+| Sound | Body | Settings | Category | Level | Macros |
+| --- | --- | --- | --- | --- | --- |
+| Cave Dweller | voice | Hum 0.8, Haunted 0.7, Murky 0.5, Drenched 0.6, Beefy 0.4, Wonky 0.2 | voice | −3.9 dB | Hum, Haunted |
+| Haunted Choir | voice | Sing 0.8, Haunted 0.8, Crowd 0.6, Bloom 0.5, Drenched 0.5 | voice | 0 | Sing, Haunted |
+| Struck Glass Marimba | mallet | Struck 0.8, Glassy 0.7, Sparkly 0.3, Drenched 0.3 | perc | 0 | Struck, Glassy |
+| Grainy Wind | pipe | Grainy 0.85, Haunted 0.3, Bloom 0.6, Sparkly 0.2, Drenched 0.6, Swirl 0.3 | fx | +1.3 dB | Grainy, Less Drenched |
+| Soft Pipe | pipe | Soft 0.8, Smooth 0.7, Sing 0.3, Drenched 0.4, Solo 0.6 | woodwind | 0 | Soft, Smooth |
+| Funk String | pluck | Quack 0.8, Struck 0.6, Gritty 0.4, Beefy 0.3, Slinky 0.1 | pluck | 0 | Quack, Struck |
+| Ghost Piano | epiano | Haunted 0.6, Swirl 0.35, Murky 0.3, Drenched 0.5, Wonky 0.3 | keys | 0 | Haunted, Less Drenched |
+| Drowned Bell | bell | Haunted 0.5, Beefy 0.3, Drenched 0.7, Murky 0.4 | bell | 0 | Haunted, Murky |
+
+Screenshots: `/home/claude/out/flavor4/` (the library filtered to creative, the Promote dialog,
+the page's menu with the creative library), and in the docs (`flavor_creative.png`,
+`flavor_promote.png`).
+
+## Built: step 6, docs, tutorial, tests
+
+- `docs/flavor.md` rewritten for v2: the knobs and switches in one table, shared parts, stages
+  and the budget, the bodies (what "brighter" moves on each), Randomise / Mutate / Reset, macros,
+  the creative library and Promote, code.
+- Tutorial 8 (`docs/tutorials/index.md`): a body step, Randomise picking a body, macros on Save,
+  a Promote step with the library browser, macros from game code; "Behind the knobs" rewritten
+  for v2 (the base, a bodies table with knob maps, every knob's recipe on the Analogue, the
+  switches, overlaps and the full-tilt limits); the "still describes v1" note is gone. Every
+  Flavor screenshot was retaken on v2 in the same numbered style (the page at 1320 px wide: the
+  toolbar no longer fits 1180), plus three new ones.
+- README, `docs/sound_lab.md`, `docs/library.md`, `docs/synth.md` and `docs/HANDOFF.md`: knob
+  counts, bodies, the creative library, Promote, Open in Flavor.
+- Tests: `test_randomise_and_mutate` (Randomise picks every body over 120 seeds, pins a body
+  without changing the knobs, Mutate keeps the body), `test_body_choice` and
+  `test_undo_reset_randomise_mutate` on the page, `test_promote_to_the_creative_library`,
+  `test_creative_seed_library` (every seed sound present, a Flavor sound, not stale, two named
+  macros, listed under the creative source, Open in Flavor), and the oscillator worst case in
+  `test_combinations_stay_inside_the_engine`.
+
+## To tune by ear
+
+Everything since step 2 was tuned by measurement only. Listening sets: `/home/claude/out/flavor2/`
+(step 2), `/home/claude/out/flavor3/` (bodies, new knobs, demo sounds). After any retune, run
+`make_creative_seed.gd` so the creative library matches.
+
+**Bodies (step 3)**
+- Which bodies are not recognisable as what they're named? (`flavor3/bodies/`.)
 - The plucked string is struck partials, not a Karplus-Strong comb (the comb would ring up the
   oscillators knobs add). Is it string enough?
+
+**The new knobs (step 4)**
+- Which knob ends need another round? (`flavor3/knobs/`.)
 - Struck is a transient on env3 (no attack sample layer: no oscillator left at full tilt). Hard
   enough? It peaks over the ceiling and the limiter takes the snap.
-- Haunted's low end is "Calm". Keep the name?
-- Macros are each one knob, not "the furthest knob and its partner". Bloom, Slinky, Crowd and
-  Wonky only make macros when nothing else will (rows can't reach envelope times, glide, voices
-  or drift). Should Flavor's ADSRs become stages envelopes so a macro can reach their times?
-- Randomise keeps the body (as decided for step 1); a "Randomise picks a body" toggle is still
-  possible.
+- Haunted's low end is labelled "Calm". Keep the name?
+
+**Macros (step 5)**
+- Macros are each one knob, not "the furthest knob and its partner". Keep one knob per macro, or
+  pair them?
+- Bloom, Slinky, Crowd and Wonky only make macros when nothing else will (rows can't reach ADSR
+  envelope times, glide, voices or drift); Bloom's macro reaches its filter move but not its
+  slower attack. Should Flavor's ADSRs become stages envelopes so a macro can reach their times
+  (`envN.time` rows)?
+
+**Step 2, re-listen after the offset (DC) fix of step 5**
+- Tape (Gritty, Wonky, Lo-Fi) and Sparkly's frequency-shifted echo left offsets of 0.03–0.15
+  before the fix; the knobs were approved with those in. Re-listen to Gritty, Wonky, Lo-Fi and
+  Sparkly now that they're gone.
+- Step 2's own questions, still open:
+  - Every step 2 value is by measurement: which knobs need another round by ear?
+  - Glassy at full rings a bell under the glass, and the rings overlap across fast bass notes
+    (their decays are their own, not the amp envelope's alone). Keep, shorten, or tie them to
+    the release?
+  - Silky's exciter is faint by design. Stronger (which brightens Silky), or drop it?
+  - Swirl's top: rotary speed 0.85 (near tremolo). Should the rotor instead spin up during each
+    held note (an envelope on its speed), which "accelerating" might have meant?
+  - The spring (and now the granular processor) giving way when tape and rotary run is silent to
+    the user; is that acceptable, or should the page say so?
+  - Beefy with `bonsai`?
+
+**Randomise and the creative library (this round)**
+- Randomise now picks any of the eleven bodies with equal odds. Weight them (more analogue?), or
+  keep a "keep body" option after all?
+- The seed sounds' names and categories (Grainy Wind as fx, Struck Glass Marimba as perc): keep?
+- Note ↔ Chord dropping its third on the busiest settings is silent; acceptable?
 
 ## Order of work
 
-1. Body plumbing with the v1 base as the only body (no sound change).
-2. Rebuild the existing knobs on the new engine (table 1), tuned by ear in rounds with Chris.
-3. Add bodies as the GM family models land.
-4. The four new knobs (table 3).
-5. Macros on save, the creative library and Promote.
-6. Docs, tutorial, tests.
+1. Body plumbing with the v1 base as the only body (no sound change). **Done.**
+2. Rebuild the existing knobs on the new engine (table 1), tuned by ear in rounds with Chris. **Done** (approved for now).
+3. Add bodies as the GM family models land. **Done** (waiting for ears).
+4. The four new knobs (table 3). **Done** (waiting for ears).
+5. Macros on save, the creative library and Promote. **Done** (waiting for ears).
+6. Docs, tutorial, tests. **Done.**
+7. Tuning by ear: "To tune by ear" above.
