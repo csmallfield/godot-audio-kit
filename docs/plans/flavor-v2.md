@@ -359,6 +359,21 @@ processor takes them off again ahead of the echoes (tape hysteresis and shifted 
 0.03–0.15 too, analogue included, since step 2). `test_no_offset_builds_up`; a scan of every
 body on 20 settings now finds at most 0.007.
 
+### Open questions for Chris (steps 3 to 5)
+
+- Every body and new knob is tuned by measurement: which bodies are not recognisable, and which
+  knob ends need another round by ear? (`/home/claude/out/flavor3/`.)
+- The plucked string is struck partials, not a Karplus-Strong comb (the comb would ring up the
+  oscillators knobs add). Is it string enough?
+- Struck is a transient on env3 (no attack sample layer: no oscillator left at full tilt). Hard
+  enough? It peaks over the ceiling and the limiter takes the snap.
+- Haunted's low end is "Calm". Keep the name?
+- Macros are each one knob, not "the furthest knob and its partner". Bloom, Slinky, Crowd and
+  Wonky only make macros when nothing else will (rows can't reach envelope times, glide, voices
+  or drift). Should Flavor's ADSRs become stages envelopes so a macro can reach their times?
+- Randomise keeps the body (as decided for step 1); a "Randomise picks a body" toggle is still
+  possible.
+
 ## Order of work
 
 1. Body plumbing with the v1 base as the only body (no sound change).
