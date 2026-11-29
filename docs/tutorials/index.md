@@ -15,7 +15,7 @@ Sound Lab is on `main`. Each module below walks through making one simple thing.
 | [5. Recording](#5-recording-play-along-and-record-a-take) | A take played on a MIDI keyboard | Sequencer, Loops |
 | [6. Pseudo-Speech](#6-pseudo-speech-give-a-character-a-voice) | A line of gibberish dialogue with subtitles | Pseudo-Speech |
 | [7. Your own voice](#7-make-your-own-voice-a-goblin) | A goblin speech voice | Pseudo-Speech |
-| [8. Flavor](#8-flavor-dial-in-a-funky-bass) | A funky bass from named knobs | Flavor |
+| [8. Flavor](#8-flavor-dial-in-a-funky-bass) | A funky bass from named knobs, bodies, and the creative library | Flavor |
 | [9. Match a recording](#9-match-a-recording-turn-an-auxy-sound-into-a-patch) | A patch copied from an Auxy instrument | Synth |
 | [10. The synth's toolbox](#10-the-synths-toolbox-an-evolving-pad) | An evolving pad, with LFOs, a modulation matrix, macros and effects | Synth |
 | [11. The libraries](#11-the-libraries-find-a-patch-and-a-drum-kit) | A patch and a drum kit found in the libraries | Synth, Loops |
@@ -23,7 +23,7 @@ Sound Lab is on `main`. Each module below walks through making one simple thing.
 
 1. Get the latest: `git pull` on `main` in your `godot-audio-kit` folder.
 2. Build the native core, so instruments, loops, songs and voices play live: `cd native` then `scons` (about a minute the first time). The SFX page works without it; the Synth, Loops, Sequencer and Pseudo-Speech pages fall back to slower baked playback, the Flavor page can still build and save sounds but not play them, and matching a recording (tutorial 9) needs it.
-3. Open the project in Godot 4.5 or later. The screenshots are from 4.5, except tutorials 6, 7 and 9, which are from 4.7 on a Mac. Tutorial 8's show the Flavor page on its own, outside the editor window. The Audio Kit plugin is already enabled (**Project → Project Settings → Plugins** if not).
+3. Open the project in Godot 4.5 or later. The screenshots are from 4.5, except tutorials 6, 7 and 9, which are from 4.7 on a Mac. Tutorial 8's show the Flavor page (and, for the creative library, the Synth page's library) on its own, outside the editor window. The Audio Kit plugin is already enabled (**Project → Project Settings → Plugins** if not).
 4. Click **Sound Lab** in the bar at the top of the editor, beside 2D, 3D and Script. It has six pages, as tabs: **SFX**, **Synth**, **Flavor**, **Loops**, **Sequencer** and **Pseudo-Speech**.
 
 Everything Sound Lab makes is an ordinary file in your project, under `res://audio/` unless you choose another folder. Every edit can be undone with **Ctrl+Z** (Cmd+Z on a Mac).
@@ -717,7 +717,7 @@ A speaker that already holds the goblin picks up your changes the next time you 
 
 ## 8. Flavor: dial in a funky bass
 
-The Flavor page makes an instrument from fourteen knobs and five switches named for what you hear: Lean ↔ Beefy, Silky ↔ Gritty, Polite ↔ Farty. Where the Synth page (tutorial 2) has every setting, Flavor has a few strong ones, and each knob moves many settings at once. In this tutorial you turn one neutral sound into a quacking, pumping bass, link a knob to your MPK Mini, and save it for your game, in about ten minutes.
+The Flavor page makes an instrument from eighteen knobs and five switches named for what you hear: Lean ↔ Beefy, Silky ↔ Gritty, Calm ↔ Haunted. Where the Synth page (tutorial 2) has every setting, Flavor has a few strong ones, and each knob moves many settings at once. Every knob acts on a **body**, the sound you start from: a synth, a plucked string, a bell, a choir and seven more. In this tutorial you turn one neutral sound into a quacking, pumping bass, save it, promote a sound into the creative library, and link a knob to your MPK Mini, in about fifteen minutes.
 
 What you make is an ordinary patch, the same kind the Synth page makes, so it plays, saves and works in Loops and the Sequencer like any other. Live playing needs the native core (see Before you start). Without it, the knobs and saving still work.
 
@@ -725,17 +725,17 @@ What you make is an ordinary patch, the same kind the Synth page makes, so it pl
 
 ![The Flavor page, with its parts numbered](images/flavor_glance.png)
 
-1. The sound's name, **Randomise**, **Mutate** with its amount slider, **Undo** and **Reset**.
-2. The menu of sounds you've saved from this page, **Save**, and **Open in Synth**.
-3. **Two-way knobs**. Each rests in the middle, which is the starting sound, and turns either way toward one of its two words.
-4. **Add knobs**. Each rests at zero, fully left, and only turns up, toward its second word.
+1. The sound's name, the **Body** drop-down, **Randomise**, **Mutate** with its amount slider, **Undo** and **Reset**.
+2. The menu of sounds you've saved from this page (and the creative library's), **Save**, **Promote…** and **Open in Synth**.
+3. **Two-way knobs** (eleven). Each rests in the middle, which is the body's own sound, and turns either way toward one of its two words.
+4. **Add knobs** (seven). Each rests at zero, fully left, and only turns up, toward its second word.
 5. The switches. **Minor** is greyed out until Note ↔ Chord is turned up far enough for it to matter.
 6. The keyboard's controls, as on the Synth page: **Oct -** and **Oct +**, **Velocity**, **All off** and **MIDI input**.
 7. The **Limiter** light. It comes on when a sound is loud enough to reach the limiter that ends every Flavor sound.
 8. The scope shows what you're playing.
 9. The keyboard: click it, use your computer keys, or play a MIDI keyboard.
 
-With every control at rest you hear the **base sound**: a plain, pleasant synth tone that works as a bass, a chord or a lead. Every knob sculpts that one sound.
+With every control at rest you hear the body's **base sound**. The page starts on **Analogue**: a plain, pleasant synth tone that works as a bass, a chord or a lead. Every knob sculpts that one sound.
 
 To turn a knob, drag it **up or right** (down or left to go the other way). Hold **Shift** for fine steps, or roll the mouse wheel. While you drag, the knob shows its value: −1 to 1 for a two-way knob, 0 to 1 for an add knob. **Double-click** a knob to send it back to rest. Hover over one to read what it does.
 
@@ -750,7 +750,16 @@ To turn a knob, drag it **up or right** (down or left to go the other way). Hold
 
 Every knob works this way: the far ends are meant to be too much, so the useful sounds are usually somewhere along the way.
 
-### Step 2: shape a funk bass
+### Step 2: try another body
+
+![The Body drop-down on Voice](images/flavor_body.png)
+
+1. Open the **Body** drop-down (1) and choose **Voice**. Play a chord (`Q`, `E`, `T` on the computer keys): a small choir singing "oh".
+2. Turn **Woody ↔ Glassy** up, then down. On the choir, "brighter" moves the vowel toward "ee" and "rounder" toward "oo"; on the Analogue it moved the oscillator's shape. Each knob means the same thing on every body, acting on what that body is made of.
+3. Try **Bell**, **Plucked string** and **Texture** with the same knob. The knobs stay where they are when you change body; only the starting sound changes.
+4. Choose **Analogue** again and double-click the knob back to rest. The bass is built on the Analogue.
+
+### Step 3: shape a funk bass
 
 ![Four knobs set for a quacking bass](images/flavor_bass.png)
 
@@ -759,11 +768,11 @@ Set four knobs, playing low notes after each one:
 1. **Lean ↔ Beefy** (1) to about **0.60**, for weight.
 2. **Murky ↔ Sparkly** (2) down to about **−0.50**. The tone closes up and goes dark. This leaves room for the next two knobs to open it again.
 3. **Pluck ↔ Bloom** (3) down to about **−0.30**, so each note starts with a snap and settles quickly.
-4. **Shut ↔ Quack** (4) up to about **0.90**. This is a wah pedal rocked on every note: play a few and you'll hear each one go "wow". Play harder (click lower on a key, or raise **Velocity**) and it opens further.
+4. **Shut ↔ Quack** (4) up to about **0.90**. This is a wah pedal rocked on every note, with a mouth beside it saying "wow": play a few notes and you'll hear each one. Play harder (click lower on a key, or raise **Velocity**) and it opens further.
 
-Knobs add up. Murky closed the filter and Quack throws it open on each note, so together they give a bigger sweep than Quack alone. Try turning Murky ↔ Sparkly the other way, up toward Sparkly: the wah mostly disappears, because the filter is already open (Quack's "mouth" still says its vowel).
+Knobs add up. Murky closed the filter and Quack throws it open on each note, so together they give a bigger sweep than Quack alone. Try turning Murky ↔ Sparkly the other way, up toward Sparkly: the wah mostly disappears, because the filter is already open (the mouth still says its vowel).
 
-### Step 3: add dirt, glide and a pump
+### Step 4: add dirt, glide and a pump
 
 ![Filthy and Slinky turned up, Pump ticked](images/flavor_dirt.png)
 
@@ -771,33 +780,52 @@ Knobs add up. Murky closed the filter and Quack throws it open on each note, so 
 2. Turn **Stiff ↔ Slinky** (2) up to about **0.25**. The sound now plays **one note at a time** and slides from each note to the next. A reminder appears beside the keyboard controls (4), because chords stop working while this knob is up. Play a line with big jumps to hear the slides.
 3. Tick **Pump** (3). The level ducks on every beat and swells back, like a bass ducking under a kick drum. Hold a note to hear it breathe.
 
-That's the bass. If you want it wilder, try **Polite ↔ Farty**; if you want it bigger and wider, try **Solo ↔ Crowd** upward (turn Slinky back down first if you want chords).
+That's the bass. If you want it wilder, try **Polite ↔ Farty**; if you want a harder attack, **Soft ↔ Struck** upward; if you want it bigger and wider, **Solo ↔ Crowd** upward (turn Slinky back down first if you want chords).
 
-### Step 4: Randomise, Mutate and Undo
+### Step 5: Randomise, Mutate and Undo
 
 ![The toolbar after Randomise](images/flavor_random.png)
 
-1. **Randomise** (1) makes a new sound from scratch. Most knobs land near rest and three or four are pushed far, so each result has a character. The message (6) confirms it.
-2. **Mutate** (2) makes a near neighbour of the current sound: every knob moves a little.
+1. **Randomise** (1) makes a new sound from scratch, on a **body picked at random**: the Body drop-down (7) shows which one, and the message (6) names it. Most knobs land near rest and three or four are pushed far, often the ones that suit the body (Struck on a string, Haunted on a bell, Sing on a voice), so each result has a character.
+2. **Mutate** (2) makes a near neighbour of the current sound, on the same body: every knob moves a little.
 3. The slider (3) sets how far Mutate moves them. Left is a nudge; right is a different sound.
-4. **Undo** (4) steps back to the sound before the last change, so a good sound is never lost to the next press. Press it until your bass from Step 3 is back.
-5. **Reset** (5) puts every control at rest: the base sound.
+4. **Undo** (4) steps back to the sound before the last change, body included, so a good sound is never lost to the next press. Press it until your bass from Step 4 is back.
+5. **Reset** (5) puts every control at rest and keeps the body: that body's base sound.
 
 A good way to explore: press **Randomise** until something catches your ear, then **Mutate** a few times to circle around it.
 
-### Step 5: save it
+### Step 6: save it
 
 ![Name, Save, the confirmation and the saved-sounds menu](images/flavor_save.png)
 
 1. Type a name, such as `funk_bass`, in the name box (1).
 2. Click **Save** (2). The message (3) confirms it was saved to `res://audio/patches/funk_bass.tres`.
-3. The sound is now in the menu of saved sounds (4). Choose it there later and every knob and switch goes back to where you left it.
+3. The sound is now in the menu of saved sounds (4). Choose it there later and every knob, switch and the body go back to where you left them.
 
 Saving also **evens out the loudness**. Some combinations are much louder than others, so Save measures the sound and gives it one fixed gain, to bring it within a few decibels of the base sound. The message shows the gain it chose (+0.0 dB here: this sound was already in range). It's a fixed number, not a compressor, so how hard you play still matters just as much.
 
-The saved file also appears in the Synth page's **Library**, among your patches, and works as a track's instrument on the Loops page.
+And it gives the sound two **macros**, named in the message: its two most expressive moves, each a knob turned further ("Less Quack" eases the wah back; "Beefy" adds weight). On the Synth page they're the first two knobs of the Macros panel, and a game can turn them while the sound plays (Step 10).
 
-### Step 6: turn a knob from your MPK Mini
+The saved file also appears in the Synth page's **Library**, among your patches, and works as a track's instrument on the Loops page. **Promote…** (5) is the next step; **Open in Synth** (6) is Step 9.
+
+### Step 7: promote a sound into the creative library
+
+The kit has a **creative library**: evocative sounds made on this page, such as Cave Dweller and Haunted Choir, that ship with the addon. You can add your own.
+
+![Promote: a name and a category](images/flavor_promote.png)
+
+1. Make a sound worth keeping, or open one from the saved-sounds menu (its last part lists the creative library: try **Cave Dweller**).
+2. Type a name, such as `deeper cave`, and click **Promote…** (1).
+3. The dialog suggests a library name in Title Case (2), "Deeper Cave", and a category from the body (3), voice for the Voice body. Change either if you like.
+4. Click **Promote** (4). The message confirms the copy in `addons/audio_kit/patches/creative/`, with its loudness evened out and its macros, as Save does. If the library already has a sound of that name, the button says **Replace** instead.
+
+![The creative library in the Synth page's library](images/flavor_creative.png)
+
+On the Synth page, open the **Library**'s **Filters** and set **Source** to **creative** (1). The list (2) shows the library. The details (3) say a sound was made on the Flavor page and list its tags, such as `voice, hum, haunted` (the search box finds them too). **Open in Flavor** (4) opens the sound back on the Flavor page with its knobs where they were.
+
+The creative library is part of the addon folder. If you replace the addon with a newer copy, keep your own files from `addons/audio_kit/patches/creative/` (or keep the folder in version control).
+
+### Step 8: turn a knob from your MPK Mini
 
 ![A knob waiting to be linked to a MIDI controller](images/flavor_midi.png)
 
@@ -810,7 +838,7 @@ On a two-way knob, the middle of the hardware knob's travel is rest. To remove a
 
 Hold a note and sweep Shut ↔ Quack from the MPK: the held note follows as you turn.
 
-### Step 7 (optional): fine-tune it on the Synth page
+### Step 9 (optional): fine-tune it on the Synth page
 
 Click **Open in Synth**. A copy of the sound opens on the Synth page, where you can see and change every setting the knobs chose: its oscillators, filter, envelopes, modulation rows and effects. The last section of this tutorial explains what you'll find there.
 
@@ -820,7 +848,7 @@ This is one way. Once you change the copy on the Synth page and save it, the kno
 
 The knobs go to where they were, and you hear that earlier sound rebuilt from them; the Synth page edits are in your saved file, but not in what the Flavor page is playing. So finish on the Flavor page first, then move to the Synth page for detail work.
 
-### Step 8: use it in your game
+### Step 10: use it in your game
 
 A Flavor sound is a patch, so it plays the same way as the bass from tutorial 2 (this needs the native core in the exported game):
 
@@ -833,33 +861,42 @@ bass.note_on(36, 0.9)        # C2, fairly hard
 bass.note_off(36, 0.5)       # let go half a second later
 ```
 
+Turn its macros while it plays, say as the player speeds up (0 is the sound as saved, 1 the macro's full move):
+
+```gdscript
+bass.patch.macros = [0.6, 0.0, 0.0, 0.0]   # macro 1 most of the way
+```
+
+The creative library's sounds load the same way, from the addon: `load("res://addons/audio_kit/patches/creative/Cave Dweller.tres")`.
+
 You can also build one from code, with the same names the knobs have:
 
 ```gdscript
-var patch := AKFlavor.build({lean_beefy = 0.6, shut_quack = 0.9, pump = true})
-AKFlavor.level(patch)   # even out its loudness, as Save does
+var patch := AKFlavor.build({body = "pluck", lean_beefy = 0.6, shut_quack = 0.9, pump = true})
+AKFlavor.level(patch)        # even out its loudness, as Save does
+AKFlavor.add_macros(patch)   # and give it its two macros
 ```
 
-Knobs take −1 to 1 (two-way) or 0 to 1 (add); switches take `true` or `false`; anything left out is at rest. The knobs live in the editor only: a running game plays the finished patch.
+Knobs take −1 to 1 (two-way) or 0 to 1 (add); switches take `true` or `false`; `body` takes a body's id (`docs/flavor.md` lists them); anything left out is at rest. The knobs live in the editor only: a running game plays the finished patch.
 
 ### Tips
 
 - Start with one or two knobs. Because they add up, five knobs at full is usually a mess; two or three at half is usually a sound.
 - **Murky** with **Quack** is the funkiest pairing; **Beefy** with **Farty** is a tuba; **Lean** with **Farty** is a raspberry; **Glassy** with **Bloom** and **Drenched** is a shimmering pad.
+- On **Voice**, **Hum** with **Haunted** and **Drenched** is something living in a cave; **Sing** with **Crowd** and **Haunted** is a choir in a ruin. On **Struck bar**, **Struck** with **Glassy** is a glass marimba.
+- **Grainy** past half way and **Haunted** past a third share one granular processor; with tape (Gritty, Wonky or Lo-Fi) and Swirl's rotary both running it steps aside for more room reverb, so turn Swirl down if Grainy's shimmer seems to vanish.
 - **Bounce** turns held chords into an arpeggio in time with the tempo. With **Slinky** up as well, it slides between the steps.
-- If the **Limiter** light is on all the time, the combination is very loud or very resonant. It won't clip (the limiter holds it), but backing off Quack, Gritty or Farty will sound cleaner.
+- If the **Limiter** light is on all the time, the combination is very loud or very resonant. It won't clip (the limiter holds it), but backing off Quack, Gritty, Struck or Farty will sound cleaner.
 - **Pump**, **Bounce** and the echo from **Dry ↔ Drenched** follow the tempo, which is 120 BPM on this page.
-- Solo ↔ Crowd, Still ↔ Swirl and **Wide** are mostly about stereo width, so judge them on headphones or stereo speakers.
+- Solo ↔ Crowd, Still ↔ Swirl, Calm ↔ Haunted and **Wide** are mostly about stereo width and space, so judge them on headphones or stereo speakers.
 
 ### Behind the knobs: what each one changes
 
-Every knob is a recipe. Turning it moves a handful of the patch's settings together, each by its own amount, and that's all it does: there is no hidden processing. This section lists each recipe, using the names you'll see if you click **Open in Synth**.
+Every knob is a recipe. Turning it moves a handful of the patch's settings together, each by its own amount, and that's all it does: there is no hidden processing. This section lists each recipe, using the names you'll see if you click **Open in Synth**. Why each value was chosen is in `docs/plans/flavor-v2.md`.
 
-> These tables describe Flavor's first version. Flavor v2 rebuilt Woody ↔ Glassy, Silky ↔ Gritty, Clean ↔ Filthy, Still ↔ Swirl, Steady ↔ Wonky, Dry ↔ Drenched, Murky ↔ Sparkly, Shut ↔ Quack, Solo ↔ Crowd and Lo-Fi on newer engine features; until this section is rewritten, their v2 recipes are in `docs/plans/flavor-v2.md` ("Built: step 2").
+**How to read the tables.** Each row is one setting, with its value when the knob is fully down, at rest, and fully up, on the **Analogue** body. In between, a setting moves in a straight line from its rest value to its end value unless the notes say otherwise. "–" means the knob leaves that setting alone at that end, and "absent" means the oscillator, effect or modulation row doesn't exist there. On other bodies the same recipe applies, except the rows marked **(map)**, which move whatever the body names for that job (see Bodies below).
 
-**How to read the tables.** Each row is one setting, with its value when the knob is fully down, at rest, and fully up. In between, a setting moves in a straight line from its rest value to its end value unless the notes say otherwise. "–" means the knob leaves that setting alone at that end, and "absent" means the oscillator, effect or modulation row doesn't exist there.
-
-**The base sound.** With everything at rest, the patch is:
+**The base sound.** With everything at rest on the Analogue body, the patch is:
 
 | Part | Settings |
 | --- | --- |
@@ -869,18 +906,38 @@ Every knob is a recipe. Turning it moves a handful of the patch's settings toget
 | Filter | Ladder, cutoff 2500 Hz, resonance 0.2, drive 1.2 |
 | Amp envelope | Attack 0.01 s, decay 0.5 s, sustain 0.6, release 0.25 s |
 | Envelope 2 | Attack 0, decay 0.35 s, sustain 0.15, release 0.25 s |
-| Modulation rows | env2 → cutoff 1.0; key → cutoff 0.4; velocity → cutoff 0.5 (all in octaves) |
+| Modulation rows | env2 → cutoff 1.0 (the "bite"); key → cutoff 0.4; velocity → cutoff 0.5 (all in octaves) |
 | Effects | Saturate (drive 4 dB, mix 0.5), delay (dotted eighth notes, feedback 0.2, mix 0.08), reverb (room 0.45, mix 0.12), limiter (ceiling −1 dB) |
 
-Several knobs add an **EQ** or a **compressor** at the front of the effects. They aren't in the base, so their rest value is "flat" or "off". Filter cutoff changes are given in octaves, because that's how knobs that share the cutoff add up.
+Several knobs add an **EQ**, a **compressor**, a **tape** machine or effects of their own. They aren't in the base, so their rest value is "flat", "off" or "absent". Filter cutoff changes are given in octaves, because that's how knobs that share the cutoff add up.
+
+#### Bodies
+
+Every body keeps the base's ladder filter, its three modulation rows and its effects chain, and replaces the oscillators (three at most, so the knobs have room to add theirs), the envelopes and a few voice settings. A body's **knob map** says what the shared jobs move on it: **tone** (brighter or rounder: Silky ↔ Gritty, Woody ↔ Glassy, Sparkly, Farty), **sub** (weight: Lean ↔ Beefy), **strike** (the attack's hardness: Soft ↔ Struck) and **grain** (Smooth ↔ Grainy, on the Texture body). A body without a sub or a strike is left alone by that part of the knob.
+
+| Body | Oscillators | tone | sub | strike | Other |
+| --- | --- | --- | --- | --- | --- |
+| Analogue | morph 0.55, a sine sub | morph position | sub level | – | unison 2 |
+| Plucked string | 16 harmonic partials (decay 1.6 s, highs damped, slightly stretched), a pick's noise burst (12 ms), a sub | partials' hardness | sub level | hardness and the pick's level | the amp envelope is the string's decay (1.8 s) |
+| Struck bar | `modal` wood (1 : 3.92 : 9.24), the upper modes on velocity, a sub | mallet hardness | sub level | upper modes and hardness | amp decay 1.2 s |
+| Bell | `modal` bell (decay 4 s), a `metal` clang two octaves up (0.5 s) | hardness | – | the clang | amp decay 5 s, release 2.5 s |
+| Bowed ensemble | morph 0.68 stacked three (14 cents), the octave above, bow noise | morph position | – | bow noise | unison 2, attack 0.18 s, vibrato, a 1.5 kHz body |
+| Reed | pulse 0.4, breath | a narrower pulse (hollow to nasal) | – | breath | resonant filter at 1.5 kHz, saturation, a 1.1 kHz body, vibrato |
+| Pipe | morph 0.15 (sine to triangle), breath, the overblown octave | morph position | – | the chiff (a burst of breath at the start) | vibrato in pitch and level |
+| Voice | the `vowel` wavetable at "oh", stacked three, breath | the vowel ("ee" brighter, "oo" rounder) | – | breath | unison 2, vibrato |
+| Organ | partials at 16', 8', 5 1/3' and 4'; a 2 2/3' percussion; upper drawbars | upper drawbars' level | – | the percussion | no velocity, scanner chorus, tube saturation |
+| Electric piano | an FM pair whose bark mellows as the note rings, a tine ping on velocity | FM depth | – | the ping | velocity deepens the bark |
+| Texture | `grains` of saw (45 a second, 90 ms, scattered in pitch and pan), a soft morph tone | the tone's position | the tone's level | – | attack 0.3 s; grain: grain length and jitter |
+
+Some knobs take far more from one body than another (Lean on bodies whose weight is all in the fundamental; Bloom on bodies that have rung out before a slow attack arrives), so those bodies add a fixed **make-up** gain at that knob's end. Body vibratos use LFO 4.
 
 #### Lean ↔ Beefy
 
-Low-end weight. Beefy adds two subs and lifts the lows and low-mids; Lean removes the sub and cuts everything below about 700 Hz.
+Low-end weight. Beefy adds a square sub and lifts the lows and low-mids, then squashes; Lean removes the sub and cuts everything below about 700 Hz.
 
 | Setting | Lean (−1) | Rest | Beefy (+1) |
 | --- | --- | --- | --- |
-| Oscillator 2 (sine sub) level | 0 | 0.25 | 0.60 |
+| The sub (map): oscillator 2's level | 0 | 0.25 | 0.60 |
 | A square oscillator one octave down | absent | absent | level 0.60 |
 | EQ low shelf | −24 dB at 700 Hz | flat (150 Hz) | +9 dB at 250 Hz |
 | EQ mid peak | −8 dB at 400 Hz | flat (300 Hz) | +10 dB at 500 Hz |
@@ -894,35 +951,59 @@ The saturate's output is also trimmed on the way up (by 2.5 dB at full, on a cur
 
 #### Silky ↔ Gritty
 
-Smooth or rough, at the source. Silky gets its smoothness by removing roughness while adding clean highs; Gritty roughens the oscillator itself.
+Smooth or rough, at the source. Silky removes roughness and adds clean tones above; Gritty roughens the oscillator itself and pushes a tape machine into saturation.
 
 | Setting | Silky (−1) | Rest | Gritty (+1) |
 | --- | --- | --- | --- |
-| Oscillator 1 position | 0.36 (triangle) | 0.55 | 0.72 (saw) |
+| Tone (map): oscillator 1's position | 0.36 (triangle) | 0.55 | 0.72 (saw) |
 | A sine one octave up / two octaves up | level 0.30 / 0.12 | absent | absent |
-| Noise bending oscillator 1 (FM from a silent noise oscillator) | absent | absent | index 0.8 |
+| Exciter (800 Hz) | drive 0.8, mix 0.8 | absent | absent |
+| Noise bending oscillator 1 (FM from the shared noise oscillator) | absent | absent | index 0.8 |
 | A saw an octave and a fifth up, hard-synced to oscillator 1 | absent | absent | level 0.35 |
+| Tape (shared): drive / hysteresis / output | absent | absent | +16 dB / 0.6 / +5 dB |
 | Filter cutoff | +0.5 octave | 2500 Hz | +1 octave |
 | Filter resonance | 0.05 | 0.20 | 0.45 |
 | Filter drive | 0.6 | 1.2 | 3.0 |
-| env2 → cutoff | 0.3 | 1.0 | 1.5 |
+| Bite (env2 → cutoff) | 0.3 | 1.0 | 1.5 |
 | Amp attack | 0.035 s | 0.01 s | – |
 | Saturate mix | 0.1 | 0.5 | – |
-| EQ high shelf at 5 kHz | +6 dB | flat | – |
+| EQ high shelf at 5 kHz | +4 dB | flat | – |
 | Gain | −1 dB | – | +2 dB |
+
+The exciter only brightens highs that exist, so on the round Silky tone it is a faint air, not a brightening. The tape's ceiling falls as it is driven, so its output makes up about a third of the drive.
+
+#### Smooth ↔ Grainy
+
+Continuous and even, or broken into grains.
+
+| Setting | Smooth (−1) | Rest | Grainy (+1) |
+| --- | --- | --- | --- |
+| Tone (map) | −0.12 (oscillator 1 at 0.43) | 0.55 | – |
+| Filter resonance / drive | 0.10 / 1.0 | 0.20 / 1.2 | – |
+| Saturate mix | 0.2 | 0.5 | – |
+| Unison detune | 4 cents | 8 cents | – |
+| The shared noise oscillator's level (on bodies with breath or bow noise) | a fifth of the body's | the body's | – |
+| EQ high shelf at 5 kHz | −1.5 dB | flat | – |
+| A `grains` oscillator (saw grains, jitter 0.8, pan spread 0.8, percussive window) | absent | absent | 52 grains a second of 25 ms, spray 0.5 semitones, level 0.55 |
+| The body's own oscillators | – | – | × 0.65 |
+| Granular processor (shared): size / texture / density / pitch / pan spread / mix | absent | absent | 0.15 / 0.25 / 0.85 / +12 semitones / 0.8 / 0.45 |
+| Gain | – | – | +1.5 dB |
+
+The grains oscillator fades in over 0 to 0.6, going from 12 grains a second of 70 ms to 52 of 25 ms: a crackle, then a cloud. The granular processor (Clouds) comes in over 0.5 to 1, from its neutral settings (size 0.5, texture 0.5, density 0.7). On the Texture body, Grainy works the body's own cloud instead (shorter, more scattered grains; percussive past half way), and Smooth lengthens and steadies them.
 
 #### Woody ↔ Glassy
 
-The material. Woody is a hollow tone that is struck and damped; Glassy is a bell that rings on.
+The material, from real resonances: a wooden bar struck and damped, or glass and a bell ringing on.
 
 | Setting | Woody (−1) | Rest | Glassy (+1) |
 | --- | --- | --- | --- |
-| Oscillator 1 position | 0.90 (near square) | 0.55 | 0.15 (near sine) |
-| Bell FM: a silent sine at 3.5 times the note, bending oscillator 1 | absent | absent | index 1.2 |
-| env2 → oscillator 1's FM (brightest at the strike) | absent | absent | 2.5 |
+| Tone (map): oscillator 1's position | 0.90 (near square) | 0.55 | 0.15 (near sine) |
+| A `modal` wood bar an octave up (hardness 0.85) | level 0.60, decay 0.20 s | absent | absent |
+| `modal` glass two octaves up (hardness 1) | absent | absent | level 0.45, decay 2.5 s |
+| A bell an octave up, in the same bank (hardness 0.8, decay 2.5 s) | absent | absent | level 0.50 |
 | Filter cutoff | −1 octave | 2500 Hz | +1.5 octaves |
 | Filter resonance | 0.35 | 0.20 | 0.10 |
-| env2 → cutoff (the knock) | 2.5 | 1.0 | – |
+| Bite (env2 → cutoff: the knock) | 2.5 | 1.0 | – |
 | Envelope 2 decay / sustain | 0.08 s / 0 | 0.35 s / 0.15 | 0.75 s / – |
 | Amp decay | 0.25 s | 0.5 s | 1.5 s |
 | Amp sustain | 0.15 | 0.6 | 0.35 |
@@ -930,7 +1011,9 @@ The material. Woody is a hollow tone that is struck and damped; Glassy is a bell
 | EQ mid peak | +6 dB at 450 Hz | flat | – |
 | EQ high shelf at 5 kHz | −4 dB | flat | +5 dB |
 | Saturate mix | – | 0.5 | 0.2 |
-| Gain | +1 dB | – | −1.5 dB |
+| Gain | −0.5 dB | – | −5.5 dB |
+
+The wood's decay shortens from 0.35 s as the knob goes down. The glass rings longer as the knob goes up (1 s at the start, 1.75 s at half, 2.5 s at full), and the bell joins over 0.5 to 1, which is where most of Glassy's gain cut comes in. Glass and bell modes ring on their own, so they can outlast the amp envelope.
 
 #### Murky ↔ Sparkly
 
@@ -939,19 +1022,39 @@ Dark and closed, or open with movement in the highs.
 | Setting | Murky (−1) | Rest | Sparkly (+1) |
 | --- | --- | --- | --- |
 | Filter cutoff | −3 octaves (about 310 Hz) | 2500 Hz | +2.5 octaves (about 14 kHz) |
-| env2 → cutoff | 0.3 | 1.0 | – |
+| Bite (env2 → cutoff) | 0.3 | 1.0 | – |
 | key → cutoff (how much high notes open the filter) | 0 | 0.4 | 1.0 |
 | velocity → cutoff | 0.2 | 0.5 | 1.0 |
-| Oscillator 1 position | – | 0.55 | 0.65 |
+| Tone (map): oscillator 1's position | – | 0.55 | 0.65 |
 | A saw one octave up, doubled and detuned 18 cents | absent | absent | level 0.30 |
 | A saw two octaves up | absent | absent | level 0.15 |
-| The "ting": a sine three octaves up, shaped by Envelope 3 (decay 0.25 s, no sustain) | absent | absent | level 0.30 |
+| The "ting": two struck sine partials three octaves up (1 and 2.76 times; decays 0.25 and 0.12 s), around the filter | absent | absent | level 0.22 |
 | Chorus (3 voices, 1.2 Hz) | absent | absent | mix 0.4 |
-| Pitch effect, one octave up | absent | absent | mix 0.25 |
+| Frequency-shifted echo (+4 Hz, the right side −4 Hz; 110 ms) | absent | absent | feedback 0.6, mix 0.3 |
 | EQ high shelf | −12 dB at 5 kHz | flat | +10 dB at 3 kHz |
 | EQ mid peak | +4 dB at 250 Hz | flat | – |
 | Reverb mix / damp | 0.22 / 0.9 | 0.12 / 0.5 | 0.20 / – |
 | Gain | +2.5 dB | – | +1.5 dB |
+
+Each time round, the shifted echo climbs a few hertz on the left and falls on the right: a wide, barber-pole sparkle.
+
+#### Soft ↔ Struck
+
+Only the first few milliseconds of each note.
+
+| Setting | Soft (−1) | Rest | Struck (+1) |
+| --- | --- | --- | --- |
+| Strike (map) | −1 | – | +1 |
+| Amp attack | 0.07 s | 0.01 s | 0 |
+| Envelope 2 attack | 0.12 s | 0 | 0 |
+| velocity → cutoff | 0.2 | 0.5 | 0.9 |
+| Filter cutoff | −0.4 octave | 2500 Hz | – |
+| EQ high shelf at 5 kHz | −2 dB | flat | – |
+| Envelope 3 (attack 0, no sustain) | unused | unused | decay 23 ms |
+| env3 → amp / → cutoff / → pitch | absent | absent | 0.8 / 3 octaves / 0.7 semitones |
+| env3 → the shared noise oscillator's level (a click) | absent | absent | 0.6 |
+
+The Analogue has no strike in its map; on the other bodies Struck hardens the mallet, the pick, the hammer's ping, the organ's percussion or the pipe's chiff, and Soft softens them. Envelope 3's decay grows from 8 ms as the knob goes up. The transient peaks over the limiter's ceiling at full Struck, and the limiter holds it: that is the snap.
 
 #### Pluck ↔ Bloom
 
@@ -967,11 +1070,47 @@ Only how a note moves over time; the resting tone stays the same.
 | Envelope 2 decay | 0.12 s | 0.35 s | – |
 | Envelope 2 sustain | 0 | 0.15 | 1.0 |
 | Envelope 2 release | – | 0.25 s | 1.25 s |
-| env2 → cutoff | 3.0 | 1.0 | 1.5 |
+| Bite (env2 → cutoff) | 3.0 | 1.0 | 1.5 |
 | Filter cutoff | – | 2500 Hz | −1 octave (the envelope then opens it) |
 | Gain | +3.5 dB | – | −0.5 dB |
 
 The Bloom attack is curved so the swell arrives early: 0.44 s at half, 1.21 s at full. This knob **multiplies** the attack and release times (Pluck shortens the attack to a tenth; Bloom makes the release six times longer), which is why it is applied after the other knobs that add to those times.
+
+#### Hum ↔ Sing
+
+A voice joins the body: a sawtooth through a vocal tract (a **formant** filter, filter 2, beside the body's own filter), shared with Quack.
+
+| Setting | Hum (−1) | Rest | Sing (+1) |
+| --- | --- | --- | --- |
+| The mouth: a saw through filter 2 (formant, tenor, in parallel) | level 0.80 | absent | level 0.85 |
+| The body's own oscillators | × 0.5 | – | × 0.5 |
+| Filter 2's vowel | 1.15 (past "oo") | (0.85, "oo") | 0 ("ah") |
+| Filter 2's resonance (formant Q) | 0.8 | (1.2) | 1.5 |
+| Filter 2's formant shift (a bigger tract) | −3 semitones | (0) | – |
+| Breath: a noise oscillator through filter 2 | absent | absent | level 0.10 |
+| Vibrato: LFO 1 (5.5 Hz, after 0.25 s) → pitch | absent | absent | 0.12 semitones |
+| Filter cutoff | −1.5 octaves | 2500 Hz | – |
+| EQ high shelf at 5 kHz / mid peak | −6 dB / +2 dB | flat | +2 dB / – |
+| Gain | +2.5 dB | – | +4 dB |
+
+The values in brackets are where the mouth sits when Quack or this knob first brings it in. With Quack up too, Quack's envelope still throws the vowel on every note.
+
+#### Shut ↔ Quack
+
+A wah pedal, with a mouth. Both ends park the filter two octaves lower; what differs is whether each note then throws it open.
+
+| Setting | Shut (−1) | Rest | Quack (+1) |
+| --- | --- | --- | --- |
+| Filter cutoff | −2 octaves (625 Hz) | 2500 Hz | −2 octaves (625 Hz) |
+| Filter resonance | 0.60 | 0.20 | 0.75 |
+| Bite (env2 → cutoff) | 0 | 1.0 | 5.0 |
+| velocity → cutoff | 0 | 0.5 | 2.0 |
+| Envelope 2 attack (the "w" of the wah) | – | 0 | 0.04 s |
+| Envelope 2 decay / sustain | – | 0.35 s / 0.15 | 0.22 s / 0 |
+| The mouth: a saw through filter 2 (formant, tenor, Q 1.2, vowel 0.85 "oo", in parallel) | absent | absent | level 1.0 |
+| env2 → filter 2's vowel (toward "ah": "wow") | absent | absent | −0.85 |
+| The body's own oscillators | – | – | × 0.6 |
+| Gain | – | – | +1 dB |
 
 #### Solo ↔ Crowd
 
@@ -985,42 +1124,30 @@ One exposed player, or many not quite together.
 | Reverb width | 0 (mono) | 1.0 | – |
 | Vibrato: LFO 1 at 5.5 Hz, fading in after 0.25 s, → pitch | 0.3 semitones | absent | absent |
 | random → pitch (each note starts slightly off) | absent | absent | 0.12 semitones |
+| Drift (each oscillator of each voice wanders on its own) | absent | absent | 6 cents at 0.4 Hz |
 | Chorus (3 voices, 0.6 Hz) | absent | absent | mix 0.5, over the top half only |
 | Gain | – | – | +5 dB, over the top half only |
 
 Seven detuned voices partly cancel each other, which is what the gain makes up for.
 
-#### Shut ↔ Quack
-
-A wah pedal. Both ends park the filter two octaves lower; what differs is whether each note then throws it open.
-
-| Setting | Shut (−1) | Rest | Quack (+1) |
-| --- | --- | --- | --- |
-| Filter cutoff | −2 octaves (625 Hz) | 2500 Hz | −2 octaves (625 Hz) |
-| Filter resonance | 0.60 | 0.20 | 0.75 |
-| env2 → cutoff | 0 | 1.0 | 5.0 |
-| velocity → cutoff | 0 | 0.5 | 2.0 |
-| Envelope 2 attack (the "w" of the wah) | – | 0 | 0.04 s |
-| Envelope 2 decay / sustain | – | 0.35 s / 0.15 | 0.22 s / 0 |
-| Gain | – | – | +1 dB |
-
 #### Dry ↔ Drenched
 
-No room at all, or echoes and a wash that barely fades. Drenched comes in stages: the delay over the first 60% of the travel, the reverb from 20% up, and a second reverb over the last 40%.
+No room at all, or echoes and a vast space that barely fades. Drenched comes in stages: the delay over the first 60% of the travel, a spring in the middle, the reverb from 20% up, and Galactic over the last 40%.
 
 | Setting | Dry (−1) | Rest | Drenched (+1) |
 | --- | --- | --- | --- |
 | Delay mix | 0 | 0.08 | 0.70 |
 | Delay feedback | – | 0.2 | 0.80 |
 | Delay damping | – | 3500 Hz | 1800 Hz |
+| Spring (decay up to 3 s, chirp 0.6) | absent | absent | absent (mix 0.45 at 0.45, in from 0.1, gone by 0.8) |
 | Reverb mix | 0 | 0.12 | 1.0 |
 | Reverb room | – | 0.45 | 0.98 |
 | Reverb damp | – | 0.5 | 0.6 |
-| A second reverb after the first (room 0.9) | absent | absent | mix 0.8 |
+| Galactic (`airwindows`), after the reverb: replace 0.5, brightness 0.4, bigness 1 | absent | absent | a wet share of 0.6 |
 | Amp release | a quarter of its length | 0.25 s | – |
-| Gain | – | – | −14 dB |
+| Gain | – | – | −2 dB (−4 dB at half) |
 
-The gain falls on a curve (−4 dB at half) because delay and reverb add their sound on top of the notes, and they pile up fastest near the top.
+The gain falls on a curve (−14 dB by the top) because delay and reverb add their sound on top of the notes; Galactic hands back much less than it takes from the dry, so it adds 12 dB back as it comes in. The spring and Galactic never run together.
 
 #### Clean ↔ Filthy (add knob)
 
@@ -1032,30 +1159,61 @@ Dirt after the synth, in three overlapping stages.
 | Saturate mix / asymmetry | 0.5 / 0 | 1.0 / 0.4 | 1.0 / 0.4 |
 | Saturate output (level compensation) | 0 dB | −11 dB | −11 dB |
 | EQ mid peak ahead of the saturation | flat | +8 dB at 800 Hz | +8 dB at 800 Hz |
-| Growl effect at 45 Hz | absent | depth 0.5, mix 0.32 | depth 0.8, mix 0.8 |
-| Crush effect | absent | absent | 3 bits, hold 14, fully wet |
+| `chow` (a lopsided fuzz): threshold / ratio / drive / mix | absent | −13 dB / 9:1 / 8 dB / 0.34 | −24 dB / 20:1 / 12 dB / 0.85 |
+| Growl at 45 Hz: depth / mix | absent | 0.46 / 0.2 | 0.7 / 0.5 |
+| Waveshaper **fold** (low-pass 7 kHz): drive / output / mix | absent | absent | 15 dB / −12 dB / 0.6 |
+| Crush | absent | absent | 3 bits, hold 14, fully wet |
 
-Saturation ramps over 0 to 0.5, the growl over 0.3 to 0.8, and the crush over 0.65 to 1. The mid boost in front makes the distortion bite in the midrange, not only on the bass.
+Saturation ramps over 0 to 0.5, the fuzz and growl over 0.3 to 0.8, and the fold and crush over 0.65 to 1. The mid boost in front makes the distortion bite in the midrange, not only on the bass. After the dirt, a 20 Hz high-pass takes off the constant offset lopsided distortion leaves.
 
 #### Still ↔ Swirl (add knob)
 
-Movement. A phaser ramps in over the first half and a flanger from 0.4 up, while LFO 2 swings each note around.
+Movement. A string ensemble ramps in over the first half and a rotary speaker from 0.4 up, while LFO 2 swings each note around.
 
 | Setting | Rest (0) | Half (0.5) | Full (1) |
 | --- | --- | --- | --- |
-| Phaser | absent | mix 0.6, 8 stages, 0.65 Hz, feedback 0.6 | the same, at 1.0 Hz |
-| Flanger | absent | mix 0.1 | mix 0.6, depth 4.5 ms, feedback 0.78 |
+| Ensemble: dry / wet | absent | 0.65 / 0.75 | 0.65 / 0.75 |
+| Ensemble: slow rate and depth / fast depth (6 Hz) | absent | 0.8 Hz, 0.7 / 0.3 | the same |
+| Rotary: speed / mix / drive | absent | 0.12 / 0.58 / 0.03 | 0.85 / 0.95 / 0.2 |
 | LFO 2 (sine) rate | unused | 1.2 Hz | 3.5 Hz |
 | lfo2 → pan | absent | 0.4 | 0.8 |
 | lfo2 → oscillator position | absent | 0.1 | 0.2 |
-| lfo2 → pitch | absent | 0.03 semitones | 0.2 semitones |
-| Gain | – | +2 dB | +2 dB |
+| Gain | – | +4.4 dB | +4 dB |
 
-The gain rises to +4 dB around three-quarters, where the phaser and flanger partly cancel each other. The LFO's rate rises on a curve (slow for most of the travel, fast at the top). Each note restarts the LFO, so the notes of a chord spread across the stereo field instead of moving together.
+The rotary's speed rises on a curve (it spins up late) and eases toward each new setting over 0.8 s, as a real cabinet's rotors do; 1.0 would be full tremolo. Each note restarts the LFO, so the notes of a chord spread across the stereo field instead of moving together.
+
+#### Steady ↔ Wonky (add knob)
+
+Pitch drift, from warmth to a failing synth, and at the top a worn tape.
+
+| Setting | Rest (0) | Half (0.5) | Full (1) |
+| --- | --- | --- | --- |
+| Drift (each oscillator of each voice on its own) | absent | 12 cents at 0.9 Hz | 40 cents at 1.5 Hz |
+| random → pitch (each note starts off pitch) | absent | 0.13 semitones | 0.25 semitones |
+| random → cutoff (each note a little brighter or duller) | absent | 0.25 octaves | 0.5 octaves |
+| Tape (shared): wow / flutter | absent | absent | 0.8 / 0.5 |
+
+Drift starts at 3 cents and grows with the square of the knob, so the lower half is warmth. The tape's wow and flutter come in over 0.5 to 1 and bend the whole sound together.
+
+#### Calm ↔ Haunted (add knob)
+
+The uncanny.
+
+| Setting | Rest (0) | Half (0.5) | Full (1) |
+| --- | --- | --- | --- |
+| Drift | absent | 5 cents at 0.15 Hz | 10 cents at 0.15 Hz |
+| LFO 6 (smooth random, 0.35 Hz) → pitch / → amp | absent | 0.1 semitones / −0.1 | 0.2 semitones / −0.2 |
+| Ghost echoes: frequency shifter (−2.5 Hz, the right side +2.5 Hz; 260 ms) | absent | feedback 0.55, mix 0.35 | the same |
+| Granular processor (shared): size / texture / pitch / position / recycle / reverb / mix | absent | +0.08 / +0.08 / −2.8 semitones / +0.07 / +0.08 / +0.09 / 0.1 | +0.35 / +0.35 / −12 semitones / +0.3 / +0.35 / +0.4 / 0.45 |
+| Reverb mix / room / damp | 0.12 / 0.45 / 0.5 | 0.25 / 0.6 / 0.65 | 0.37 / 0.75 / 0.8 |
+| EQ high shelf at 5 kHz | flat | −1.5 dB | −3 dB |
+| Gain | – | +1.75 dB | +3.5 dB |
+
+The ghost echoes come in over 0 to 0.5: each time round, the copies shift further down on the left and up on the right, so they drift apart and off pitch. The granular processor comes in over 0.35 to 1: long, smeared grains read from far back and fed back on themselves, an octave down (frozen grains). Grainy's and Haunted's settings add up on the one processor.
 
 #### Note ↔ Chord (add knob)
 
-Three more oscillators, each a copy of oscillator 1 at a fixed distance above the note you play. They fade in one after another.
+Three more oscillators, each a copy of the body's main oscillator at a fixed distance above the note you play. They fade in one after another.
 
 | Setting | Rest (0) | Half (0.5) | Full (1) |
 | --- | --- | --- | --- |
@@ -1064,7 +1222,7 @@ Three more oscillators, each a copy of oscillator 1 at a fixed distance above th
 | An oscillator an octave and a major third up (a minor third with **Minor**) | absent | absent | level 0.55 |
 | Gain | – | −2.25 dB | −4.5 dB |
 
-The octave fades in over 0 to 0.35, the fifth over 0.25 to 0.65, and the third over 0.6 to 1. They take oscillator 1's shape, so they follow Silky, Gritty, Woody and Glassy. The distances are fixed, so the third is major on every note, or minor on every note.
+The octave fades in over 0 to 0.35, the fifth over 0.25 to 0.65, and the third over 0.6 to 1. They take the main oscillator's final shape, so they follow Silky, Gritty, Woody and Glassy. The distances are fixed, so the third is major on every note, or minor on every note. When the other knobs have used almost every oscillator a patch may have (sixteen), the third and then the fifth are left out.
 
 #### Polite ↔ Farty (add knob)
 
@@ -1075,29 +1233,17 @@ Four things rising together: flap, rasp, squelch and sag.
 | Flap | LFO 3 (saw) rate | unused | slows from 40 Hz to 22 Hz |
 | Flap | lfo3 → amp / → cutoff | absent | −0.9 / 2.5 octaves |
 | Flap | random → LFO 3's rate (each note flaps at its own speed) | absent | 0.4 |
-| Rasp | Oscillator 1 position | 0.55 | 0.95 (near square) |
-| Rasp | Growl effect at 28 Hz | absent | depth 0.7, mix 0.6 |
+| Rasp | Tone (map): oscillator 1's position | 0.55 | 0.95 (near square) |
+| Rasp | Growl effect at 28 Hz (in the dirt stage) | absent | depth 0.7, mix 0.6 |
 | Squelch | Filter cutoff | 2500 Hz | −1.2 octaves |
 | Squelch | Filter resonance | 0.20 | 0.65 |
 | Sag | Every oscillator's tuning | 0 | 150 cents flat |
-| Sag | Envelope 4 (attack 0.04 s, full sustain, release 0.3 s) → pitch | absent | +1.5 semitones |
+| Sag | An envelope (attack 0.04 s, full sustain, release 0.3 s) → pitch | absent | +1.5 semitones |
 | Sag | random → pitch | absent | 0.3 semitones |
 | Sag | Amp release | 0.25 s | 0.40 s |
 | Level | Gain | – | +3 dB at half, −2 dB at full |
 
-The sag is a trick: every oscillator is tuned flat, and Envelope 4 adds the same amount back while a key is held. So a note scoops up from flat as it starts, sits in tune, and droops flat again when you let go. This knob adds no bass of its own; pair it with Beefy for that.
-
-#### Steady ↔ Wonky (add knob)
-
-Slow, random pitch drift, like a worn tape.
-
-| Setting | Rest (0) | Full (1) |
-| --- | --- | --- |
-| LFO 4 (smooth random) rate | unused | 0.5 Hz rising to 2.5 Hz |
-| lfo4 → pitch | absent | 0.9 semitones |
-| lfo4 → amp (small dips in level) | absent | −0.2 |
-| random → pitch (each note starts off pitch) | absent | 0.4 semitones |
-| random → cutoff (each note a little brighter or duller) | absent | 0.5 octaves |
+The sag is a trick: every oscillator is tuned flat, and an envelope adds the same amount back while a key is held. So a note scoops up from flat as it starts, sits in tune, and droops flat again when you let go. This knob adds no bass of its own; pair it with Beefy for that.
 
 #### Stiff ↔ Slinky (add knob)
 
@@ -1112,24 +1258,26 @@ The glide time rises on a curve (0.05 s at a quarter, 0.14 s at half), so the lo
 
 | Switch | What it sets |
 | --- | --- |
-| **Bounce** | The arpeggiator: up, two octaves, sixteenth notes, each step half its length |
+| **Bounce** | The arpeggiator: up, two octaves, sixteenth notes, each step half its length; a slow body's attack is cut to 0.02 s so the steps are heard |
 | **Pump** | LFO 5, a ramp once per beat that runs with the song (not restarted by notes), → amp 0.8; gain −2 dB. The level dips about 14 dB at the start of each beat |
-| **Lo-Fi** | EQ: lows −10 dB at 250 Hz, mids +5 dB at 1 kHz, highs −15 dB at 3.5 kHz; a crush effect (8 bits, hold 5); a noise oscillator at level 0.06 for hiss |
+| **Lo-Fi** | Tape (shared): drive +4 dB, hysteresis 0.2, wow 0.35, flutter 0.4, the highs gone above 5.5 kHz; EQ: lows −10 dB at 250 Hz, mids +5 dB at 1 kHz, highs −8 dB at 3.5 kHz; a crush (8 bits, hold 5); the shared noise oscillator at +0.06 for hiss |
 | **Wide** | Spread +0.7 (to full width), detune +6 cents, delay set to ping-pong with mix +0.17 and feedback +0.2 |
 | **Minor** | Note ↔ Chord's third is 15 semitones up instead of 16 |
 
 #### When knobs overlap
 
-- **They add.** If two knobs move the same setting, both offsets apply. Murky lowers the filter cutoff and so do Quack and Farty; Gritty, Woody, Quack and Farty all raise the resonance.
+- **They add.** If two knobs move the same setting, both offsets apply. Murky lowers the filter cutoff and so do Quack, Hum and Farty; Gritty, Woody, Quack and Farty all raise the resonance.
+- **Shared parts are shared.** One tape (Gritty, Wonky, Lo-Fi: drive and wow add up, the lowest high cut wins), one noise oscillator (Gritty, Lo-Fi, Struck, and a body's own breath), one mouth (Quack, Hum ↔ Sing), one granular processor (Grainy, Haunted).
 - **Ceilings stop runaway sums.** Resonance stops at 0.8, env2 → cutoff at 5 octaves, the cutoff stays between 60 Hz and 18 kHz, delay feedback stops at 0.85, and mixes and levels stay between 0 and 1.
 - **The order is fixed.** The result never depends on which knob you touched last. Pluck ↔ Bloom and Dry ↔ Drenched are applied last, because they multiply times that other knobs add to.
 - **Crowd wins on voices.** Full Lean and half Solo each drop to one voice, but only when Crowd isn't up.
-- **Each moving part has its own LFO.** LFO 1 is Solo's vibrato, LFO 2 Swirl, LFO 3 Farty's flap, LFO 4 Wonky's drift and LFO 5 Pump, so all five can run at once.
-- **Matching rows merge.** Crowd, Farty and Wonky each add a random → pitch row; the patch gets one row with the three amounts added.
-- **The effects run in a fixed order:** EQ, compressor, saturate, the knobs' own effects (growl, crush, phaser, flanger, chorus, pitch), delay, reverb, the second reverb, then the limiter.
+- **Each moving part has its own LFO.** LFO 1 is the vibrato of Solo and Sing, LFO 2 Swirl, LFO 3 Farty's flap, LFO 4 the body's own vibrato, LFO 5 Pump and LFO 6 Haunted's waver, so all of them can run at once.
+- **Matching rows merge.** Crowd, Farty and Wonky each add a random → pitch row; the patch gets one row with the amounts added.
+- **The effects run in a fixed order:** EQ, compressor, saturate, tape, the knobs' own effects in stages (dirt: fuzz, growl, fold, crush, then a 20 Hz high-pass; movement: chorus, ensemble, rotary; shimmer: the frequency shifters; polish: the exciter), the granular processor, delay, spring, reverb, Galactic, then the limiter.
+- **Two heavy effects at most.** Of tape, rotary, granular and spring at most two run, in that order of priority; granular or spring giving way hands half its mix to the reverb.
 - **The limiter is always last.** It holds every Flavor sound at −1 dB, so no combination can clip. When you save, one fixed gain is added just before it to even out the loudness.
 
-With everything turned all the way up, one sound uses 13 oscillators, 16 modulation rows, 5 LFOs and 15 effects. It's a lot for the computer to play, especially with Crowd's seven voices, so if playing stutters, turn Crowd or Chord down first.
+With everything turned all the way up, one sound uses 14 to 16 oscillators (depending on the body), 20 to 23 modulation rows, 6 LFOs and 19 effects. It's a lot for the computer to play, especially with Crowd's seven voices, so if playing stutters, turn Crowd or Chord down first.
 
 ## 9. Match a recording: turn an Auxy sound into a patch
 

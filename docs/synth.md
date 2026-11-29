@@ -518,7 +518,7 @@ The richer presets cost more to play: about 1% of a core per bass or lead note a
 
 ## Categories
 
-`category` (bass, lead, pad, keys, pluck, bell, strings, brass, organ, woodwind, arp, perc, fx, voice, other, or anything) groups patches in the Sound Lab's library browser. It doesn't change the sound or the bake key. Patches saved from the Sound Lab or Flavor also carry library metadata in the resource's metadata (`ak_library`: the tool that saved it, the author from the editor setting `audio_kit/library/author`, and the patch it was made from); it doesn't change the sound either.
+`category` (bass, lead, pad, keys, pluck, bell, strings, brass, organ, woodwind, arp, perc, fx, voice, other, or anything) groups patches in the Sound Lab's library browser. It doesn't change the sound or the bake key. Patches saved from the Sound Lab or Flavor also carry library metadata in the resource's metadata (`ak_library`: the tool that saved it, the author from the editor setting `audio_kit/library/author`, and the patch it was made from; the creative library's sounds also their bank, body and tags); it doesn't change the sound either.
 
 ## Scope tap
 
