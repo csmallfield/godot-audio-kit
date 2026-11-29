@@ -292,6 +292,70 @@ func test_v2_ingredients() -> String:
 	return ""
 
 
+## Flavor v2 step 4 (docs/plans/flavor-v2.md, table 3): the four new knobs.
+func test_new_knobs() -> String:
+	if AKFlavor.KNOBS.size() != 18 or AKFlavor.SWITCHES.size() != 5:
+		return "Flavor v2 has eighteen knobs and five switches"
+	# Hum <-> Sing: the shared mouth, opened to "ah" or closed past "oo".
+	var p := AKFlavor.build({hum_sing = 1.0})
+	if p.filter2.get("type", "") != "formant" or not _near(p.filter2.vowel, 0.0) or p.filter_routing != "parallel":
+		return "Sing should open the mouth to \"ah\": %s" % str(p.filter2)
+	if p.oscillators.filter(func(o: Dictionary) -> bool: return o.get("filter", "") == "2").size() != 2 or _row(p, "lfo1", "pitch").is_empty():
+		return "Sing should send a buzz and a breath through the mouth, with vibrato"
+	p = AKFlavor.build({hum_sing = -1.0})
+	if not _near(p.filter2.vowel, 1.0) or not _near(p.filter2.formant_shift, -3.0) or not _near(p.filter.cutoff_hz, 2500.0 * pow(2.0, -1.5)):
+		return "Hum should close the mouth: %s, cutoff %s" % [str(p.filter2), p.filter.cutoff_hz]
+	# Quack and Sing share one mouth.
+	p = AKFlavor.build({hum_sing = 1.0, shut_quack = 1.0})
+	if p.oscillators.filter(func(o: Dictionary) -> bool: return o.shape == "saw" and o.get("filter", "") == "2").size() != 1:
+		return "Quack and Sing should share one mouth"
+	# Soft <-> Struck: a felted swell, or a transient on env3 with a click of the shared noise.
+	p = AKFlavor.build({soft_struck = 1.0})
+	if p.env3.is_empty() or _row(p, "env3", "amp").is_empty() or _row(p, "env3", "pitch").is_empty() or not _near(p.amp_env.attack_s, 0.0):
+		return "Struck should snap: env3 %s, attack %s" % [str(p.env3), p.amp_env.attack_s]
+	var n := -1
+	for i in p.oscillators.size():
+		if p.oscillators[i].shape == "noise":
+			n = i
+	if n < 0 or _row(p, "env3", "osc%d.level" % (n + 1)).is_empty():
+		return "Struck should click the shared noise"
+	p = AKFlavor.build({soft_struck = -1.0})
+	if not _near(p.amp_env.attack_s, 0.07) or not _near(p.env2.attack_s, 0.12):
+		return "Soft should swell in: %s" % str(p.amp_env)
+	var mallet := AKFlavor.build({body = "mallet", soft_struck = 1.0}).oscillators[0]
+	if not _near(mallet.hardness, 0.85):
+		return "Struck should harden the bar's mallet (strike handle): %s" % mallet.hardness
+	# Smooth <-> Grainy: a cloud of grains, then the granular processor.
+	p = AKFlavor.build({smooth_grainy = 0.4})
+	if p.oscillators.filter(func(o: Dictionary) -> bool: return o.shape == "grains").size() != 1 or not _fx(p, "granular").is_empty():
+		return "a little Grainy should be a grain cloud alone"
+	p = AKFlavor.build({smooth_grainy = 1.0})
+	if _fx(p, "granular").size() != 1 or not _near(_fx(p, "granular")[0].pitch, 12.0) or not _near(_fx(p, "granular")[0].mix, 0.45):
+		return "full Grainy should break the sound into grains an octave up: %s" % str(_fx(p, "granular"))
+	if AKFlavor.build({body = "texture", smooth_grainy = 1.0}).oscillators.filter(func(o: Dictionary) -> bool: return o.shape == "grains").size() != 1:
+		return "Grainy should work the texture body's own cloud, not add one"
+	p = AKFlavor.build({smooth_grainy = -1.0, body = "reed"})
+	if not _near(p.oscillators[1].level, 0.035 * 0.2):
+		return "Smooth should take the body's breath away: %s" % p.oscillators[1].level
+	# Haunted: drift and a wobble, ghost echoes, then frozen grains an octave down.
+	p = AKFlavor.build({haunted = 0.3})
+	if p.drift.is_empty() or _fx(p, "freqshift").size() != 1 or not _fx(p, "granular").is_empty() or _row(p, "lfo6", "pitch").is_empty():
+		return "a little Haunted should waver, with ghost echoes"
+	p = AKFlavor.build({haunted = 1.0})
+	if _fx(p, "granular").size() != 1 or not _near(_fx(p, "granular")[0].pitch, -12.0) or _fx(p, "granular")[0].recycle <= 0.0:
+		return "full Haunted should freeze grains an octave down: %s" % str(_fx(p, "granular"))
+	# Grainy's and Haunted's grains are one processor; their pitches add up.
+	p = AKFlavor.build({haunted = 1.0, smooth_grainy = 1.0})
+	if _fx(p, "granular").size() != 1 or not _near(_fx(p, "granular")[0].pitch, 0.0) or not _near(_fx(p, "granular")[0].mix, 0.8):
+		return "Grainy and Haunted should share one granular processor: %s" % str(_fx(p, "granular"))
+	# With tape and a rotary running, the granular processor gives way to the room.
+	p = AKFlavor.build({haunted = 1.0, silky_gritty = 1.0, still_swirl = 1.0})
+	if not _fx(p, "granular").is_empty() or _fx(p, "reverb")[0].mix <= AKFlavor.build({haunted = 1.0}).effects.filter(
+			func(e: Dictionary) -> bool: return e.type == "reverb")[0].mix:
+		return "with tape and a rotary running, the grains should give way to the room"
+	return ""
+
+
 func test_switches() -> String:
 	var p := AKFlavor.build({bounce = true})
 	if not p.arp.get("on", false) or p.arp.rate != "1/16" or p.arp.octaves != 2:
@@ -328,15 +392,15 @@ func test_combinations_stay_inside_the_engine() -> String:
 	var p := AKFlavor.build(_all_up())
 	if p.oscillators.size() > AKPatch.MAX_OSC or p.mods.size() > AKPatch.MAX_MODS or p.lfos.size() + 2 > AKPatch.MAX_LFO:
 		return "everything up: %d oscillators, %d rows, %d LFOs" % [p.oscillators.size(), p.mods.size(), p.lfos.size() + 2]
-	if p.oscillators.size() != 13 or p.mods.size() != 13:
-		return "everything up should be 13 oscillators and 13 merged rows, got %d and %d" % [p.oscillators.size(), p.mods.size()]
+	if p.oscillators.size() != 15 or p.mods.size() != 20:
+		return "everything up should be 15 oscillators and 20 merged rows, got %d and %d" % [p.oscillators.size(), p.mods.size()]
 	if p.effects.back().type != "limiter":
 		return "the limiter is not last"
 	if _fx(p, "chorus").size() != 1:
 		return "Sparkly's and Crowd's choruses should merge into one"
 	if _fx(p, "crush").size() != 1 or _fx(p, "tape").size() != 1:
 		return "Filthy's and Lo-Fi's crushes, and every tape, should merge into one"
-	if p.oscillators.filter(func(o: Dictionary) -> bool: return o.shape == "noise").size() != 1:
+	if p.oscillators.filter(func(o: Dictionary) -> bool: return o.shape == "noise" and o.get("filter", "") != "2").size() != 1:
 		return "Gritty's and Lo-Fi's noise should be one oscillator"
 	# Four knobs raise the resonance and the envelope's throw: both are held.
 	p = AKFlavor.build({silky_gritty = 1.0, woody_glassy = -1.0, shut_quack = 1.0, polite_farty = 1.0})
@@ -364,6 +428,8 @@ func test_combinations_stay_inside_the_engine() -> String:
 				return "%s: %d oscillators, %d rows, %d LFOs, %d envelopes, %d modes" % [str(c), q.oscillators.size(), q.mods.size(),
 					q.lfos.size() + 2, q.envelopes.size() + 3, _modes(q)]
 			var heavy := 0
+			if q.mods.size() > AKPatch.MAX_MODS - 8:
+				return "%s leaves %d rows for the macros" % [str(c), AKPatch.MAX_MODS - q.mods.size()]
 			for e: Dictionary in q.effects:
 				if String(e.type) in ["tape", "rotary", "spring", "granular"]:
 					heavy += 1

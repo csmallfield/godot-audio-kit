@@ -4,10 +4,10 @@
 ##
 ##   var patch := AKFlavor.build({lean_beefy = 0.6, shut_quack = 1.0, pump = true})
 ##
-## Fourteen knobs and five switches (KNOBS, SWITCHES) sculpt a starting sound,
+## Eighteen knobs and five switches (KNOBS, SWITCHES) sculpt a starting sound,
 ## the body (BODIES), into an ordinary AKPatch: oscillators, filter, envelopes,
-## LFOs, matrix rows and effects, ending in a limiter. Eight knobs are two-way (-1 .. 1, 0 is
-## the base); six only add (0 .. 1). A knob moves many settings at once, and
+## LFOs, matrix rows and effects, ending in a limiter. Eleven knobs are two-way (-1 .. 1, 0 is
+## the base); seven only add (0 .. 1). A knob moves many settings at once, and
 ## knobs that move the same setting add up. The values at each end were tuned by
 ## ear, one control at a time: docs/plans/flavor-tab.md records them and why, and
 ## docs/plans/flavor-v2.md what Flavor v2 rebuilt on the expanded engine (modal
@@ -27,28 +27,36 @@ const KNOBS: Array[Dictionary] = [
 		hint = "Low-end weight: sub oscillators, lows and compression, or the lows cut away."},
 	{id = "silky_gritty", low = "Silky", high = "Gritty", two_way = true,
 		hint = "A smooth triangle with a clean sheen and air, or a rough saw with noise, a buzzing overtone and saturated tape."},
+	{id = "smooth_grainy", low = "Smooth", high = "Grainy", two_way = true,
+		hint = "Pure and even (no hiss, no rasp, the voices in tune), or broken into grains: a crackling cloud, then a granular shimmer an octave up."},
 	{id = "woody_glassy", low = "Woody", high = "Glassy", two_way = true,
 		hint = "The material: a struck wooden bar, quickly damped, or glass and then a bell ringing on."},
 	{id = "murky_sparkly", low = "Murky", high = "Sparkly", two_way = true,
 		hint = "Dark, closed and underwater, or open with a ting on every note and echoes that climb as they shimmer."},
+	{id = "soft_struck", low = "Soft", high = "Struck", two_way = true,
+		hint = "The very start of each note: a soft, felted swell, or a hard strike with a click and a snap of brightness."},
 	{id = "pluck_bloom", low = "Pluck", high = "Bloom", two_way = true,
 		hint = "How a note moves: a hard strike that dies at once, or a slow swell."},
-	{id = "solo_crowd", low = "Solo", high = "Crowd", two_way = true,
-		hint = "One exposed voice with vibrato, or many players spread wide."},
+	{id = "hum_sing", low = "Hum", high = "Sing", two_way = true,
+		hint = "A voice joins in: a closed-mouth hum, or an open, sung \"ah\" with breath and vibrato."},
 	{id = "shut_quack", low = "Shut", high = "Quack", two_way = true,
 		hint = "A wah pedal: parked closed and nasal, or rocked open on every note with a mouth saying \"wow\"."},
+	{id = "solo_crowd", low = "Solo", high = "Crowd", two_way = true,
+		hint = "One exposed voice with vibrato, or many players spread wide."},
 	{id = "dry_drenched", low = "Dry", high = "Drenched", two_way = true,
 		hint = "No room and notes that stop dead, or echoes, a spring, and at the top a vast space that barely fades."},
 	{id = "clean_filthy", low = "Clean", high = "Filthy", two_way = false,
 		hint = "Dirt in stages: saturation, then a lopsided fuzz with a growl, then it folds over and crushes."},
 	{id = "still_swirl", low = "Still", high = "Swirl", two_way = false,
 		hint = "Movement: a string ensemble, then a rotary speaker spinning up, while each note swings across the stereo field."},
+	{id = "steady_wonky", low = "Steady", high = "Wonky", two_way = false,
+		hint = "Every oscillator drifts on its own, from analog warmth to a failing synth; at the top, tape wow and flutter."},
+	{id = "haunted", low = "Calm", high = "Haunted", two_way = false,
+		hint = "The uncanny: a slow, uneasy waver, ghost copies drifting off pitch, then frozen grains an octave down in a far, dark room."},
 	{id = "note_chord", low = "Note", high = "Chord", two_way = false,
 		hint = "Adds an octave, then a fifth, then a third, until one key plays a chord."},
 	{id = "polite_farty", low = "Polite", high = "Farty", two_way = false,
 		hint = "Flap, rasp, squelch and sag."},
-	{id = "steady_wonky", low = "Steady", high = "Wonky", two_way = false,
-		hint = "Every oscillator drifts on its own, from analog warmth to a failing synth; at the top, tape wow and flutter."},
 	{id = "stiff_slinky", low = "Stiff", high = "Slinky", two_way = false,
 		hint = "One note at a time, gliding from each note to the next."},
 ]
@@ -56,29 +64,30 @@ const KNOBS: Array[Dictionary] = [
 ## toolbar. Each builds its own base state and declares its knob map: which of
 ## its settings the knobs' shared handles move (see _move), so a knob means the
 ## same thing on every body ("brighter", "more weight") whatever is underneath.
+## `likes`: knobs Randomise pushes far on this body more often.
 const BODIES: Array[Dictionary] = [
 	{id = "analogue", name = "Analogue",
-		hint = "A warm two-oscillator synth with a sub and a ladder filter: the neutral start."},
+		hint = "A warm two-oscillator synth with a sub and a ladder filter: the neutral start.", likes = []},
 	{id = "pluck", name = "Plucked string",
-		hint = "A string plucked with a pick: bright partials whose highs die first, and the pick's scratch."},
+		hint = "A string plucked with a pick: bright partials whose highs die first, and the pick's scratch.", likes = ["soft_struck", "woody_glassy", "dry_drenched"]},
 	{id = "mallet", name = "Struck bar",
-		hint = "A marimba's wooden bar under a mallet: a round knock, quickly gone."},
+		hint = "A marimba's wooden bar under a mallet: a round knock, quickly gone.", likes = ["soft_struck", "woody_glassy", "murky_sparkly"]},
 	{id = "bell", name = "Bell",
-		hint = "A cast bell: hum, prime and tierce ringing on for seconds, with a metal clang at the strike."},
+		hint = "A cast bell: hum, prime and tierce ringing on for seconds, with a metal clang at the strike.", likes = ["haunted", "dry_drenched", "woody_glassy"]},
 	{id = "bowed", name = "Bowed ensemble",
-		hint = "A string section: stacked, detuned saws that swell in, an octave above, bow hiss and vibrato."},
+		hint = "A string section: stacked, detuned saws that swell in, an octave above, bow hiss and vibrato.", likes = ["solo_crowd", "pluck_bloom", "still_swirl"]},
 	{id = "reed", name = "Reed",
-		hint = "A single reed: a hollow pulse that turns nasal as it brightens, breath, a woody body."},
+		hint = "A single reed: a hollow pulse that turns nasal as it brightens, breath, a woody body.", likes = ["shut_quack", "hum_sing", "silky_gritty"]},
 	{id = "pipe", name = "Pipe",
-		hint = "A flute or open pipe: a soft near-sine tone on a breath, a chiff of air at the start, gentle vibrato."},
+		hint = "A flute or open pipe: a soft near-sine tone on a breath, a chiff of air at the start, gentle vibrato.", likes = ["hum_sing", "smooth_grainy", "haunted"]},
 	{id = "voice", name = "Voice",
-		hint = "A small choir singing \"oh\": sung vowels on detuned voices, a breath, slow vibrato."},
+		hint = "A small choir singing \"oh\": sung vowels on detuned voices, a breath, slow vibrato.", likes = ["hum_sing", "haunted", "solo_crowd"]},
 	{id = "organ", name = "Organ",
-		hint = "Tonewheel drawbars (16', 8', 5 1/3', 4'), a fading third-harmonic percussion, the scanner's chorus."},
+		hint = "Tonewheel drawbars (16', 8', 5 1/3', 4'), a fading third-harmonic percussion, the scanner's chorus.", likes = ["still_swirl", "clean_filthy", "note_chord"]},
 	{id = "epiano", name = "Electric piano",
-		hint = "A tine piano: an FM bark that mellows as the note rings, a metal ping when struck hard."},
+		hint = "A tine piano: an FM bark that mellows as the note rings, a metal ping when struck hard.", likes = ["still_swirl", "soft_struck", "murky_sparkly"]},
 	{id = "texture", name = "Texture",
-		hint = "A granular cloud of short saw grains, scattered in pitch and across the stereo field, over a soft tone."},
+		hint = "A granular cloud of short saw grains, scattered in pitch and across the stereo field, over a soft tone.", likes = ["smooth_grainy", "haunted", "dry_drenched"]},
 ]
 const DEFAULT_BODY := "analogue"
 ## The switches, in display order.
@@ -153,11 +162,15 @@ static func build(settings: Dictionary = {}) -> AKPatch:
 	_solo_crowd(s, v.solo_crowd)
 	_clean_filthy(s, v.clean_filthy)
 	_shut_quack(s, v.shut_quack)
+	_hum_sing(s, v.hum_sing)
+	_smooth_grainy(s, v.smooth_grainy)
 	_still_swirl(s, v.still_swirl)
 	_note_chord(s, v.note_chord)
 	_polite_farty(s, v.polite_farty)
 	_steady_wonky(s, v.steady_wonky)
+	_haunted(s, v.haunted)
 	_stiff_slinky(s, v.stiff_slinky)
+	_soft_struck(s, v.soft_struck)
 	if v.bounce:
 		_bounce(s)
 	if v.pump:
@@ -298,8 +311,18 @@ static func randomise(seed: int, body := DEFAULT_BODY) -> Dictionary:
 		d[k.id] = clampf(x if k.two_way else absf(x) - 0.08, -1.0 if k.two_way else 0.0, 1.0)
 	var far := rng.randi_range(3, 4)
 	var order := range(KNOBS.size())
+	var likes: Array = []
+	for b: Dictionary in BODIES:
+		if b.id == d.body:
+			likes = b.likes
 	for i in far:
 		var j := rng.randi_range(i, order.size() - 1)
+		# Half the time, one of the knobs this body likes (if not pushed already).
+		if rng.randf() < 0.5 and not likes.is_empty():
+			var want: int = KNOBS.map(func(kn: Dictionary) -> String: return kn.id).find(likes[rng.randi_range(0, likes.size() - 1)])
+			var at := order.find(want)
+			if at >= i:
+				j = at
 		var t: int = order[i]
 		order[i] = order[j]
 		order[j] = t
@@ -387,6 +410,27 @@ static func _noise(s: Dictionary) -> int:
 	return int(s.noise)
 
 
+# The mouth Quack and Hum/Sing share: a formant filter (filter 2, in parallel
+# with the body's) parked at "oo", and a saw through it, silent until they raise
+# it. Returns the saw.
+static func _mouth(s: Dictionary) -> Dictionary:
+	if (s.filter2 as Dictionary).is_empty():
+		s.filter2 = {type = "formant", vowel = 0.85, formant_set = "tenor", formant_q = 1.2}
+		s.filter_routing = "parallel"
+		s.osc.append({shape = "saw", level = 0.0, filter = "2"})
+		s.mouth = s.osc.size() - 1
+	return s.osc[s.mouth]
+
+
+# The granular processor Grainy and Haunted share (Clouds): neutral until they
+# move its settings, which add up from Clouds' defaults.
+static func _granular(s: Dictionary) -> Dictionary:
+	if (s.granular as Dictionary).is_empty():
+		s.granular = {type = "granular", position = 0.5, size = 0.5, pitch = 0.0, density = 0.7, texture = 0.5, recycle = 0.0,
+			pan_spread = 0.5, reverb = 0.0, freeze = 0.0, mix = 0.0}
+	return s.granular
+
+
 # The one tape machine several controls share (Gritty's saturation, Wonky's wow,
 # Lo-Fi's wear): created on first use, neutral until they add to it.
 static func _tape(s: Dictionary) -> Dictionary:
@@ -412,7 +456,7 @@ static func _drift(s: Dictionary, cents: float, rate_hz: float) -> void:
 static func _base() -> Dictionary:
 	return {
 		map = {bite = ["mods", 0, "amount"], key_track = ["mods", 1, "amount"], vel_track = ["mods", 2, "amount"]},
-		voice = 0, noise = -1, grains = -1,
+		voice = 0, noise = -1, grains = -1, grain_source = "saw",
 		# Level make-up (dB at a knob's end, "id+" up, "id-" down) where a knob takes far
 		# more from this body than from the analogue (Lean on a body whose weight is all
 		# in its fundamental).
@@ -436,7 +480,7 @@ static func _base() -> Dictionary:
 		comp = {type = "compressor", threshold_db = -20.0, ratio = 1.0, makeup_db = 0.0},
 		sat = {type = "saturate", drive_db = 4.0, tone_hz = 8000.0, mix = 0.5, output_db = 0.0, asymmetry = 0.0},
 		filter2 = {}, filter_routing = "series", drift = {},
-		tape = {}, mid_fx = [], spring = {},
+		tape = {}, mid_fx = [], spring = {}, granular = {},
 		delay = {type = "delay", time_sync = "1/8.", feedback = 0.2, damp_hz = 3500.0, mix = 0.08},
 		reverb = {type = "reverb", room = 0.45, damp = 0.5, width = 1.0, mix = 0.12},
 		post_fx = [],
@@ -947,9 +991,7 @@ static func _shut_quack(s: Dictionary, k: float) -> void:
 		# The wah steps back a little to let the mouth through.
 		for o: Dictionary in s.osc:
 			o.level = float(o.level) * (1.0 - 0.4 * u)
-		s.filter2 = {type = "formant", vowel = 0.85, formant_set = "tenor", formant_q = 1.2}
-		s.filter_routing = "parallel"
-		s.osc.append({shape = "saw", level = 1.0 * u, filter = "2"})
+		_mouth(s).level += 1.0 * u
 		s.mods.append({source = "env2", dest = "vowel2", amount = -0.85 * u})
 	s.gain_db += 1.0 * u
 
@@ -1076,6 +1118,141 @@ static func _stiff_slinky(s: Dictionary, u: float) -> void:
 	s.glide_s = 0.02 + 0.48 * u * u
 
 
+static func _hum_sing(s: Dictionary, k: float) -> void:
+	var u := maxf(k, 0.0)
+	var d := maxf(-k, 0.0)
+	if u <= 0.0 and d <= 0.0:
+		return
+	# A voice beside the body: the shared mouth (a saw through a formant filter in
+	# parallel), opened toward "ah" or closed past "oo", while the body steps back.
+	var m := _mouth(s)
+	for o: Dictionary in s.osc:
+		if String(o.get("filter", "")) != "2":
+			o.level = float(o.level) * (1.0 - 0.5 * maxf(u, d))
+	m.level += 0.85 * u + 0.8 * d
+	s.filter2.vowel += -0.85 * u + 0.3 * d
+	if u > 0.0:
+		# Sung: breath through the same mouth, a brighter, sharper tract, a singer's
+		# delayed vibrato (lfo1, shared with Solo).
+		s.osc.append({shape = "noise", level = 0.1 * u, filter = "2"})
+		s.filter2.formant_q += 0.3 * u
+		if not s.lfos.has(1):
+			s.lfos[1] = {shape = "sine", rate_hz = 5.5, delay_s = 0.25}
+		s.mods.append({source = "lfo1", dest = "pitch", amount = 0.12 * u})
+		s.eq.high_db += 2.0 * u
+	if d > 0.0:
+		# Hummed: the lips closed: a bigger, blurrier tract and everything above the
+		# murmur taken away.
+		s.filter2.formant_shift = float(s.filter2.get("formant_shift", 0.0)) - 3.0 * d
+		s.filter2.formant_q -= 0.4 * d
+		s.cutoff_oct += -1.5 * d
+		s.eq.high_db += -6.0 * d
+		s.eq.mid_db += 2.0 * d
+	# The body stepping back and the mouth's narrow formants lose level: made up.
+	s.gain_db += 4.0 * u + 2.5 * d
+
+
+static func _soft_struck(s: Dictionary, k: float) -> void:
+	var u := maxf(k, 0.0)
+	var d := maxf(-k, 0.0)
+	_move(s, "strike", u - d)
+	if d > 0.0:
+		# A felted swell: the level and the filter ease in over tens of milliseconds,
+		# softer notes darker.
+		s.amp_env.attack_s += 0.06 * d
+		s.env2.attack_s += 0.12 * d
+		_move(s, "vel_track", -0.3 * d)
+		s.cutoff_oct += -0.4 * d
+		s.eq.high_db += -2.0 * d
+	if u > 0.0:
+		# A strike: the onset made instant, and a 10-25 ms transient on env3: a jump in
+		# level and brightness, a pitch blip down onto the note, and a click of the
+		# shared noise.
+		s.amp_env.attack_s *= 1.0 - u
+		s.env2.attack_s *= 1.0 - u
+		s.env3 = {attack_s = 0.0, decay_s = 0.008 + 0.015 * u, sustain = 0.0, release_s = 0.01, curve = "exp"}
+		s.mods.append({source = "env3", dest = "amp", amount = 0.8 * u})
+		s.mods.append({source = "env3", dest = "cutoff", amount = 3.0 * u})
+		s.mods.append({source = "env3", dest = "pitch", amount = 0.7 * u})
+		s.mods.append({source = "env3", dest = "osc%d.level" % (_noise(s) + 1), amount = 0.6 * u})
+		_move(s, "vel_track", 0.4 * u)
+
+
+static func _smooth_grainy(s: Dictionary, k: float) -> void:
+	var u := maxf(k, 0.0)
+	var d := maxf(-k, 0.0)
+	_move(s, "grain", u - d)
+	if d > 0.0:
+		# Pure: rounder, no resonance or rasp, the voices closer in tune, the hiss gone.
+		_move(s, "tone", -0.12 * d)
+		s.filter.resonance += -0.1 * d
+		s.filter.drive += -0.2 * d
+		s.sat.mix += -0.3 * d
+		s.detune_cents += -4.0 * d
+		if int(s.noise) >= 0:
+			s.osc[s.noise].level = float(s.osc[s.noise].level) * (1.0 - 0.8 * d)
+		s.eq.high_db += -1.5 * d
+	if u <= 0.0:
+		return
+	var t1 := clampf(u / 0.6, 0.0, 1.0)
+	var t2 := clampf((u - 0.5) / 0.5, 0.0, 1.0)
+	if int(s.grains) < 0:
+		# A crackling cloud of short, percussive grains at the note, scattered in pitch
+		# and across the field, while the body steps back.
+		for o: Dictionary in s.osc:
+			if String(o.get("filter", "")) != "2":
+				o.level = float(o.level) * (1.0 - 0.35 * t1)
+		s.osc.append({shape = "grains", source = s.grain_source, density = 12.0 + 40.0 * t1, grain_ms = 70.0 - 45.0 * t1, jitter = 0.8,
+			spray = 0.15 + 0.35 * u, pan_spread = 0.8, envelope = "perc", level = 0.55 * t1})
+	elif u > 0.5:
+		s.osc[s.grains].envelope = "perc"
+	if t2 > 0.0:
+		# Past half way the whole sound is broken into grains as well: short, hard-edged,
+		# many and at random, an octave up for a shimmer.
+		var g := _granular(s)
+		g.size += -0.35 * t2
+		g.texture += -0.25 * t2
+		g.density += 0.15 * t2
+		g.pitch += 12.0 * t2
+		g.pan_spread += 0.3 * t2
+		g.mix += 0.45 * t2
+	s.gain_db += 1.5 * t1
+
+
+static func _haunted(s: Dictionary, u: float) -> void:
+	if u <= 0.0:
+		return
+	var t1 := clampf(u / 0.5, 0.0, 1.0)
+	var t2 := clampf((u - 0.35) / 0.65, 0.0, 1.0)
+	# An uneasy waver: a slow, wide drift and a smooth random wobble (lfo6) in pitch
+	# and level.
+	_drift(s, 10.0 * u, 0.15)
+	s.lfos[6] = {shape = "smooth", rate_hz = 0.35, delay_s = 0.0}
+	s.mods.append({source = "lfo6", dest = "pitch", amount = 0.2 * u})
+	s.mods.append({source = "lfo6", dest = "amp", amount = -0.2 * u})
+	# Ghosts: echoes shifted down on the left and up on the right a few hertz each
+	# time round, so the copies drift apart and off pitch.
+	s.mid_fx.append({type = "freqshift", shift_hz = -2.5, stereo = 1.0, echo_ms = 260.0, feedback = 0.55 * t1, mix = 0.35 * t1, slot = "shimmer"})
+	if t2 > 0.0:
+		# Frozen grains an octave down: long, smeared grains read from far back,
+		# feeding on themselves, in the granular processor's own reverb.
+		var g := _granular(s)
+		g.size += 0.35 * t2
+		g.texture += 0.35 * t2
+		g.pitch += -12.0 * t2
+		g.position += 0.3 * t2
+		g.recycle += 0.35 * t2
+		g.reverb += 0.4 * t2
+		g.mix += 0.45 * t2
+	# A far, dark room.
+	s.reverb.mix += 0.25 * u
+	s.reverb.room += 0.3 * u
+	s.reverb.damp += 0.3 * u
+	s.eq.high_db += -3.0 * u
+	# The ghosts' crossfade and the far room take level from the dry.
+	s.gain_db += 3.5 * u
+
+
 # --- the switches ----------------------------------------------------------
 
 static func _bounce(s: Dictionary) -> void:
@@ -1150,6 +1327,8 @@ static func _assemble(s: Dictionary) -> AKPatch:
 		oscs.append(o)
 	p.oscillators = oscs
 	if not (s.filter2 as Dictionary).is_empty():
+		s.filter2.vowel = clampf(float(s.filter2.vowel), 0.0, 1.0)
+		s.filter2.formant_q = maxf(0.3, float(s.filter2.formant_q))
 		p.filter2 = s.filter2
 		p.filter_routing = s.filter_routing
 	if not (s.drift as Dictionary).is_empty():
@@ -1262,11 +1441,24 @@ static func _assemble(s: Dictionary) -> AKPatch:
 	s.reverb.room = clampf(s.reverb.room, 0.0, 0.98)
 	s.reverb.damp = clampf(s.reverb.damp, 0.0, 1.0)
 	s.reverb.width = clampf(s.reverb.width, 0.0, 1.0)
+	# The heavy effects are budgeted: at most two of tape, rotary, granular and
+	# spring run, in that order of priority. Granular or spring giving way hands
+	# half its mix to the room reverb.
+	var heavy := int(not tape.is_empty()) + int(once.has("rotary"))
+	var gran: Dictionary = s.granular
+	if not gran.is_empty():
+		if heavy >= 2:
+			s.reverb.mix = clampf(float(s.reverb.mix) + 0.5 * float(gran.mix), 0.0, 1.0)
+		else:
+			heavy += 1
+			for key: String in ["position", "size", "density", "texture", "recycle", "pan_spread", "reverb", "freeze"]:
+				gran[key] = clampf(float(gran[key]), 0.0, 1.0)
+			gran.pitch = clampf(float(gran.pitch), -24.0, 24.0)
+			gran.mix = clampf(float(gran.mix), 0.0, 0.8)
+			fx.append(gran)
 	fx.append(s.delay)
-	# The heavy effects are budgeted: at most two of tape, rotary and spring run.
-	# When all three are asked for, the spring gives way to the room reverb.
 	var spring: Dictionary = s.spring
-	if not spring.is_empty() and not tape.is_empty() and once.has("rotary"):
+	if not spring.is_empty() and heavy >= 2:
 		s.reverb.mix = clampf(float(s.reverb.mix) + 0.5 * float(spring.mix), 0.0, 1.0)
 		spring = {}
 	if not spring.is_empty():

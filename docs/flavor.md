@@ -1,6 +1,6 @@
 # Flavor
 
-The Sound Lab's **Flavor** page makes a synth patch from fourteen knobs and five switches named for what you hear: Lean ↔ Beefy, Silky ↔ Gritty, Polite ↔ Farty. It sits beside the Synth page, which has every setting; Flavor has a few strong ones. What it makes is an ordinary `AKPatch`, so it plays, bakes and opens in the Synth page like any other.
+The Sound Lab's **Flavor** page makes a synth patch from eighteen knobs and five switches named for what you hear: Lean ↔ Beefy, Silky ↔ Gritty, Polite ↔ Farty. It sits beside the Synth page, which has every setting; Flavor has a few strong ones. What it makes is an ordinary `AKPatch`, so it plays, bakes and opens in the Synth page like any other.
 
 A step-by-step walk-through, with what each knob changes inside the patch, is tutorial 8 in `docs/tutorials/index.md` ("Flavor: dial in a funky bass"). How the controls were chosen and tuned is in `docs/plans/flavor-tab.md`.
 
@@ -35,15 +35,22 @@ The **Body** drop-down picks the sound the knobs start from. Each knob means the
 | Electric piano | A tine piano: an FM bark mellowing as the note rings, a ping when struck hard |
 | Texture | A granular cloud of saw grains over a soft tone, swelling in |
 
-Reset and Randomise keep the body.
+Reset and Randomise keep the body; Randomise pushes the knobs that suit a body (Struck on the string and bar, Haunted on the bell and texture, Hum ↔ Sing on the voice and pipe ...) far more often.
 
 ## What the knobs are made of
 
 Flavor v2 (`docs/plans/flavor-v2.md`) rebuilt the knobs on the expanded engine, keeping their names and character: Woody ↔ Glassy strikes real `modal` materials (a wooden bar; glass, then a bell), Silky ↔ Gritty adds an exciter's air or saturated tape, Clean ↔ Filthy goes saturation, a lopsided `chow` fuzz with growl, then a wavefold and crush, Still ↔ Swirl is a string ensemble and then a rotary speaker spinning up, Steady ↔ Wonky drifts every oscillator on its own and adds tape wow and flutter at the top, Dry ↔ Drenched passes a spring on the way to Galactic's vast space, Sparkly's ting is a struck partial and its shimmer a frequency-shifted echo, Quack adds a mouth (a formant filter saying "wow"), and Lo-Fi is a worn tape before the crush. The plan records every value and why.
 
-- **One tape, one noise.** Gritty, Wonky and Lo-Fi share one tape machine; their amounts add up. Gritty's roughness and Lo-Fi's hiss share one noise oscillator (a body's own breath or bow noise when it has one).
+Flavor v2 also added four knobs:
+
+- **Smooth ↔ Grainy**: pure and even (no hiss or rasp, the voices closer in tune), or broken into grains: a crackling cloud of short grains at the note, then (past half way) the granular processor breaking the whole sound up, an octave up. On the Texture body it works the body's own cloud.
+- **Soft ↔ Struck**: the very start of each note: a felted swell of tens of milliseconds, or a strike (an instant onset, a 10–25 ms jump in level and brightness, a pitch blip and a click), and on bodies with a mallet, pick or hammer, a harder one.
+- **Hum ↔ Sing**: a voice joins in (the mouth Quack uses: a formant filter beside the body's own): a closed-mouth hum, or an open "ah" with breath and vibrato.
+- **Calm ↔ Haunted** (an add knob): a slow, uneasy waver, ghost echoes drifting off pitch, then frozen grains an octave down in a far, dark room.
+
+- **One tape, one noise, one mouth, one granular.** Gritty, Wonky and Lo-Fi share one tape machine; their amounts add up. Gritty's roughness, Lo-Fi's hiss and Struck's click share one noise oscillator (a body's own breath or bow noise when it has one). Quack and Hum ↔ Sing share one mouth, Grainy and Haunted one granular processor.
 - **Stages.** The knobs' own effects run in a fixed order, whichever knob added them: dirt, then movement, then shimmer, then polish. After the dirt, a 20 Hz high-pass takes off the offset lopsided distortion leaves.
-- **A budget for heavy effects.** Of tape, rotary and spring at most two run at once: when Gritty, Wonky or Lo-Fi (tape) and Swirl past 0.4 (rotary) are both in, Drenched's spring gives way to more room reverb.
+- **A budget for heavy effects.** Of tape, rotary, granular and spring at most two run at once, in that order of priority: when Gritty, Wonky or Lo-Fi (tape) and Swirl past 0.4 (rotary) are both in, Grainy's and Haunted's granular processor and Drenched's spring give way to more room reverb.
 
 ## Saving and reopening
 

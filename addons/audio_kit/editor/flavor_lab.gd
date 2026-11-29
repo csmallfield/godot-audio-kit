@@ -5,8 +5,8 @@
 ##   Toolbar    name the sound, its body (the starting sound the knobs act
 ##              on), Randomise, Mutate (with how far), Undo, Reset, Save,
 ##              open one you saved, and Open in Synth to fine-tune it
-##   Two-way    eight knobs that rest in the middle and turn either way
-##   Add        six knobs that rest at zero and only turn up, and the switches
+##   Two-way    eleven knobs that rest in the middle and turn either way
+##   Add        seven knobs that rest at zero and only turn up, and the switches
 ##   Play       the scope, a light when the limiter acts, and the keyboard:
 ##              click, the computer keys, or a MIDI keyboard
 ##

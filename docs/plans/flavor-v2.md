@@ -1,7 +1,8 @@
 # Flavor v2
 
 Status: steps 1 and 2 built on branch `flavor-v2` and approved by ear for now ("good for now",
-2026-11-29); step 3 (bodies) built, waiting for Chris's ears; not merged. Written 2026-11-28. Comes after the engine expansion
+2026-11-29); steps 3 (bodies) and 4 (the four new knobs) built, waiting for Chris's ears; not
+merged. Written 2026-11-28. Comes after the engine expansion
 (`docs/plans/engine-expansion.md`) and the 128-patch General MIDI bank, before the SFX tab.
 
 ## Why
@@ -263,6 +264,51 @@ analogue 20% higher than when step 2 was measured):
 | Organ | 2.9% | 7.5% | 24.3% |
 | Electric piano | 3.8% | 11.8% | 37.2% |
 | Texture | 3.0% | 9.1% | 23.1% |
+
+## Built: step 4, the four new knobs
+
+Eighteen knobs and five switches, as decided. On the page the three new two-way knobs sit
+beside their relatives in the top row (Smooth ↔ Grainy after Silky ↔ Gritty, Soft ↔ Struck
+before Pluck ↔ Bloom, Hum ↔ Sing before Shut ↔ Quack) and Calm ↔ Haunted after Steady ↔ Wonky
+in the add row (screenshot: `/home/claude/out/flavor3/flavor_page.png`). Values in `flavor.gd`,
+pinned in `test_new_knobs`; tuned by measurement, **waiting for Chris's ears**.
+
+| Knob | Ingredients (u: how far up, d: how far down) | Why |
+| --- | --- | --- |
+| Hum ↔ Sing | Both ways: the shared **mouth** (Quack's: a formant filter in filter 2, parallel, tenor, Q 1.2, parked at 0.85 "oo", a saw through it) at 0.85 u / 0.8 d while the body steps back to 1 − 0.5 of its level. Sing: the vowel moves 0.85 u toward "ah" (0), breath noise through the mouth (0.1 u), Q +0.3 u, a delayed vibrato (lfo1, shared with Solo; 0.12 u semitones), highs +2 u dB. Hum: the vowel past "oo" (+0.3 d), the tract 3 d semitones bigger and blurrier (Q −0.4 d), the cutoff 1.5 d octaves down, highs −6 d dB, mids +2 d. Gain +4 u, +2.5 d dB. | One mouth for Quack and Sing, so the two add up (Quack's envelope still throws the vowel). The mouth's narrow formants and the body stepping back lost 3.5–5 LU at full Sing on every body until made up. |
+| Soft ↔ Struck | Both ways: the body's `strike` handle (mallet hardness, pick or ping level, organ percussion, pipe chiff ...). Soft: amp attack +0.06 d s, env2 attack +0.12 d s, velocity-to-cutoff −0.3 d, cutoff −0.4 d octaves, highs −2 d dB. Struck: amp and env2 attacks × (1 − u); env3 (0 attack, 8 + 15 u ms decay) to amp (+0.8 u), cutoff (+3 u octaves), pitch (+0.7 u semitones: a blip down onto the note) and the shared noise's level (+0.6 u: a click); velocity-to-cutoff +0.4 u. | Struck is a transient, not a new oscillator: the patch has no room for one at full tilt, and env3 was free. The click is down 30 dB within 30 ms. Loudness moves under 1.5 LU either way; the transient peaks 2–8 dB over the ceiling before the limiter (full Struck), which the limiter holds: the snap. |
+| Smooth ↔ Grainy | Both ways: the body's `grain` handle (the texture body's grain length and jitter). Smooth: tone −0.12 d, resonance −0.1 d, ladder drive −0.2 d, saturation mix −0.3 d, unison detune −4 d cents, the shared noise × (1 − 0.8 d), highs −1.5 d dB. Grainy, to 0.6: a **grains** oscillator (the body's `grain_source`, saw; 12 → 52 grains/s, 70 → 25 ms, jitter 0.8, spray 0.15 + 0.35 u semitones, pan 0.8, percussive window) at 0.55, the body stepping back to 1 − 0.35; on the texture body its own cloud turns percussive past 0.5 instead. From 0.5: the shared **granular** processor (Clouds): size −0.35, texture −0.25 (hard windows), density +0.15, pitch +12, pan +0.3, mix 0.45 at full. Gain +1.5 dB. | "Crackle, then a cloud, then shimmer." The grains oscillator is cheap (one bank per voice); the processor is the heavy part and only comes in on the top half. |
+| Calm ↔ Haunted | A slow drift (10 u cents at 0.15 Hz, adding to Wonky's), a smooth random wobble (lfo6, 0.35 Hz) on pitch (0.2 u semitones) and level (−0.2 u); to 0.5, ghost echoes: a `freqshift` (−2.5 Hz, the right side the other way, 260 ms, feedback 0.55, mix 0.35); from 0.35, the shared granular processor: size +0.35, texture +0.35 (the diffuser smears), pitch −12, read from further back (+0.3), recycle +0.35, its reverb +0.4, mix 0.45 at full. A far, dark room: reverb mix +0.25 u, room +0.3 u, damp +0.3 u, highs −3 u dB. Gain +3.5 u dB. | The low end's name: Calm. Clouds' `freeze` stops recording, so frozen from the note's start it would play an empty buffer: long recycled grains read from far back give the frozen smear instead. Grainy's and Haunted's settings add up on the one processor (both full: pitch 0, mix 0.8). |
+
+**Budget.** Granular joins the heavy effects: of tape, rotary, granular and spring at most two
+run, in that order of priority; granular or spring giving way hands half its mix to the room.
+At full tilt (tape and rotary) the granular processor yields; Grainy's grain cloud and Haunted's
+ghosts and room stay.
+
+**Randomise.** Still keeps the body. Each body names the knobs that suit it (`likes`: Struck
+on the string and bar, Haunted on the bell, voice and texture, Hum ↔ Sing on the reed, pipe and
+voice, Swirl on the organ and piano ...); each of the three or four far pushes picks one of them
+half the time. Seeded as before. Mutate is unchanged (it moves every knob, new ones included).
+
+**Engine limits at full tilt** (every knob and switch, on every body): 14 to 16 oscillators,
+20 to 23 rows (at least 9 left for the macros; `test_combinations_stay_inside_the_engine` keeps
+8 free), 6 LFOs (lfo6 Haunted), at most 5 envelopes, 19 effects.
+
+**CPU after step 4** (native, held four-note chord, best of three; this machine is noisy, ±20%):
+
+| Body | Base | Full tilt | Full tilt, Slinky and Bounce off | Same, Swirl off (granular runs) |
+| --- | --- | --- | --- | --- |
+| Analogue | 2.9% | 10.1% | 24.6% | 24.1% |
+| Plucked string | 2.4% | 7.5% | 19.0% | 18.6% |
+| Struck bar | 2.6% | 8.5% | 19.7% | 17.8% |
+| Bell | 2.0% | 6.8% | 17.1% | 19.4% |
+| Bowed ensemble | 4.3% | 9.4% | 30.0% | 29.0% |
+| Reed | 2.0% | 7.9% | 24.6% | 25.3% |
+| Pipe | 3.2% | 10.7% | 28.2% | 33.1% |
+| Voice | 4.5% | 9.6% | 27.5% | 27.8% |
+| Organ | 3.0% | 8.3% | 22.1% | 21.1% |
+| Electric piano | 4.1% | 11.0% | 31.0% | 32.7% |
+| Texture | 2.5% | 9.6% | 23.6% | 20.2% |
 
 ## Order of work
 
