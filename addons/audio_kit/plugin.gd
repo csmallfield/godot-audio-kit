@@ -53,6 +53,12 @@ func _enter_tree() -> void:
 	_flavor = AKFlavorLab.new()
 	_flavor.name = "Flavor"
 	_flavor.open_patch.connect(_open_patch_in_lab)
+	_flavor.promoted.connect(func(_path: String) -> void:
+		if _synth and _synth.browser:
+			_synth.browser.refresh())
+	_synth.browser.flavor_requested.connect(func(path: String) -> void:
+		if _flavor and _flavor.open_flavor(path):
+			_screen.current_tab = _flavor.get_index())
 	_screen.add_child(_flavor)
 	_loops = AKLoopLab.new()
 	_loops.name = "Loops"

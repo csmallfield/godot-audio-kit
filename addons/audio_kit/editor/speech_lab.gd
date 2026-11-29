@@ -44,7 +44,8 @@ const SLOW_MS := 1500.0
 ## Where synth patches for the Sound menu come from: [folder, label].
 const SOUND_DIRS := [["res://addons/audio_kit/patches/", "kit"],
 	["res://addons/audio_kit/bank/programs/", "bank"],
-	["res://audio/patches/", "yours"]]
+	["res://audio/patches/", "yours"],
+	[AKPatchLibrary.CREATIVE_DIR, "creative"]]
 ## The Sound menu's entry for scratched vowel records.
 const SCRATCH := "scratch"
 ## Speech needs pitch bend this wide (in semitones) for its melody.

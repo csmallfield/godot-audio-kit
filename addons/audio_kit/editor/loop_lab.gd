@@ -30,7 +30,8 @@ extends HSplitContainer
 signal open_patch(patch: AKPatch)
 
 const SAVE_DIR := "res://audio/"
-const PATCH_DIRS := [["res://addons/audio_kit/patches/", "kit"], ["res://addons/audio_kit/bank/programs/", "bank"]]
+const PATCH_DIRS := [["res://addons/audio_kit/patches/", "kit"], [AKPatchLibrary.CREATIVE_DIR, "creative"],
+	["res://addons/audio_kit/bank/programs/", "bank"]]
 const BARS := [1, 2, 4, 8]
 const NOTE_NAMES := ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 ## Chord roots as lead sheets usually spell them.

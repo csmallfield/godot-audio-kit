@@ -22,8 +22,12 @@ const PROJECT_DIRS := [
 	["res://addons/audio_kit/patches/", "kit", "default"],
 	["res://addons/audio_kit/bank/patches/", "kit", "default"],
 	["res://addons/audio_kit/bank/programs/", "kit", "default"],
+	["res://addons/audio_kit/patches/creative/", "creative", "default"],
 	["res://audio/patches/", "sound-lab", "created"],
 ]
+## The creative library: evocative sounds made on the Flavor page and promoted into the kit
+## (AKFlavorLab.promote), listed as their own source and bank.
+const CREATIVE_DIR := "res://addons/audio_kit/patches/creative/"
 ## The editor setting holding the library folders.
 const ROOTS_SETTING := "audio_kit/library/roots"
 ## Filter keys that pick one value of an entry's field (the facets).
@@ -335,14 +339,18 @@ func _load_project_dir(dir: String, source: String, origin: String) -> void:
 			continue
 		var info := AKPatch.library_info(p)
 		var cat := p.category if AKPatch.CATEGORIES.has(p.category) else "other"
+		# The creative folder names its own source and bank, whatever the patch says.
+		var creative := source == "creative"
 		_add({
 			id = AKPatch.library_id(path),
 			name = f.get_basename(),
 			path = path,
-			source = String(info.get("source", source)),
+			source = source if creative else String(info.get("source", source)),
 			origin = origin,
 			engine = "GAK",
-			bank = String(info.get("bank", "kit" if origin == "default" else "yours")),
+			bank = "creative" if creative else String(info.get("bank", "kit" if origin == "default" else "yours")),
+			tags = PackedStringArray(info.get("tags", [])),
+			flavor = p.has_meta(AKFlavor.META_KEY),
 			category = cat,
 			category_from = "patch" if p.category != "" else "",
 			category_conf = 1.0 if p.category != "" else 0.0,
