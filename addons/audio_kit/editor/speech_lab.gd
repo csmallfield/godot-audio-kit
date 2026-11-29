@@ -44,8 +44,7 @@ const SLOW_MS := 1500.0
 ## Where synth patches for the Sound menu come from: [folder, label].
 const SOUND_DIRS := [["res://addons/audio_kit/patches/", "kit"],
 	["res://addons/audio_kit/bank/programs/", "bank"],
-	["res://audio/patches/", "yours"],
-	[AKPatchLibrary.CREATIVE_DIR, "creative"]]
+	["res://audio/patches/", "yours"]]
 ## The Sound menu's entry for scratched vowel records.
 const SCRATCH := "scratch"
 ## Speech needs pitch bend this wide (in semitones) for its melody.
@@ -329,6 +328,9 @@ static func sound_choices() -> Array[Dictionary]:
 			else:
 				rest.append(e)
 	speech.append_array(rest)
+	# The creative library: the project's sounds and the kit's seeds (the project's win).
+	for p: String in AKPatchLibrary.creative_paths():
+		speech.append({label = "%s · creative" % p.get_file().get_basename(), path = p})
 	speech.append({label = "scratch · vowel records", path = SCRATCH})
 	return speech
 

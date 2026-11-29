@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-# Writes the creative library's seed sounds (docs/flavor.md, "The creative library") into
-# addons/audio_kit/patches/creative/ the way the Flavor page's Promote does: levelled, with
+# Writes the creative library's seed sounds (docs/flavor.md, "The creative library") into the
+# kit's addons/audio_kit/patches/creative/ the way the Flavor page's Promote does (Promote itself
+# writes to the project's res://audio/patches/creative/): levelled, with
 # their knob positions, two macros, a category and library metadata. Run it again after
 # Flavor's recipes are retuned, so the shipped files match what the knobs now build:
 #   godot --headless --path . -s res://addons/audio_kit/tools/make_creative_seed.gd
@@ -23,6 +24,8 @@ const SEED := [
 func _init() -> void:
 	var lab := AKFlavorLab.new()
 	root.add_child(lab)
+	# Into the kit's folder, not the project's creative library where Promote writes.
+	lab.creative_dir = AKPatchLibrary.CREATIVE_DIR
 	for s: Array in SEED:
 		lab.set_settings(s[2])
 		var path := lab.promote(s[0], s[1], true)

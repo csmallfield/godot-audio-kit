@@ -330,8 +330,9 @@ func test_levels_on_save_only() -> String:
 ## its knobs, macros, a category and library metadata; it reopens on the page.
 func test_promote_to_the_creative_library() -> String:
 	var lab := _lab()
-	lab.creative_dir = OUT + "creative/"
 	var err := ""
+	if lab.creative_dir != OUT + "patches/creative/":
+		err = "Promote should write into the project's creative/ beside saved patches: %s" % lab.creative_dir
 	if AKFlavorLab.library_name("cave_dweller") != "Cave Dweller" or AKFlavorLab.library_name("  ghost piano 2 ") != "Ghost Piano 2" \
 			or AKFlavorLab.library_name("Lo-Fi hiss") != "Lo-Fi Hiss":
 		err = "library names should be Title Case: %s" % AKFlavorLab.library_name("cave_dweller")
@@ -339,7 +340,7 @@ func test_promote_to_the_creative_library() -> String:
 	lab._name.text = "cave test"
 	var path := lab.promote()
 	var p: AKPatch = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) if path != "" else null
-	if err == "" and (p == null or path != OUT + "creative/Cave Test.tres"):
+	if err == "" and (p == null or path != OUT + "patches/creative/Cave Test.tres"):
 		err = "promoted to %s" % path
 	if err == "":
 		var info := AKPatch.library_info(p)
@@ -353,8 +354,11 @@ func test_promote_to_the_creative_library() -> String:
 	# The same name again: refused, unless replacing; another category sticks.
 	if err == "" and lab.promote("Cave Test") != "":
 		err = "promoting over an existing sound should need overwrite"
+	var id_before := AKPatch.library_id(path)
 	if err == "" and lab.promote("cave test", "fx", true) != path:
 		err = "promote with overwrite should replace the sound"
+	if err == "" and AKPatch.library_id(path) != id_before:
+		err = "replacing a sound should keep its library ID: %s -> %s" % [id_before, AKPatch.library_id(path)]
 	if err == "" and (ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as AKPatch).category != "fx":
 		err = "the chosen category should be stored"
 	# It is listed on the page (after a separator) and reopens with its knobs.
@@ -378,7 +382,7 @@ func test_promote_to_the_creative_library() -> String:
 		var lib := AKPatchLibrary.new()
 		lib.user_path = OUT + "library_user.json"
 		lib.cache_dir = OUT + "cache"
-		lib.project_dirs = [[OUT + "creative/", "creative", "default"]]
+		lib.project_dirs = [[OUT + "patches/creative/", "creative", "created"]]
 		lib.load_all()
 		var e := lib.entry_for_path(path)
 		if e.is_empty() or e.name != "Cave Test" or e.source != "creative" or e.bank != "creative" or e.category != "fx" \
@@ -427,3 +431,45 @@ func test_creative_seed_library() -> String:
 		if not shown.has(dir + n + ".tres"):
 			return "the library browser's creative source should list %s: %s" % [n, str(shown)]
 	return ""
+
+
+## Promoted sounds land in the project's creative folder and are listed beside the kit's
+## seeds as one creative library; a promoted name the kit also has replaces the kit's in lists.
+func test_promote_lands_in_the_project_and_the_library() -> String:
+	var lab := _lab()
+	var err := ""
+	var kit := AKPatchLibrary.CREATIVE_DIR
+	lab.set_settings({body = "bell", haunted = 0.6})
+	var mine := lab.promote("Bell Ghost")
+	var twin := lab.promote("Cave Dweller")   # the kit has one too
+	if not mine.begins_with(OUT + "patches/creative/") or not twin.begins_with(OUT + "patches/creative/") \
+			or FileAccess.get_file_as_string(kit + "Cave Dweller.tres").contains("haunted\": 0.6"):
+		err = "Promote should write into the project folder and leave the kit's alone: %s %s" % [mine, twin]
+	var paths := AKPatchLibrary.creative_paths(OUT + "patches/creative/")
+	if err == "" and (not paths.has(mine) or not paths.has(twin) or paths.has(kit + "Cave Dweller.tres") or not paths.has(kit + "Drowned Bell.tres")):
+		err = "creative_paths should list yours and the kit's, yours winning a shared name: %s" % str(paths)
+	if err == "" and (not lab._saved_paths.has(twin) or lab._saved_paths.has(kit + "Cave Dweller.tres") or not lab._saved_paths.has(kit + "Soft Pipe.tres")):
+		err = "the page's menu should list the project's sounds with the kit's seeds"
+	if err == "":
+		var b := AKLibraryBrowser.new()
+		b.library.user_path = OUT + "library_user.json"
+		b.roots = PackedStringArray(["user://no_library_here"])
+		b.sources[4] = [OUT + "patches/creative/", "creative-yours"]
+		b.refresh()
+		b.set_facet("source", "creative")
+		var shown := b.shown()
+		if not shown.has(mine) or not shown.has(twin) or shown.has(kit + "Cave Dweller.tres") or not shown.has(kit + "Ghost Piano.tres") \
+				or shown.size() != 9:
+			err = "the browser's creative source should hold the 7 other seeds and your 2: %s" % str(shown)
+		elif b.library.entry_for_path(mine).origin != "created" or b.library.entry_for_path(kit + "Ghost Piano.tres").origin != "default":
+			err = "yours should be origin created, the kit's default"
+		else:
+			b.select_path(mine)
+			if not b._d_info.text.contains("creative library, in your project"):
+				err = "the details should say where a creative sound lives: %s" % b._d_info.text
+		b.free()
+	for p in [mine, twin]:
+		if p != "":
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+	_done(lab)
+	return err

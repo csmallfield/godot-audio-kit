@@ -27,13 +27,15 @@ const FACET_LABELS := {category = "Category", source = "Source", origin = "Origi
 ## The data: entries, filters, the user file.
 var library := AKPatchLibrary.new()
 ## [folder, label] pairs listed from the project; label "yours" marks your own patches (the Synth
-## page points the third at its save folder), "creative" the kit's creative library (Flavor's
-## Promote), listed as its own source.
+## page points the third at its save folder), "creative" the kit's creative library and
+## "creative-yours" the sounds Flavor's Promote puts in the project (the Synth page points the
+## fifth at its save folder's creative/), both listed as the source "creative".
 var sources: Array = [
 	["res://addons/audio_kit/patches/", "kit"],
 	["res://addons/audio_kit/bank/programs/", "bank"],
 	["res://audio/patches/", "yours"],
 	[AKPatchLibrary.CREATIVE_DIR, "creative"],
+	[AKPatchLibrary.CREATIVE_PROJECT_DIR, "creative-yours"],
 ]
 ## Library folders; empty reads them from the editor settings.
 var roots := PackedStringArray()
@@ -87,8 +89,8 @@ func _init() -> void:
 func refresh() -> void:
 	library.project_dirs = []
 	for s in sources:
-		var yours: bool = s[1] == "yours"
-		var source := "sound-lab" if yours else ("creative" if s[1] == "creative" else "kit")
+		var yours: bool = s[1] == "yours" or s[1] == "creative-yours"
+		var source := "creative" if String(s[1]).begins_with("creative") else ("sound-lab" if yours else "kit")
 		library.project_dirs.append([s[0], source, "created" if yours else "default"])
 	library.roots = roots if not roots.is_empty() else AKPatchLibrary.editor_roots()
 	library.load_all()
@@ -234,7 +236,9 @@ func _show_detail(e: Dictionary) -> void:
 	_selected = e.id
 	_detail.visible = true
 	_d_title.text = e.name
-	var bits := PackedStringArray([e.source, e.bank])
+	var bits := PackedStringArray([e.source] if e.bank == e.source or e.bank == "" else [e.source, e.bank])
+	if e.source == "creative":
+		bits = PackedStringArray(["creative library, " + ("in your project" if e.origin == "created" else "shipped with the kit")])
 	if e.creator != "":
 		bits.append("by " + e.creator)
 	if e.emulates_maker != "":

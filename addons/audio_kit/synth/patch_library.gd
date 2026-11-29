@@ -24,10 +24,15 @@ const PROJECT_DIRS := [
 	["res://addons/audio_kit/bank/programs/", "kit", "default"],
 	["res://addons/audio_kit/patches/creative/", "creative", "default"],
 	["res://audio/patches/", "sound-lab", "created"],
+	["res://audio/patches/creative/", "creative", "created"],
 ]
-## The creative library: evocative sounds made on the Flavor page and promoted into the kit
-## (AKFlavorLab.promote), listed as their own source and bank.
+## The creative library: evocative sounds made on the Flavor page, listed as their own source
+## and bank ("creative"). It lives in two folders: the seed sounds that ship with the kit
+## (CREATIVE_DIR) and the ones you promote (AKFlavorLab.promote) into your project
+## (CREATIVE_PROJECT_DIR, or "creative/" inside a page's patch folder). A name in both is the
+## project's: the kit's copy is left out of lists (creative_paths, load_all).
 const CREATIVE_DIR := "res://addons/audio_kit/patches/creative/"
+const CREATIVE_PROJECT_DIR := "res://audio/patches/creative/"
 ## The editor setting holding the library folders.
 const ROOTS_SETTING := "audio_kit/library/roots"
 ## Filter keys that pick one value of an entry's field (the facets).
@@ -80,9 +85,39 @@ func load_all() -> void:
 		_load_project_dir(String(d[0]), String(d[1]), String(d[2]))
 	for r in roots:
 		_load_root(r)
+	# A creative sound promoted into the project hides the kit's sound of the same name.
+	var promoted := {}
+	for e: Dictionary in entries:
+		if e.source == "creative" and e.origin == "created":
+			promoted[e.name] = true
+	if not promoted.is_empty():
+		entries = entries.filter(func(e: Dictionary) -> bool:
+			return not (e.source == "creative" and e.origin == "default" and promoted.has(e.name)))
+		for id: String in _by_id.keys():
+			if not entries.has(_by_id[id]):
+				_by_id.erase(id)
 	# Kept in name order, so the default sort is free.
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a._key < b._key)
 	load_user()
+
+
+## The creative library's patch files: the project's (`project_dir`), then the kit's whose
+## names the project doesn't have, each list in name order.
+static func creative_paths(project_dir := CREATIVE_PROJECT_DIR) -> PackedStringArray:
+	var out := PackedStringArray()
+	var names := {}
+	for dir: String in [project_dir if project_dir.ends_with("/") else project_dir + "/", CREATIVE_DIR]:
+		if not DirAccess.dir_exists_absolute(dir):
+			continue
+		var files := Array(DirAccess.get_files_at(dir)).map(func(f: String) -> String: return f.trim_suffix(".remap"))
+		files = files.filter(func(f: String) -> bool: return f.ends_with(".tres") or f.ends_with(".res"))
+		files.sort()
+		for f: String in files:
+			if names.has(f.get_basename()):
+				continue
+			names[f.get_basename()] = true
+			out.append(dir + f)
+	return out
 
 
 ## The entry with this ID ({} when unknown).

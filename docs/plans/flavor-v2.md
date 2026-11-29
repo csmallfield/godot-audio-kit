@@ -368,32 +368,43 @@ place of Gritty) on every body.
 
 ## Built: step 5, the creative library and Promote
 
-**The library.** `addons/audio_kit/patches/creative/` (`AKPatchLibrary.CREATIVE_DIR`): Flavor
-sounds that ship with the kit, one `.tres` each, named in Title Case ("Cave Dweller.tres"; the
-file name is the display name, as for converted patches copied into a project). It is listed
-as its own source and bank, `creative` (origin `default`), wherever patches are picked: the
-Synth page's library browser (Filters → Source → creative; a sound's tags are searchable), the
-song-lane menus, and the Loops, Sequencer and Pseudo-Speech instrument menus ("· creative").
-The Flavor page's saved-sounds menu lists it after your own sounds, under a "Creative library"
-separator, so a creative sound reopens with its knobs; the library browser also offers **Open in
-Flavor** on any patch made on the Flavor page (`flavor_requested`; the plugin switches tabs).
+**The library: two folders, listed as one** (Chris, 2026-11-29: promoted sounds go to a project
+folder, not the addon). The kit's seed sounds ship in `addons/audio_kit/patches/creative/`
+(`AKPatchLibrary.CREATIVE_DIR`); Promote writes into the project's `res://audio/patches/creative/`
+(`CREATIVE_PROJECT_DIR`; on the page `creative_dir`, which is `creative/` inside the patch folder
+Save writes to and follows `set_save_dir`), made if missing, so an addon update never touches a
+user's sounds. One `.tres` per sound, named in Title Case ("Cave Dweller.tres"; the file name is
+the display name, as for converted patches copied into a project). Both are the source and bank
+`creative`; origin tells them apart (`default` the kit's, `created` yours), and the library
+browser's details say "creative library, shipped with the kit" or "in your project" (which also
+stops the source and bank both reading "creative"; any entry whose bank equals its source now
+shows it once). **A name in both is the project's:** `AKPatchLibrary.load_all` drops the kit's
+entry and `AKPatchLibrary.creative_paths(project_dir)` (the project's files, then the kit's whose
+names the project lacks) feeds every menu: the Synth page's library browser (Filters → Source →
+creative; tags searchable), the song-lane menus, the Loops, Sequencer and Pseudo-Speech instrument
+menus ("· creative") and the Flavor page's saved-sounds menu (under a "Creative library"
+separator; yours marked "(yours)"), so a creative sound reopens with its knobs. Deleting your
+copy brings the kit's back. The library browser also offers **Open in Flavor** on any patch made
+on the Flavor page (`flavor_requested`; the plugin switches tabs).
 
 **Promote.** **Promote…** sits in the Flavor page's toolbar after Save. Its dialog suggests the
 library name (`AKFlavorLab.library_name`: Title Case words, "cave_dweller" → "Cave Dweller") and
 a category from the body (`BODY_CATEGORY`: analogue lead, pluck pluck, mallet perc, bell bell,
 bowed strings, reed and pipe woodwind, voice voice, organ organ, epiano keys, texture pad); both
 can be changed. `promote(title, category, overwrite)` then does what Save does (settle, level,
-copy, two macros with their names) into the creative folder, with library metadata `{source:
+copy, two macros with their names) into `creative_dir`, with library metadata `{source:
 "creative", bank: "creative", made_with: "flavor", body, tags, author, derived_from}`. Tags are the
 body and every knob end the sound leans toward (0.3 or further) and the switches that are on
 ("voice, hum, haunted, drenched, lo-fi"). `derived_from` is the saved sound's library ID when the
 page's sound is a saved file unchanged (saved or opened, no control moved since). An existing
-name is replaced only with `overwrite`: the dialog warns and its button reads **Replace**.
+name in the project folder is replaced only with `overwrite`: the dialog warns and its button
+reads **Replace**; a replaced file keeps its UID, so its library ID (stars, tags) survives. A
+name only the kit has is allowed, with a warning that yours will be listed in its place.
 `promoted(path)` lets the plugin refresh the Synth page's library.
 
 **The seed set:** the eight demo sounds from the step 3–5 listening round, written by
-`addons/audio_kit/tools/make_creative_seed.gd` through `promote` (so exactly as Promote writes
-them). Re-run it after tuning: `test_creative_seed_library` fails ("run make_creative_seed.gd")
+`addons/audio_kit/tools/make_creative_seed.gd` through `promote` with `creative_dir` pointed at
+the kit's folder (so exactly as Promote writes them, but never into the project). Re-run it after tuning: `test_creative_seed_library` fails ("run make_creative_seed.gd")
 once a seed sound no longer matches what its knobs build.
 
 | Sound | Body | Settings | Category | Level | Macros |
@@ -428,7 +439,10 @@ the page's menu with the creative library), and in the docs (`flavor_creative.pn
   without changing the knobs, Mutate keeps the body), `test_body_choice` and
   `test_undo_reset_randomise_mutate` on the page, `test_promote_to_the_creative_library`,
   `test_creative_seed_library` (every seed sound present, a Flavor sound, not stale, two named
-  macros, listed under the creative source, Open in Flavor), and the oscillator worst case in
+  macros, listed under the creative source, Open in Flavor),
+  `test_promote_lands_in_the_project_and_the_library` (Promote writes the project folder and
+  leaves the kit's alone; yours and the seeds listed together in `creative_paths`, the page's
+  menu and the browser; a shared name shows yours only), and the oscillator worst case in
   `test_combinations_stay_inside_the_engine`.
 
 ## To tune by ear
@@ -476,6 +490,8 @@ Everything since step 2 was tuned by measurement only. Listening sets: `/home/cl
 - Randomise now picks any of the eleven bodies with equal odds. Weight them (more analogue?), or
   keep a "keep body" option after all?
 - The seed sounds' names and categories (Grainy Wind as fx, Struck Glass Marimba as perc): keep?
+- A promoted sound with a seed's name hides the seed everywhere (decided as "project wins"). Should
+  the browser instead show both, marked?
 - Note ↔ Chord dropping its third on the busiest settings is silent; acceptable?
 
 ## Order of work

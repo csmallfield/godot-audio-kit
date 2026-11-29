@@ -810,20 +810,18 @@ The saved file also appears in the Synth page's **Library**, among your patches,
 
 ### Step 7: promote a sound into the creative library
 
-The kit has a **creative library**: evocative sounds made on this page, such as Cave Dweller and Haunted Choir, that ship with the addon. You can add your own.
+The **creative library** is evocative sounds made on this page. The kit ships eight, such as Cave Dweller and Haunted Choir (in `addons/audio_kit/patches/creative/`); the ones you add go into your project, in `res://audio/patches/creative/`, so updating the addon never touches them. Both are listed together.
 
 ![Promote: a name and a category](images/flavor_promote.png)
 
 1. Make a sound worth keeping, or open one from the saved-sounds menu (its last part lists the creative library: try **Cave Dweller**).
 2. Type a name, such as `deeper cave`, and click **Promote…** (1).
 3. The dialog suggests a library name in Title Case (2), "Deeper Cave", and a category from the body (3), voice for the Voice body. Change either if you like.
-4. Click **Promote** (4). The message confirms the copy in `addons/audio_kit/patches/creative/`, with its loudness evened out and its macros, as Save does. If the library already has a sound of that name, the button says **Replace** instead.
+4. Click **Promote** (4). The message confirms the copy in `res://audio/patches/creative/` (the folder is made the first time), with its loudness evened out and its macros, as Save does. If your creative library already has a sound of that name, the button says **Replace** instead. If only the kit has one (say you promote a changed **Cave Dweller**), the dialog says yours will be listed in its place: in every list, your sound wins, and deleting it brings the kit's back.
 
 ![The creative library in the Synth page's library](images/flavor_creative.png)
 
-On the Synth page, open the **Library**'s **Filters** and set **Source** to **creative** (1). The list (2) shows the library. The details (3) say a sound was made on the Flavor page and list its tags, such as `voice, hum, haunted` (the search box finds them too). **Open in Flavor** (4) opens the sound back on the Flavor page with its knobs where they were.
-
-The creative library is part of the addon folder. If you replace the addon with a newer copy, keep your own files from `addons/audio_kit/patches/creative/` (or keep the folder in version control).
+On the Synth page, open the **Library**'s **Filters** and set **Source** to **creative** (1). The list (2) shows the kit's sounds and yours together. The details (3) say where a sound lives ("in your project" or "shipped with the kit"), that it was made on the Flavor page, and its tags, such as `voice, hum, haunted` (the search box finds them too). **Open in Flavor** (4) opens the sound back on the Flavor page with its knobs where they were.
 
 ### Step 8: turn a knob from your MPK Mini
 
@@ -867,7 +865,7 @@ Turn its macros while it plays, say as the player speeds up (0 is the sound as s
 bass.patch.macros = [0.6, 0.0, 0.0, 0.0]   # macro 1 most of the way
 ```
 
-The creative library's sounds load the same way, from the addon: `load("res://addons/audio_kit/patches/creative/Cave Dweller.tres")`.
+The creative library's sounds load the same way: `load("res://audio/patches/creative/Deeper Cave.tres")` for yours, `load("res://addons/audio_kit/patches/creative/Cave Dweller.tres")` for the kit's.
 
 You can also build one from code, with the same names the knobs have:
 

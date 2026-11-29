@@ -114,6 +114,7 @@ func _process(delta: float) -> void:
 func set_save_dir(dir: String) -> void:
 	save_dir = dir if dir.ends_with("/") else dir + "/"
 	browser.sources[2] = [save_dir + "patches/", "yours"]
+	browser.sources[4] = [save_dir + "patches/creative/", "creative-yours"]
 	browser.copy_dir = save_dir + "patches/"
 	browser.refresh()
 
@@ -388,6 +389,10 @@ func save_song() -> String:
 func _refresh_patch_list() -> void:
 	_patch_paths.clear()
 	for dir in PRESET_GLOBS:
+		if dir == AKPatchLibrary.CREATIVE_DIR:
+			# The creative library: the project's sounds and the kit's seeds (the project's win).
+			_patch_paths.append_array(Array(AKPatchLibrary.creative_paths(save_dir + "patches/creative/")))
+			continue
 		var files := Array(DirAccess.get_files_at(dir))
 		files.sort()
 		for f in files:

@@ -8,7 +8,7 @@ A step-by-step walk-through, with what each knob changes inside the patch, is tu
 
 ![The Flavor page](tutorials/images/flavor_glance.png)
 
-- **Toolbar:** name the sound; choose its **Body** (see Bodies below); **Randomise**; **Mutate** (the slider sets how far); **Undo**; **Reset**; a menu of the sounds you saved (and the creative library's); **Save**; **Promote…** (into the creative library); **Open in Synth**.
+- **Toolbar:** name the sound; choose its **Body** (see Bodies below); **Randomise**; **Mutate** (the slider sets how far); **Undo**; **Reset**; a menu of the sounds you saved (and the creative library's); **Save**; **Promote…** (into your project's creative library); **Open in Synth**.
 - **Two-way knobs** (top row, eleven) rest in the middle and turn either way toward one of their two words.
 - **Add knobs** (lower row, seven) rest at zero and only turn up.
 - **Switches** are beside the add knobs. Minor is greyed out until Note ↔ Chord is past 0.6, where the third it changes comes in.
@@ -94,7 +94,14 @@ Both are seeded and repeatable from code: `AKFlavor.randomise(seed)` gives the s
 
 ## The creative library
 
-The kit ships a small library of evocative sounds made on this page, in `addons/audio_kit/patches/creative/`, and you can grow it with your own. It starts with eight:
+The creative library is evocative sounds made on this page, kept in two folders and listed as one:
+
+- **The kit's seed sounds**, in `addons/audio_kit/patches/creative/`, ship with the addon (and are replaced with it when it updates).
+- **Yours**, in your project's `res://audio/patches/creative/` (`creative/` inside the folder Save writes to; `AKPatchLibrary.CREATIVE_PROJECT_DIR`), where **Promote…** puts them. Updating the addon never touches them.
+
+**When a name is in both, yours wins:** your sound is listed and the kit's of that name is left out of every list (the Promote dialog warns before you shadow one). The kit's file stays where it is, so deleting yours brings it back.
+
+The kit's library starts with eight:
 
 | Sound | Body | Category | Macros |
 | --- | --- | --- | --- |
@@ -109,18 +116,18 @@ The kit ships a small library of evocative sounds made on this page, in `addons/
 
 ![Promote: a name and a category](tutorials/images/flavor_promote.png)
 
-**Promote…** copies the current sound into the creative library. The dialog suggests a Title Case name from the sound's name ("cave_dweller" becomes "Cave Dweller") and a category from its body (voice for Voice, bell for Bell, woodwind for Reed and Pipe ...); change either. The copy is levelled as Save levels, keeps its knob positions and body (so it reopens here), gets its two named macros, and carries library metadata: source and bank `creative`, made with Flavor, its body, tags (the body and every knob end it leans toward, such as `voice, hum, haunted`), your author name, and the saved sound it came from when it is one, unchanged. A sound of the same name is replaced only when you confirm (the button says **Replace**).
+**Promote…** copies the current sound into your project's creative library (`res://audio/patches/creative/`, made if missing). The dialog suggests a Title Case name from the sound's name ("cave_dweller" becomes "Cave Dweller") and a category from its body (voice for Voice, bell for Bell, woodwind for Reed and Pipe ...); change either. The copy is levelled as Save levels, keeps its knob positions and body (so it reopens here), gets its two named macros, and carries library metadata: source and bank `creative`, made with Flavor, its body, tags (the body and every knob end it leans toward, such as `voice, hum, haunted`), your author name, and the saved sound it came from when it is one, unchanged. A sound of the same name in your folder is replaced only when you confirm (the button says **Replace**), and keeps its file's ID, so your stars and tags on it stay.
 
 ![The creative library in the Synth page's library](tutorials/images/flavor_creative.png)
 
 The creative library appears:
-- in the Synth page's **Library** as its own source and bank, `creative` (Filters → Source); its tags are searchable ("haunted"), and **Open in Flavor** opens a sound back on this page with its knobs;
-- in this page's saved-sounds menu, under "Creative library";
+- in the Synth page's **Library** as its own source and bank, `creative` (Filters → Source; Origin tells them apart: `default` for the kit's, `created` for yours, and the details say "shipped with the kit" or "in your project"); its tags are searchable ("haunted"), and **Open in Flavor** opens a sound back on this page with its knobs;
+- in this page's saved-sounds menu, under "Creative library" (yours marked "(yours)");
 - in the Loops, Sequencer and Pseudo-Speech instrument menus, marked "creative".
 
-The files ship with the addon, so a game can load them like the kit's presets (`load("res://addons/audio_kit/patches/creative/Cave Dweller.tres")`). Editing one on the Synth page saves a copy into your project, as for any kit patch.
+A game loads either kind like any patch: `load("res://addons/audio_kit/patches/creative/Cave Dweller.tres")` for a seed, `load("res://audio/patches/creative/Deeper Cave.tres")` for yours. Editing a seed on the Synth page saves a copy into your project, as for any kit patch. `AKPatchLibrary.creative_paths()` lists the library's files with yours winning, as the menus do.
 
-The seed sounds are written by `addons/audio_kit/tools/make_creative_seed.gd` the way Promote writes them. When Flavor's recipes are retuned, run it again so the shipped files match what their knobs now build (`test_flavor_lab.gd` notices when they don't); sounds you promoted yourself can be refreshed by opening them here and promoting them again.
+The seed sounds are written by `addons/audio_kit/tools/make_creative_seed.gd` the way Promote writes them, but into the kit's folder. When Flavor's recipes are retuned, run it again so the shipped files match what their knobs now build (`test_flavor_lab.gd` notices when they don't); sounds you promoted yourself can be refreshed by opening them here and promoting them again.
 
 ## Loudness
 

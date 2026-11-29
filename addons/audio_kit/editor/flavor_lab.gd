@@ -5,8 +5,8 @@
 ##   Toolbar    name the sound, its body (the starting sound the knobs act
 ##              on), Randomise (picks a body too), Mutate (with how far; keeps
 ##              the body), Undo, Reset (keeps the body), open one you saved (or
-##              one from the creative library), Save, Promote (into the kit's
-##              creative library) and Open in Synth to fine-tune it
+##              one from the creative library), Save, Promote (into the
+##              creative library, in the project) and Open in Synth to fine-tune it
 ##   Two-way    eleven knobs that rest in the middle and turn either way
 ##   Add        seven knobs that rest at zero and only turn up, and the switches
 ##   Play       the scope, a light when the limiter acts, and the keyboard:
@@ -53,8 +53,10 @@ var knobs := {}
 var switches := {}
 var save_dir := SAVE_DIR
 var last_saved := ""
-## Where Promote copies sounds: the kit's creative library (tests point it elsewhere).
-var creative_dir := AKPatchLibrary.CREATIVE_DIR
+## Where Promote copies sounds: the project's creative library, creative/ inside the patch
+## folder (res://audio/patches/creative/ by default; set_save_dir moves it along).
+## make_creative_seed.gd points it at the kit's AKPatchLibrary.CREATIVE_DIR instead.
+var creative_dir := SAVE_DIR + "patches/creative/"
 ## Knob id -> MIDI controller number.
 var midi_links := {}
 ## The knob waiting for a controller ("" when none).
@@ -91,6 +93,7 @@ var _promote_dialog: ConfirmationDialog
 var _p_name: LineEdit
 var _p_cat: OptionButton
 var _p_warn: Label
+var _p_about: Label
 
 
 func _init() -> void:
@@ -247,6 +250,7 @@ func reset() -> void:
 ## Save patches under `dir` (in patches/ inside it).
 func set_save_dir(dir: String) -> void:
 	save_dir = dir if dir.ends_with("/") else dir + "/"
+	creative_dir = save_dir + "patches/creative/"
 	_refresh_saved()
 
 
@@ -285,8 +289,8 @@ static func library_name(text: String) -> String:
 	return " ".join(words).validate_filename()
 
 
-## Promote the sound into the creative library (`creative_dir`, the kit's
-## addons/audio_kit/patches/creative/): levelled as Save does, with its knob
+## Promote the sound into the creative library (`creative_dir`, the project's
+## res://audio/patches/creative/ by default, made if missing): levelled as Save does, with its knob
 ## positions (so it reopens here), its two macros and their names, a category
 ## (`category`, or the one its body suggests), library metadata (source and
 ## bank "creative", made with Flavor, its body, tags from its body and its far
@@ -317,9 +321,18 @@ func promote(title := "", category := "", overwrite := false) -> String:
 	info.tags = library_tags()
 	copy.set_meta(AKPatch.LIBRARY_META, info)
 	DirAccess.make_dir_recursive_absolute(creative_dir)
+	# Replacing keeps the file's UID, so its library ID (and your stars on it) stays.
+	var old_id := AKPatch.library_id(path) if FileAccess.file_exists(path) else ""
 	if ResourceSaver.save(copy, path) != OK:
 		_say("Couldn't save %s" % path)
 		return ""
+	if old_id.begins_with("res:uid://"):
+		var uid := ResourceUID.text_to_id(old_id.trim_prefix("res:"))
+		ResourceSaver.set_uid(path, uid)
+		if ResourceUID.has_id(uid):
+			ResourceUID.set_id(uid, path)
+		else:
+			ResourceUID.add_id(uid, path)
 	AKPatch.ensure_library_id(path)
 	AK.refresh_editor_files()
 	_refresh_saved()
@@ -555,22 +568,23 @@ func _refresh_saved() -> void:
 	_saved.clear()
 	_saved_paths.clear()
 	_saved.add_item("Open a saved sound …")
-	# Yours, then the creative library's (made here too, so they reopen with their knobs).
-	for src: Array in [[save_dir + "patches/", ""], [creative_dir, "Creative library"]]:
-		var dir: String = src[0] if String(src[0]).ends_with("/") else src[0] + "/"
-		if not DirAccess.dir_exists_absolute(dir):
-			continue
+	# Yours, then the creative library's (made here too, so they reopen with their knobs): the
+	# project's promoted sounds and the kit's seeds, a name in both being the project's.
+	var dir := save_dir + "patches/"
+	if DirAccess.dir_exists_absolute(dir):
 		var files: Array = Array(DirAccess.get_files_at(dir)).map(func(f: String) -> String: return f.trim_suffix(".remap"))
 		files = files.filter(func(f: String) -> bool: return f.get_extension() == "tres")
 		files.sort()
-		if files.is_empty():
-			continue
-		if src[1] != "":
-			_saved.add_separator(src[1])
-			_saved_paths.append("")
 		for f: String in files:
 			_saved_paths.append(dir + f)
 			_saved.add_item(f.get_basename())
+	var creative := AKPatchLibrary.creative_paths(creative_dir)
+	if not creative.is_empty():
+		_saved.add_separator("Creative library")
+		_saved_paths.append("")
+		for p: String in creative:
+			_saved_paths.append(p)
+			_saved.add_item(p.get_file().get_basename() + ("" if p.begins_with(AKPatchLibrary.CREATIVE_DIR) else " (yours)"))
 	_saved.select(0)
 
 
@@ -636,7 +650,7 @@ func _build() -> void:
 		_saved.select(0))
 	bar.add_child(_saved)
 	_button(bar, "Save", func() -> void: save_patch()).tooltip_text = "Even out the loudness and save the sound, with its knob positions"
-	_button(bar, "Promote…", show_promote).tooltip_text = "Promote the sound into the kit's creative library (addons/audio_kit/patches/creative/), with its knobs, macros and a category"
+	_button(bar, "Promote…", show_promote).tooltip_text = "Promote the sound into the creative library (your project's res://audio/patches/creative/), with its knobs, macros and a category"
 	_button(bar, "Open in Synth", func() -> void: open_in_synth()).tooltip_text = "Fine-tune a copy in the Synth page's panels (one way: the knobs here can't follow those edits)"
 	_notice = Label.new()
 	_notice.modulate = Color(1.0, 0.7, 0.3)
@@ -775,18 +789,21 @@ func _build() -> void:
 
 ## Open the Promote dialog: the library name (Title Case) and category, ready to change.
 func show_promote() -> void:
+	_p_about.text = "Copies this sound, levelled, with its knobs and two macros, into your project's creative library (%s). The Synth page's library lists it with the kit's creative sounds (source \"creative\"), and it reopens here." % creative_dir
 	_p_name.text = library_name(_name.text if _name else "")
 	_p_cat.select(maxi(0, AKPatch.CATEGORIES.find(suggested_category())))
 	_check_promote_name()
 	if is_inside_tree():
-		_promote_dialog.popup_centered(AKUiScale.px(460, 0))
+		_promote_dialog.popup_centered(AKUiScale.px(560, 0))
 
 
 func _check_promote_name() -> void:
 	var n := library_name(_p_name.text)
 	var exists := n != "" and FileAccess.file_exists(creative_dir.path_join(n + ".tres"))
-	_p_warn.text = ("The library already has %s: this replaces it." % n) if exists else ""
-	_p_warn.visible = exists
+	var shadows := n != "" and not exists and FileAccess.file_exists(AKPatchLibrary.CREATIVE_DIR + n + ".tres")
+	_p_warn.text = ("Your creative library already has %s: this replaces it." % n) if exists else \
+		(("The kit's creative library has a %s: yours will be listed in its place." % n) if shadows else "")
+	_p_warn.visible = exists or shadows
 	_promote_dialog.get_ok_button().text = "Replace" if exists else "Promote"
 	_promote_dialog.get_ok_button().disabled = n == ""
 
@@ -797,9 +814,9 @@ func _build_promote() -> void:
 	var v := VBoxContainer.new()
 	_promote_dialog.add_child(v)
 	var about := Label.new()
-	about.text = "Copies this sound, levelled, with its knob positions and two macros, into the kit's creative library (addons/audio_kit/patches/creative/). The Synth page's library lists it under the source \"creative\", and it reopens here."
+	_p_about = about
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	about.custom_minimum_size = AKUiScale.px(420, 0)
+	about.custom_minimum_size = AKUiScale.px(520, 0)
 	about.modulate = Color(1, 1, 1, 0.75)
 	v.add_child(about)
 	var g := GridContainer.new()

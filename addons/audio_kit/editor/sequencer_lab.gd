@@ -919,12 +919,17 @@ func _fill_record_with() -> void:
 	_rec_with.add_item("track's own (%s)" % _inst_label(own) if own else "track's own")
 	for dir in ["res://addons/audio_kit/library/kits/", save_dir + "kits/", "res://addons/audio_kit/patches/", AKPatchLibrary.CREATIVE_DIR,
 			save_dir + "patches/", "res://addons/audio_kit/bank/programs/"]:
+		if dir == AKPatchLibrary.CREATIVE_DIR:
+			# The creative library: the project's sounds and the kit's seeds (the project's win).
+			for p: String in AKPatchLibrary.creative_paths(save_dir + "patches/creative/"):
+				_rec_with.add_item("%s · patch · creative" % p.get_file().get_basename())
+				_rec_with_items.append(p)
+			continue
 		if not DirAccess.dir_exists_absolute(dir):
 			continue
 		var fs := Array(DirAccess.get_files_at(dir))
 		fs.sort()
-		var tag := ("drum kit" if "kits" in dir else "patch") + (" · yours" if dir.begins_with(save_dir) else (" · bank" if "bank" in dir
-			else (" · creative" if dir == AKPatchLibrary.CREATIVE_DIR else "")))
+		var tag := ("drum kit" if "kits" in dir else "patch") + (" · yours" if dir.begins_with(save_dir) else (" · bank" if "bank" in dir else ""))
 		for f: String in fs:
 			f = f.trim_suffix(".remap")
 			if f.ends_with(".tres"):
