@@ -16,7 +16,8 @@
 ## The patch remembers the settings it came from (`settings_of`), with a
 ## fingerprint, so a patch edited afterwards can be told apart (`is_stale`).
 ## `level` evens out loudness with one fixed gain; `add_macros` gives a saved
-## sound two performance macros; `randomise` and `mutate` make new settings.
+## sound two performance macros; `randomise` (a new body too) and `mutate` (the
+## same body) make new settings.
 class_name AKFlavor
 extends RefCounted
 
@@ -514,13 +515,16 @@ static func _lfo_rate_row(la: Dictionary, lb: Dictionary, dest: String, add: Cal
 		add.call(dest, log(float(lb.rate_hz) / float(la.rate_hz)) / log(2.0), 0.01)
 
 
-## New settings from scratch on `body`: most knobs near rest, a few pushed far,
-## and now and then a switch.
-static func randomise(seed: int, body := DEFAULT_BODY) -> Dictionary:
+## New settings from scratch: a body picked at random (or `body`, when it names
+## one), most knobs near rest, a few pushed far, and now and then a switch. The
+## same seed gives the same sound, body included.
+static func randomise(seed: int, body := "") -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var d := defaults()
-	d.body = body if has_body(body) else DEFAULT_BODY
+	# The body is drawn first and always, so pinning it leaves the knobs as they were.
+	var drawn: String = BODIES[rng.randi_range(0, BODIES.size() - 1)].id
+	d.body = body if has_body(body) else drawn
 	for k: Dictionary in KNOBS:
 		var x := rng.randfn(0.0, 0.12)
 		d[k.id] = clampf(x if k.two_way else absf(x) - 0.08, -1.0 if k.two_way else 0.0, 1.0)
@@ -550,7 +554,7 @@ static func randomise(seed: int, body := DEFAULT_BODY) -> Dictionary:
 
 
 ## A near neighbour of `settings`: each knob moves a little (`amount` 0 .. 1 is
-## how far), and a switch rarely flips.
+## how far), and a switch rarely flips. The body stays.
 static func mutate(settings: Dictionary, seed: int, amount := 0.15) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
@@ -1269,11 +1273,16 @@ static func _note_chord(s: Dictionary, u: float) -> void:
 	var t1 := clampf(u / 0.35, 0.0, 1.0)
 	var t2 := clampf((u - 0.25) / 0.4, 0.0, 1.0)
 	var t3 := clampf((u - 0.6) / 0.4, 0.0, 1.0)
-	# `follow`: these take the main oscillator's final shape.
-	s.osc.append(_chord_note(s, 12.0, 0.6 * t1))
-	if t2 > 0.0:
+	# `follow`: these take the main oscillator's final shape. The added notes take
+	# only the oscillators left (keeping one for the shared noise, which controls
+	# after this one may add): with Silky, Sparkly, Sing and the rest all up on a
+	# three-oscillator body, the third gives way first, then the fifth.
+	var room := AKPatch.MAX_OSC - (s.osc as Array).size() - (1 if int(s.noise) < 0 else 0)
+	if room >= 1:
+		s.osc.append(_chord_note(s, 12.0, 0.6 * t1))
+	if t2 > 0.0 and room >= 2:
 		s.osc.append(_chord_note(s, 7.0, 0.6 * t2))
-	if t3 > 0.0:
+	if t3 > 0.0 and room >= 3:
 		s.osc.append(_chord_note(s, 15.0 if s.minor else 16.0, 0.55 * t3))
 	s.gain_db += -4.5 * u
 

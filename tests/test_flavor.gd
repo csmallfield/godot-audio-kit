@@ -112,7 +112,7 @@ func test_bodies_and_their_knob_maps() -> String:
 		if AKFlavor.settings_of(p).body != b.id or int(p.get_meta(AKFlavor.META_KEY).version) != 2:
 			return "%s: stored %s" % [b.id, str(p.get_meta(AKFlavor.META_KEY))]
 		if AKFlavor.randomise(5, b.id).body != b.id or AKFlavor.mutate({body = b.id}, 5).body != b.id:
-			return "randomise and mutate should keep the body %s" % b.id
+			return "randomise given a body, and mutate, should keep the body %s" % b.id
 	return ""
 
 
@@ -434,7 +434,10 @@ func test_combinations_stay_inside_the_engine() -> String:
 		return "one shared tape: %s, drift %s" % [str(t), str(p.drift)]
 	# The heavy effects are budgeted: two at most, on every body, whatever is up.
 	for b: Dictionary in AKFlavor.BODIES:
-		var cases: Array = [_all_up(), {dry_drenched = 0.45, still_swirl = 1.0, silky_gritty = 1.0}]
+		# Full tilt, and the most oscillators: Silky's two sheen tones in place of Gritty's one.
+		var most := _all_up()
+		most.silky_gritty = -1.0
+		var cases: Array = [_all_up(), most, {dry_drenched = 0.45, still_swirl = 1.0, silky_gritty = 1.0}]
 		for seed in 60:
 			cases.append(AKFlavor.randomise(seed, b.id))
 		for c: Dictionary in cases:
@@ -636,6 +639,18 @@ func test_randomise_and_mutate() -> String:
 	var a := AKFlavor.randomise(7)
 	if a != AKFlavor.randomise(7) or a == AKFlavor.randomise(8):
 		return "randomise should depend on its seed and nothing else"
+	# Randomise picks the body too (seeded, so the same body for the same seed),
+	# and every body turns up; given a body, the knobs are the ones the seed draws.
+	var bodies := {}
+	for seed in 120:
+		bodies[AKFlavor.randomise(seed).body] = true
+	if bodies.size() != AKFlavor.BODIES.size():
+		return "randomise picked %d of %d bodies over 120 seeds" % [bodies.size(), AKFlavor.BODIES.size()]
+	var pinned := AKFlavor.randomise(7, a.body)
+	if pinned != a:
+		return "randomise(seed, its own body) should be randomise(seed)"
+	if AKFlavor.randomise(7, "kazoo").body != a.body:
+		return "an unknown body should fall back to the drawn one"
 	var far := 0
 	for seed in 40:
 		var d := AKFlavor.randomise(seed)
@@ -651,6 +666,8 @@ func test_randomise_and_mutate() -> String:
 	var m := AKFlavor.mutate(a, 3, 0.15)
 	if m != AKFlavor.mutate(a, 3, 0.15) or m == a:
 		return "mutate should move the settings, the same way for the same seed"
+	if m.body != a.body:
+		return "mutate should keep the body"
 	var moved := 0.0
 	for k: Dictionary in AKFlavor.KNOBS:
 		moved = maxf(moved, absf(float(m[k.id]) - float(a[k.id])))

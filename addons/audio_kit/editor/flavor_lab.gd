@@ -3,7 +3,8 @@
 ## you hear (AKFlavor; docs/plans/flavor-tab.md).
 ##
 ##   Toolbar    name the sound, its body (the starting sound the knobs act
-##              on), Randomise, Mutate (with how far), Undo, Reset, Save,
+##              on), Randomise (picks a body too), Mutate (with how far; keeps
+##              the body), Undo, Reset (keeps the body), Save,
 ##              open one you saved, and Open in Synth to fine-tune it
 ##   Two-way    eleven knobs that rest in the middle and turn either way
 ##   Add        seven knobs that rest at zero and only turn up, and the switches
@@ -189,15 +190,15 @@ func level_now() -> float:
 	return level_gain_db
 
 
-## A new sound from scratch.
+## A new sound from scratch, on a body picked at random.
 func randomise() -> void:
 	_seed += 1
-	set_settings(AKFlavor.randomise(_seed, settings.body))
+	set_settings(AKFlavor.randomise(_seed))
 	settle()
-	_say("Randomised. Undo steps back.")
+	_say("Randomised, on the %s body. Undo steps back." % _body_name(settings.body))
 
 
-## A near neighbour of the current sound; the slider sets how far.
+## A near neighbour of the current sound, on the same body; the slider sets how far.
 func mutate() -> void:
 	_seed += 1
 	set_settings(AKFlavor.mutate(settings, _seed, _amount.value if _amount else 0.15))
@@ -427,6 +428,13 @@ func _show_body() -> void:
 			_body.tooltip_text = "Body: the starting sound every knob acts on.\n%s" % AKFlavor.BODIES[i].hint
 
 
+func _body_name(id: String) -> String:
+	for b: Dictionary in AKFlavor.BODIES:
+		if b.id == id:
+			return String(b.name)
+	return id
+
+
 func _macro_text() -> String:
 	if last_macros.is_empty():
 		return ""
@@ -506,8 +514,8 @@ func _build() -> void:
 			set_body(AKFlavor.BODIES[i].id))
 	bar.add_child(_body)
 	_show_body()
-	_button(bar, "Randomise", randomise).tooltip_text = "A new sound from scratch: most knobs near rest, a few pushed far"
-	_button(bar, "Mutate", mutate).tooltip_text = "A near neighbour of this sound"
+	_button(bar, "Randomise", randomise).tooltip_text = "A new sound from scratch: a body picked at random, most knobs near rest, a few pushed far"
+	_button(bar, "Mutate", mutate).tooltip_text = "A near neighbour of this sound, on the same body"
 	_amount = HSlider.new()
 	_amount.min_value = 0.02
 	_amount.max_value = 0.6

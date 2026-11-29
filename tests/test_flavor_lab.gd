@@ -121,9 +121,10 @@ func test_body_choice() -> String:
 		lab.reset()
 		if err == "" and (lab.settings.body != id or not _near(lab.settings.lean_beefy, 0.0)):
 			err = "reset should put the knobs at rest and keep the body"
-		lab.randomise()
+		lab.set_knob("lean_beefy", 0.6)
+		lab.mutate()
 		if err == "" and lab.settings.body != id:
-			err = "randomise should keep the body"
+			err = "mutate should keep the body"
 	_done(lab)
 	return err
 
@@ -164,19 +165,31 @@ func test_undo_reset_randomise_mutate() -> String:
 		if lab.undo() or AKFlavor.fingerprint(lab.patch) != AKFlavor.fingerprint(AKFlavor.build()):
 			err = "undo should stop at the first sound"
 	if err == "":
-		lab.randomise()
+		# Randomise picks a body as well (over a few presses, more than one turns up).
+		var seen := {}
+		for i in 12:
+			lab.randomise()
+			seen[lab.settings.body] = true
+			if err == "" and AKFlavor.BODIES[lab._body.selected].id != lab.settings.body:
+				err = "the Body drop-down should show the body Randomise picked"
+		if err == "" and seen.size() < 2:
+			err = "randomise should pick a body at random, got only %s" % str(seen.keys())
 		var a := lab.settings.duplicate()
-		if a == AKFlavor.defaults():
+		if err == "" and a == AKFlavor.defaults():
 			err = "randomise left the base sound"
 		lab.mutate()
 		if err == "" and lab.settings == a:
 			err = "mutate changed nothing"
+		if err == "" and lab.settings.body != a.body:
+			err = "mutate should keep the body"
 		lab.undo()
 		if err == "" and lab.settings != a:
 			err = "undo after mutate should return the randomised sound"
 		lab.reset()
-		if err == "" and lab.settings != AKFlavor.defaults():
-			err = "reset should put every control at rest"
+		var rest := AKFlavor.defaults()
+		rest.body = a.body
+		if err == "" and lab.settings != rest:
+			err = "reset should put every control at rest and keep the body"
 		if err == "":
 			lab.set_settings({body = AKFlavor.DEFAULT_BODY, bounce = true})
 			if lab._body.selected != 0:
