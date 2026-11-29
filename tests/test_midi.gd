@@ -499,6 +499,77 @@ func _rms(b: AKBuffer, a: int, z: int) -> float:
 	return sqrt(s / (z - a))
 
 
+## Live chokes fade as baked ones do: through AKHitMixer (what AKMidiRouter plays channel 10 with),
+## a closed hat cut into a ringing open hat fades it over AK.CHOKE_FADE_S with AK.cut's ramp, sample
+## for sample the bake's tail (live, the ramp starts at the cut; baked, it ends there), leaving no
+## step at the cut; and the router's channel 10 chokes through its mixer.
+func test_router_drum_choke_fades() -> String:
+	var bank := AKGeneralMidi.default_bank()
+	var rec := func(note: int) -> AKRecipe:
+		var r: Variant = bank.drum_for(note).recipe
+		return r if r is AKRecipe else load(String(r))
+	var open := AK.render(rec.call(46))
+	var closed := AK.render(rec.call(42))
+	var sr := open.sample_rate
+	var cut := roundi(0.1 * sr)
+	var fade := roundi(AK.CHOKE_FADE_S * sr)
+	var m := AKHitMixer.new()
+	m.sample_rate = sr
+	if m.fade_frames() != fade:
+		return "the live fade should be the bake's length (%d frames, got %d)" % [fade, m.fade_frames()]
+	m.play(open, 1.0, "hats")
+	var before := m.mix(cut)
+	m.play(closed, 1.0, "hats")
+	if m.active() != 2:
+		return "the choked hat should keep sounding while it fades (%d hits)" % m.active()
+	var after := m.mix(roundi(0.1 * sr))
+	if m.active() != 1:
+		return "the open hat should be gone after its fade (%d hits)" % m.active()
+	# The open hat's part after the cut: the mix less the closed hat alone.
+	var tail := PackedFloat32Array()
+	for i in after.size():
+		tail.append(after[i].x - (closed.l[i] if i < closed.frames() else 0.0))
+	# The bake's tail: the open hat cut where its fade ends.
+	var baked := open.duplicate_buffer()
+	AK.cut(baked, float(cut + fade) / sr)
+	var worst := 0.0
+	for k in fade:
+		worst = maxf(worst, absf(tail[k] - baked.l[cut + k]))
+	if worst > 1e-6:
+		return "the live fade should be the bake's ramp (differs by %.2e)" % worst
+	var lvl := 0.0
+	for i in range(cut - roundi(0.01 * sr), cut):
+		lvl = maxf(lvl, absf(before[i].x))
+	for k in range(fade, tail.size()):
+		if absf(tail[k]) > 1e-7:
+			return "the open hat should be silent after the fade (%.2e at %d)" % [tail[k], k]
+	# No step: the last faded sample (what a hard stop would drop to zero from) is tiny against the
+	# hat's level, and the fade's own steps are no bigger than the ringing hat's.
+	var ring_step := 0.0
+	for i in range(cut - roundi(0.01 * sr) + 1, cut):
+		ring_step = maxf(ring_step, absf(before[i].x - before[i - 1].x))
+	var step := absf(before[cut - 1].x - tail[0])
+	for k in range(1, fade + 1):
+		step = maxf(step, absf(tail[k] - tail[k - 1]))
+	if lvl <= 0.0 or absf(tail[fade - 1]) > 0.02 * lvl or step > ring_step * 1.05:
+		return "the choke should leave no step (last faded sample %.4f against the hat's %.4f; largest step %.4f, ringing %.4f)" % [tail[fade - 1], lvl, step, ring_step]
+	# The router: channel 10's closed hat chokes its open hat through its mixer.
+	var r := AKMidiRouter.new()
+	r.open_inputs = false
+	r.listen = false
+	r.omni = false
+	(Engine.get_main_loop() as SceneTree).root.add_child(r)
+	r.note_on(46, 0.8, 10)
+	r.note_on(42, 0.8, 10)
+	var n := r.drum_mixer.active()
+	r.drum_mixer.mix(fade)
+	var left := r.drum_mixer.active()
+	r.queue_free()
+	if n != 2 or left != 1:
+		return "the router's closed hat should fade out its open hat (%d hits after it, %d after the fade)" % [n, left]
+	return ""
+
+
 ## The phase gate, part 2: patches play from a keyboard. MIDI events (as a
 ## MIDI keyboard sends them) go through the router to a live synth: notes,
 ## velocity, pitch bend, mod wheel, sustain, all-notes-off.

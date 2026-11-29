@@ -12,8 +12,10 @@
 ## velocity, pitch bend, the mod wheel (CC 1), the sustain pedal (CC 64),
 ## channel pressure and all-notes-off (CC 120/123) reach the engine.
 ## Program changes pick the bank's patch for the program when `bank` is set.
-## Channel 10 plays the bank's drum recipes (baked, so drums work without
-## the native core); melodic channels need the native core.
+## Channel 10 plays the bank's drum recipes (rendered once, mixed by an AKHitMixer
+## into an AudioStreamGenerator, so drums work without the native core; a choke
+## group's hit fades the group's ringing hits over AK.CHOKE_FADE_S, as a bake
+## does); melodic channels need the native core.
 class_name AKMidiRouter
 extends Node
 
@@ -45,13 +47,17 @@ signal controller_changed(channel: int, number: int, value: int)
 @export_range(0.2, 3.0) var velocity_curve := 1.0
 ## Listen to InputEventMIDI (off: only note_on()/note_off() from code).
 @export var listen := true
+## How far ahead of the speakers the drums are mixed (s): the drums' added latency. Below a
+## frame's time they can run dry (a gap) on slow frames.
+@export_range(0.01, 0.2) var drum_lookahead_s := 0.04
 
 var _synths := {}   # channel (0-15) -> AKSynthStream
 var _players := {}  # channel -> AudioStreamPlayer
 var _drums: AudioStreamPlayer
-var _drum_cache := {}
-## Choke group -> the stream ids its last hit plays on.
-var _choke_ids := {}
+var _drum_cache := {}  # recipe -> its rendered AKBuffer
+## Channel 10's hits, choke groups and their fades.
+var drum_mixer := AKHitMixer.new()
+var _drum_capacity := 0
 var _sounding := {}  # "ch:note" -> true
 
 
@@ -59,6 +65,25 @@ func _ready() -> void:
 	if open_inputs and listen:
 		OS.open_midi_inputs()
 	set_process_input(listen)
+	set_process(_drums != null)
+
+
+func _process(_delta: float) -> void:
+	_feed_drums()
+
+
+## Mix the drums up to drum_lookahead_s ahead of what the generator has left to play.
+func _feed_drums() -> void:
+	if _drums == null or not _drums.playing:
+		return
+	var pb := _drums.get_stream_playback() as AudioStreamGeneratorPlayback
+	if pb == null:
+		return
+	var free := pb.get_frames_available()
+	_drum_capacity = maxi(_drum_capacity, free)
+	var want := roundi(drum_lookahead_s * drum_mixer.sample_rate) - (_drum_capacity - free)
+	if want > 0:
+		pb.push_buffer(drum_mixer.mix(mini(want, free)))
 
 
 func _exit_tree() -> void:
@@ -230,21 +255,21 @@ func _drum(note: int, vel: float) -> void:
 	if recipe == null:
 		return
 	if _drums == null:
+		drum_mixer.sample_rate = AK.sample_rate
+		var gen := AudioStreamGenerator.new()
+		gen.mix_rate = AK.sample_rate
+		gen.buffer_length = maxf(0.1, drum_lookahead_s * 2.0)
 		_drums = AudioStreamPlayer.new()
-		_drums.stream = AudioStreamPolyphonic.new()
-		(_drums.stream as AudioStreamPolyphonic).polyphony = 16
+		_drums.stream = gen
 		_drums.bus = bus
 		add_child(_drums)
 		if _drums.is_inside_tree():
 			_drums.play()
-	var wav: AudioStreamWAV = AK.bake(recipe)
-	var pb := _drums.get_stream_playback() as AudioStreamPlaybackPolyphonic
-	if pb:
-		# A choke group (the hats ...): this hit stops the group's sounds still ringing.
-		var g := String(d.get("choke", ""))
-		if g != "":
-			for id: int in _choke_ids.get(g, []):
-				pb.stop_stream(id)
-		var id := pb.play_stream(wav, 0.0, volume_db + linear_to_db(maxf(vel, 1e-3)))
-		if g != "":
-			_choke_ids[g] = [id]
+		set_process(true)
+	var buf: AKBuffer = _drum_cache.get(recipe)
+	if buf == null:
+		buf = AK.render(recipe)
+		_drum_cache[recipe] = buf
+	# A choke group (the hats ...): this hit fades out the group's hits still ringing.
+	drum_mixer.play(buf, db_to_linear(volume_db) * maxf(vel, 1e-3), String(d.get("choke", "")))
+	_feed_drums()
