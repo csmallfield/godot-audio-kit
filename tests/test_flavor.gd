@@ -23,6 +23,24 @@ func _row(p: AKPatch, source: String, dest: String) -> Dictionary:
 	return {}
 
 
+# How many partials or modes a patch's banks hold (a patch may hold MAX_MODES).
+func _modes(p: AKPatch) -> int:
+	var n := 0
+	for o: Dictionary in p.oscillators:
+		if o.shape != "partials" and o.shape != "modal":
+			continue
+		var pv: Variant = o.get("partials", o.get("modes", null))
+		if pv is Array:
+			n += (pv as Array).size()
+		elif pv is int or pv is float:
+			n += int(pv)
+		elif o.shape == "modal":
+			n += (AKPatch.MATERIALS[String(o.get("material", "wood"))].ratios as Array).size()
+		else:
+			n += 8
+	return n
+
+
 func _all_up() -> Dictionary:
 	var d := {}
 	for k: Dictionary in AKFlavor.KNOBS:
@@ -72,21 +90,65 @@ func test_bodies_and_their_knob_maps() -> String:
 		# Every handle a body maps must lead to a number in its base state.
 		var st: Dictionary = AKFlavor._body(b.id)
 		for handle: String in st.map:
-			var at: Variant = st
-			for key: Variant in st.map[handle]:
-				if not ((at is Dictionary and (at as Dictionary).has(key)) or (at is Array and int(key) < (at as Array).size())):
-					return "%s's %s handle leads nowhere: %s" % [b.id, handle, str(st.map[handle])]
-				at = at[key]
-			if not (at is float or at is int):
-				return "%s's %s handle is not a number" % [b.id, handle]
+			var m: Variant = st.map[handle]
+			var entries: Array = m if m is Array and not (m as Array).is_empty() and m[0] is Dictionary else [m]
+			for e: Variant in entries:
+				var at: Variant = st
+				for key: Variant in (e.path if e is Dictionary else e):
+					if not ((at is Dictionary and (at as Dictionary).has(key)) or (at is Array and int(key) < (at as Array).size())):
+						return "%s's %s handle leads nowhere: %s" % [b.id, handle, str(m)]
+					at = at[key]
+				if not (at is float or at is int):
+					return "%s's %s handle is not a number" % [b.id, handle]
 		if int(st.voice) < 0 or int(st.voice) >= (st.osc as Array).size() or not (st.chord is Dictionary):
 			return "%s's main voice or chord oscillator" % b.id
+		# Three oscillators at most: at full tilt the knobs add the rest.
+		if (st.osc as Array).size() > 3:
+			return "%s has %d oscillators; bodies keep to three" % [b.id, (st.osc as Array).size()]
+		if int(st.noise) >= 0 and st.osc[st.noise].shape != "noise":
+			return "%s's shared noise is not a noise oscillator" % b.id
 		# The body travels with the settings, under the new version.
 		var p := AKFlavor.build({body = b.id, lean_beefy = 0.3})
 		if AKFlavor.settings_of(p).body != b.id or int(p.get_meta(AKFlavor.META_KEY).version) != 2:
 			return "%s: stored %s" % [b.id, str(p.get_meta(AKFlavor.META_KEY))]
 		if AKFlavor.randomise(5, b.id).body != b.id or AKFlavor.mutate({body = b.id}, 5).body != b.id:
 			return "randomise and mutate should keep the body %s" % b.id
+	return ""
+
+
+## Flavor v2 step 3: each body is its own sound, levelled like the analogue,
+## and every control changes it.
+func test_every_body_is_levelled_and_every_control_moves_it() -> String:
+	var base := AKFlavor.base_lufs()
+	var seen := {}
+	for b: Dictionary in AKFlavor.BODIES:
+		var p := AKFlavor.build({body = b.id})
+		var fp := AKFlavor.fingerprint(p)
+		if seen.has(fp):
+			return "%s is the same sound as %s" % [b.id, seen[fp]]
+		seen[fp] = b.id
+		var m := AKFlavor.measure(p)
+		if absf(float(m.lufs) - base) > 1.0 or float(m.peak_db) > 0.0:
+			return "%s's base measures %.1f LUFS (the analogue %.1f), peak %.1f dB" % [b.id, m.lufs, base, m.peak_db]
+		for k: Dictionary in AKFlavor.KNOBS:
+			for v: float in ([1.0, -1.0] if k.two_way else [1.0]):
+				var st := {body = b.id}
+				st[k.id] = v
+				if AKFlavor.fingerprint(AKFlavor.build(st)) == fp:
+					return "%s on %s at %s is the body's base sound" % [k.id, b.id, v]
+		for sw: Dictionary in AKFlavor.SWITCHES:
+			var st := {body = b.id}
+			st[sw.id] = true
+			if sw.id == "minor":
+				st.note_chord = 1.0
+				if AKFlavor.fingerprint(AKFlavor.build(st)) == AKFlavor.fingerprint(AKFlavor.build({body = b.id, note_chord = 1.0})):
+					return "Minor changes nothing on %s" % b.id
+			elif AKFlavor.fingerprint(AKFlavor.build(st)) == fp:
+				return "%s does nothing on %s" % [sw.id, b.id]
+	# Glassy's glass and bell share one bank.
+	var g := AKFlavor.build({woody_glassy = 1.0}).oscillators.filter(func(o: Dictionary) -> bool: return o.shape == "modal")
+	if g.size() != 1 or (g[0].modes as Array).size() != 15:
+		return "full Glassy should ring glass and bell in one bank: %s" % str(g)
 	return ""
 
 
@@ -189,12 +251,9 @@ func test_v2_ingredients() -> String:
 	if p.oscillators.back().shape != "modal" or p.oscillators.back().material != "wood":
 		return "Woody should strike a wooden bar: %s" % str(p.oscillators.back())
 	p = AKFlavor.build({woody_glassy = 1.0})
-	var mats := []
-	for o: Dictionary in p.oscillators:
-		if o.shape == "modal":
-			mats.append(o.material)
-	if mats != ["glass", "bell"] or p.oscillators[0].has("fm_from"):
-		return "Glassy should ring glass and then a bell, with no FM: %s" % str(mats)
+	var bank: Array = p.oscillators.filter(func(o: Dictionary) -> bool: return o.shape == "modal")
+	if bank.size() != 1 or not _near(bank[0].modes[0].ratio, 2.0) or not _near(bank[0].modes[5].ratio, 0.5) or p.oscillators[0].has("fm_from"):
+		return "Glassy should ring glass and then a bell, with no FM: %s" % str(bank)
 	if AKFlavor.build({woody_glassy = 0.4}).oscillators.filter(func(o: Dictionary) -> bool: return o.shape == "modal").size() != 1:
 		return "the bell should join only past half way"
 	p = AKFlavor.build({silky_gritty = 1.0})
@@ -269,14 +328,16 @@ func test_combinations_stay_inside_the_engine() -> String:
 	var p := AKFlavor.build(_all_up())
 	if p.oscillators.size() > AKPatch.MAX_OSC or p.mods.size() > AKPatch.MAX_MODS or p.lfos.size() + 2 > AKPatch.MAX_LFO:
 		return "everything up: %d oscillators, %d rows, %d LFOs" % [p.oscillators.size(), p.mods.size(), p.lfos.size() + 2]
-	if p.oscillators.size() != 15 or p.mods.size() != 13:
-		return "everything up should be 15 oscillators and 13 merged rows, got %d and %d" % [p.oscillators.size(), p.mods.size()]
+	if p.oscillators.size() != 13 or p.mods.size() != 13:
+		return "everything up should be 13 oscillators and 13 merged rows, got %d and %d" % [p.oscillators.size(), p.mods.size()]
 	if p.effects.back().type != "limiter":
 		return "the limiter is not last"
 	if _fx(p, "chorus").size() != 1:
 		return "Sparkly's and Crowd's choruses should merge into one"
 	if _fx(p, "crush").size() != 1 or _fx(p, "tape").size() != 1:
 		return "Filthy's and Lo-Fi's crushes, and every tape, should merge into one"
+	if p.oscillators.filter(func(o: Dictionary) -> bool: return o.shape == "noise").size() != 1:
+		return "Gritty's and Lo-Fi's noise should be one oscillator"
 	# Four knobs raise the resonance and the envelope's throw: both are held.
 	p = AKFlavor.build({silky_gritty = 1.0, woody_glassy = -1.0, shut_quack = 1.0, polite_farty = 1.0})
 	if not _near(p.filter.resonance, AKFlavor.MAX_RESONANCE) or not _near(_row(p, "env2", "cutoff").amount, AKFlavor.MAX_ENV_CUTOFF_OCT):
@@ -298,8 +359,10 @@ func test_combinations_stay_inside_the_engine() -> String:
 		for c: Dictionary in cases:
 			c.body = b.id
 			var q := AKFlavor.build(c)
-			if q.oscillators.size() > AKPatch.MAX_OSC or q.mods.size() > AKPatch.MAX_MODS or q.lfos.size() + 2 > AKPatch.MAX_LFO:
-				return "%s: %d oscillators, %d rows, %d LFOs" % [str(c), q.oscillators.size(), q.mods.size(), q.lfos.size() + 2]
+			if q.oscillators.size() > AKPatch.MAX_OSC or q.mods.size() > AKPatch.MAX_MODS or q.lfos.size() + 2 > AKPatch.MAX_LFO \
+					or q.envelopes.size() + 3 > AKPatch.MAX_ENV or _modes(q) > AKPatch.MAX_MODES:
+				return "%s: %d oscillators, %d rows, %d LFOs, %d envelopes, %d modes" % [str(c), q.oscillators.size(), q.mods.size(),
+					q.lfos.size() + 2, q.envelopes.size() + 3, _modes(q)]
 			var heavy := 0
 			for e: Dictionary in q.effects:
 				if String(e.type) in ["tape", "rotary", "spring", "granular"]:

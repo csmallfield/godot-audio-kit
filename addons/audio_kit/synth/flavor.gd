@@ -59,6 +59,26 @@ const KNOBS: Array[Dictionary] = [
 const BODIES: Array[Dictionary] = [
 	{id = "analogue", name = "Analogue",
 		hint = "A warm two-oscillator synth with a sub and a ladder filter: the neutral start."},
+	{id = "pluck", name = "Plucked string",
+		hint = "A string plucked with a pick: bright partials whose highs die first, and the pick's scratch."},
+	{id = "mallet", name = "Struck bar",
+		hint = "A marimba's wooden bar under a mallet: a round knock, quickly gone."},
+	{id = "bell", name = "Bell",
+		hint = "A cast bell: hum, prime and tierce ringing on for seconds, with a metal clang at the strike."},
+	{id = "bowed", name = "Bowed ensemble",
+		hint = "A string section: stacked, detuned saws that swell in, an octave above, bow hiss and vibrato."},
+	{id = "reed", name = "Reed",
+		hint = "A single reed: a hollow pulse that turns nasal as it brightens, breath, a woody body."},
+	{id = "pipe", name = "Pipe",
+		hint = "A flute or open pipe: a soft near-sine tone on a breath, a chiff of air at the start, gentle vibrato."},
+	{id = "voice", name = "Voice",
+		hint = "A small choir singing \"oh\": sung vowels on detuned voices, a breath, slow vibrato."},
+	{id = "organ", name = "Organ",
+		hint = "Tonewheel drawbars (16', 8', 5 1/3', 4'), a fading third-harmonic percussion, the scanner's chorus."},
+	{id = "epiano", name = "Electric piano",
+		hint = "A tine piano: an FM bark that mellows as the note rings, a metal ping when struck hard."},
+	{id = "texture", name = "Texture",
+		hint = "A granular cloud of short saw grains, scattered in pitch and across the stereo field, over a soft tone."},
 ]
 const DEFAULT_BODY := "analogue"
 ## The switches, in display order.
@@ -149,6 +169,9 @@ static func build(settings: Dictionary = {}) -> AKPatch:
 	# The two that scale times other controls add to go last.
 	_pluck_bloom(s, v.pluck_bloom)
 	_dry_drenched(s, v.dry_drenched)
+	for key: String in s.makeup:
+		var x: float = v[key.left(-1)]
+		s.gain_db += float(s.makeup[key]) * (maxf(x, 0.0) if key.ends_with("+") else maxf(-x, 0.0))
 	var p := _assemble(s)
 	p.category = "other"
 	_stamp(p, v, 0.0)
@@ -202,8 +225,8 @@ static func _rounded(v: Variant) -> Variant:
 		for k: Variant in v:
 			d[k] = _rounded(v[k])
 		return d
-	if v is Array:
-		return (v as Array).map(_rounded)
+	if v is Array or v is PackedFloat64Array or v is PackedFloat32Array:
+		return Array(v).map(_rounded)
 	return v
 
 
@@ -321,18 +344,47 @@ static func mutate(settings: Dictionary, seed: int, amount := 0.15) -> Dictionar
 
 static func _body(id: String) -> Dictionary:
 	match id:
-		_:
-			return _analogue()
+		"pluck": return _pluck()
+		"mallet": return _mallet()
+		"bell": return _bell()
+		"bowed": return _bowed()
+		"reed": return _reed()
+		"pipe": return _pipe()
+		"voice": return _voice()
+		"organ": return _organ()
+		"epiano": return _epiano()
+		"texture": return _texture()
+		_: return _analogue()
 
 
+# A map entry is a path into the state (the knob's amount is added), a
+# dictionary {path, scale, oct} (the amount times `scale` is added, or with `oct`
+# the setting is multiplied by 2^(amount × scale)), or a list of dictionaries.
 static func _move(s: Dictionary, handle: String, amount: float) -> void:
-	var path: Array = s.map.get(handle, [])
-	if path.is_empty():
-		return
-	var at: Variant = s
-	for i in path.size() - 1:
-		at = at[path[i]]
-	at[path.back()] = float(at[path.back()]) + amount
+	var m: Variant = s.map.get(handle, [])
+	var list: Array = m if m is Array and not (m as Array).is_empty() and m[0] is Dictionary else [m]
+	for e: Variant in list:
+		var path: Array = e.path if e is Dictionary else e
+		if path.is_empty():
+			continue
+		var scale: float = float(e.get("scale", 1.0)) if e is Dictionary else 1.0
+		var at: Variant = s
+		for i in path.size() - 1:
+			at = at[path[i]]
+		if e is Dictionary and e.get("oct", false):
+			at[path.back()] = float(at[path.back()]) * pow(2.0, amount * scale)
+		else:
+			at[path.back()] = float(at[path.back()]) + amount * scale
+
+
+# The one noise oscillator several controls share (Gritty's roughness, Lo-Fi's
+# hiss, Struck's click): the body's own breath or bow noise when it has one,
+# otherwise added silent on first use. Returns its index.
+static func _noise(s: Dictionary) -> int:
+	if int(s.noise) < 0:
+		s.osc.append({shape = "noise", level = 0.0})
+		s.noise = s.osc.size() - 1
+	return int(s.noise)
 
 
 # The one tape machine several controls share (Gritty's saturation, Wonky's wow,
@@ -351,17 +403,23 @@ static func _drift(s: Dictionary, cents: float, rate_hz: float) -> void:
 	s.drift.rate_hz = maxf(float(s.drift.rate_hz), rate_hz)
 
 
-static func _analogue() -> Dictionary:
+# What every body starts from (the analogue's settings); a body replaces what it
+# needs. Every body keeps the ladder filter (the knobs move its cutoff,
+# resonance and drive) and rows 0 .. 2 (env2, key and velocity to the cutoff;
+# the bite, key_track and vel_track handles), so the knobs find them everywhere.
+# Bodies keep to three oscillators: at full tilt the knobs add thirteen, and a
+# patch holds sixteen.
+static func _base() -> Dictionary:
 	return {
-		map = {tone = ["osc", 0, "position"], sub = ["osc", 1, "level"], bite = ["mods", 0, "amount"],
-			key_track = ["mods", 1, "amount"], vel_track = ["mods", 2, "amount"]},
-		voice = 0,
+		map = {bite = ["mods", 0, "amount"], key_track = ["mods", 1, "amount"], vel_track = ["mods", 2, "amount"]},
+		voice = 0, noise = -1, grains = -1,
+		# Level make-up (dB at a knob's end, "id+" up, "id-" down) where a knob takes far
+		# more from this body than from the analogue (Lean on a body whose weight is all
+		# in its fundamental).
+		makeup = {},
 		chord = {shape = "morph", position = 0.55},
-		osc = [
-			{shape = "morph", position = 0.55, level = 0.6},
-			{shape = "sine", semitones = -12.0, level = 0.25},
-		],
-		unison = 2, detune_cents = 8.0, spread = 0.3, crowd = false, force_one = false,
+		osc = [],
+		unison = 1, detune_cents = 0.0, spread = 0.3, crowd = false, force_one = false,
 		filter = {type = "ladder", cutoff_hz = 2500.0, resonance = 0.2, drive = 1.2},
 		cutoff_oct = 0.0,
 		amp_env = {attack_s = 0.01, decay_s = 0.5, sustain = 0.6, release_s = 0.25},
@@ -373,7 +431,7 @@ static func _analogue() -> Dictionary:
 			{source = "key", dest = "cutoff", amount = 0.4},
 			{source = "velocity", dest = "cutoff", amount = 0.5},
 		],
-		gain_db = -6.0, pitch_cents = 0.0, minor = false, mode = "poly", glide_s = 0.0, arp = {},
+		gain_db = -6.0, pitch_cents = 0.0, minor = false, mode = "poly", glide_s = 0.0, arp = {}, velocity_sens = 0.5,
 		eq = {type = "eq", low_db = 0.0, low_hz = 150.0, mid_db = 0.0, mid_hz = 300.0, mid_q = 0.8, high_db = 0.0, high_hz = 5000.0},
 		comp = {type = "compressor", threshold_db = -20.0, ratio = 1.0, makeup_db = 0.0},
 		sat = {type = "saturate", drive_db = 4.0, tone_hz = 8000.0, mix = 0.5, output_db = 0.0, asymmetry = 0.0},
@@ -383,6 +441,315 @@ static func _analogue() -> Dictionary:
 		reverb = {type = "reverb", room = 0.45, damp = 0.5, width = 1.0, mix = 0.12},
 		post_fx = [],
 	}
+
+
+# Merge `over` into the base state (dictionaries one level deep: `filter = {cutoff_hz = ...}`
+# changes only the cutoff; `map` adds handles to the base's).
+static func _with(over: Dictionary) -> Dictionary:
+	var s := _base()
+	for k: String in over:
+		if over[k] is Dictionary and s.get(k) is Dictionary and not (s[k] as Dictionary).is_empty() and k != "lfos":
+			(s[k] as Dictionary).merge(over[k], true)
+		else:
+			s[k] = over[k]
+	return s
+
+
+# A material's modes (AKPatch.MATERIALS) as an explicit list, `ratio` times up,
+# scaled as a modal oscillator of that material, `hardness`, `decay_s` and
+# `level` would scale them (normalised, softened, damped), so two materials can
+# share one bank and sound as two oscillators did.
+static func _material_modes(material: String, ratio: float, hardness: float, decay_s: float, level: float) -> Array:
+	var m: Dictionary = AKPatch.MATERIALS[material]
+	var lv := []
+	var norm := 0.0
+	for k in (m.ratios as Array).size():
+		var l := float(m.levels[k]) * pow(float(m.ratios[k]), -2.0 * (1.0 - hardness))
+		lv.append(l)
+		norm += l * l
+	var out := []
+	for k in lv.size():
+		var r := float(m.ratios[k])
+		out.append({ratio = r * ratio, level = level * float(lv[k]) / sqrt(norm), decay_s = decay_s * pow(r, -float(m.damping))})
+	return out
+
+
+static func _analogue() -> Dictionary:
+	return _with({
+		map = {tone = ["osc", 0, "position"], sub = ["osc", 1, "level"]},
+		osc = [
+			{shape = "morph", position = 0.55, level = 0.6},
+			{shape = "sine", semitones = -12.0, level = 0.25},
+		],
+		unison = 2, detune_cents = 8.0,
+	})
+
+
+# Plucked string: a harmonic series struck at once, its highs dying first (as
+# a string's do), slightly stretched; the pick's scratch (a burst of noise on
+# env4); a sub the Beefy side brings in. The amp envelope is the string's decay,
+# so whatever the knobs add is plucked with it.
+static func _pluck() -> Dictionary:
+	return _with({
+		map = {tone = {path = ["osc", 0, "hardness"], scale = 0.9}, sub = ["osc", 2, "level"],
+			strike = [{path = ["osc", 0, "hardness"], scale = 0.3}, {path = ["osc", 1, "level"], scale = 0.2}]},
+		chord = {shape = "partials", partials = 8, rolloff = 1.0, hardness = 0.7, decay_s = 1.6, damping = 0.8, stretch = 0.0002},
+		osc = [
+			{shape = "partials", partials = 16, rolloff = 1.0, hardness = 0.7, decay_s = 1.6, damping = 0.8, stretch = 0.0002, level = 0.75},
+			{shape = "noise", level = 0.2, level_env = 4},
+			{shape = "sine", semitones = -12.0, level = 0.0},
+		],
+		noise = 1,
+		envelopes = [{attack_s = 0.0, decay_s = 0.012, sustain = 0.0, release_s = 0.01, curve = "exp"}],
+		filter = {cutoff_hz = 4500.0, resonance = 0.1, drive = 1.0},
+		amp_env = {attack_s = 0.001, decay_s = 1.8, sustain = 0.0, release_s = 0.2, curve = "exp"},
+		env2 = {attack_s = 0.0, decay_s = 0.25, sustain = 0.25, release_s = 0.2, curve = "exp"},
+		mods = [{source = "env2", dest = "cutoff", amount = 1.2}, {source = "key", dest = "cutoff", amount = 0.5},
+			{source = "velocity", dest = "cutoff", amount = 0.8}],
+		velocity_sens = 0.7,
+		sat = {drive_db = 3.0, mix = 0.2},
+		eq = {low_db = 1.5, low_hz = 160.0, mid_db = -2.0, mid_hz = 500.0},
+		reverb = {mix = 0.15, room = 0.5},
+		gain_db = -7.8,
+		makeup = {"lean_beefy-": 7.0, "pluck_bloom+": 4.0},
+	})
+
+
+# Struck bar: a marimba bar's modes (1 : 3.92 : 9.24, damped fast) under a
+# medium mallet, a second bank of the upper modes that velocity brings in (a
+# harder hit), a sub for the Beefy side.
+static func _mallet() -> Dictionary:
+	return _with({
+		map = {tone = {path = ["osc", 0, "hardness"], scale = 0.9}, sub = ["osc", 2, "level"],
+			strike = [{path = ["osc", 1, "level"], scale = 0.3}, {path = ["osc", 0, "hardness"], scale = 0.25}]},
+		chord = {shape = "modal", material = "wood", decay_s = 1.0, hardness = 0.6},
+		osc = [
+			{shape = "modal", material = "wood", decay_s = 1.0, hardness = 0.6, level = 0.8},
+			{shape = "modal", modes = [{ratio = 3.92, level = 1.0}, {ratio = 9.24, level = 0.6}, {ratio = 16.2, level = 0.3}],
+				decay_s = 0.35, damping = 1.0, velocity_sens = 1.0, level = 0.18},
+			{shape = "sine", semitones = -12.0, level = 0.0},
+		],
+		filter = {cutoff_hz = 5000.0, resonance = 0.05, drive = 1.0},
+		amp_env = {attack_s = 0.001, decay_s = 1.2, sustain = 0.0, release_s = 0.6, curve = "exp"},
+		env2 = {attack_s = 0.0, decay_s = 0.2, sustain = 0.3, release_s = 0.3, curve = "exp"},
+		mods = [{source = "env2", dest = "cutoff", amount = 0.8}, {source = "key", dest = "cutoff", amount = 0.5},
+			{source = "velocity", dest = "cutoff", amount = 1.0}],
+		velocity_sens = 0.7,
+		sat = {drive_db = 2.0, mix = 0.2},
+		eq = {mid_db = 2.0, mid_hz = 260.0},
+		reverb = {mix = 0.16, room = 0.55},
+		gain_db = -9.2,
+		makeup = {"lean_beefy-": 8.0, "pluck_bloom+": 4.0},
+	})
+
+
+# Bell: a church bell's partials (hum, prime, tierce, quint, nominal ...) ringing
+# for seconds, and a short metallic clang two octaves up at the strike.
+static func _bell() -> Dictionary:
+	return _with({
+		map = {tone = {path = ["osc", 0, "hardness"], scale = 0.9}, strike = {path = ["osc", 1, "level"], scale = 0.25}},
+		chord = {shape = "modal", material = "bell", decay_s = 4.0, hardness = 0.75},
+		osc = [
+			{shape = "modal", material = "bell", decay_s = 4.0, hardness = 0.75, level = 0.8},
+			{shape = "modal", material = "metal", semitones = 24.0, decay_s = 0.5, hardness = 0.9, level = 0.18},
+		],
+		filter = {cutoff_hz = 7000.0, resonance = 0.0, drive = 1.0},
+		amp_env = {attack_s = 0.001, decay_s = 5.0, sustain = 0.0, release_s = 2.5, curve = "exp"},
+		env2 = {attack_s = 0.0, decay_s = 0.6, sustain = 0.4, release_s = 1.0, curve = "exp"},
+		mods = [{source = "env2", dest = "cutoff", amount = 0.6}, {source = "key", dest = "cutoff", amount = 0.4},
+			{source = "velocity", dest = "cutoff", amount = 0.8}],
+		velocity_sens = 0.7,
+		sat = {drive_db = 2.0, mix = 0.15},
+		reverb = {mix = 0.2, room = 0.65},
+		gain_db = -12.8,
+		makeup = {"lean_beefy-": 6.5},
+	})
+
+
+# Bowed ensemble: a stacked, detuned saw section swelling in, an octave section
+# above, bow hiss, delayed vibrato (lfo4), a body formant around 1.5 kHz.
+static func _bowed() -> Dictionary:
+	return _with({
+		map = {tone = {path = ["osc", 0, "position"], scale = 0.6}, strike = {path = ["osc", 2, "level"], scale = 0.06}},
+		chord = {shape = "morph", position = 0.68},
+		osc = [
+			{shape = "morph", position = 0.68, stack = 3, stack_cents = 14.0, level = 0.55},
+			{shape = "morph", position = 0.68, semitones = 12.0, level = 0.16},
+			{shape = "noise", level = 0.025},
+		],
+		noise = 2,
+		unison = 2, detune_cents = 10.0, spread = 0.6,
+		filter = {cutoff_hz = 2200.0, resonance = 0.1, drive = 1.0},
+		amp_env = {attack_s = 0.18, decay_s = 0.6, sustain = 0.85, release_s = 0.5},
+		env2 = {attack_s = 0.25, decay_s = 0.8, sustain = 0.6, release_s = 0.5, curve = "exp"},
+		mods = [{source = "env2", dest = "cutoff", amount = 0.8}, {source = "key", dest = "cutoff", amount = 0.4},
+			{source = "velocity", dest = "cutoff", amount = 0.5}, {source = "lfo4", dest = "pitch", amount = 0.1}],
+		lfos = {4: {shape = "sine", rate_hz = 5.2, delay_s = 0.35}},
+		sat = {drive_db = 2.0, mix = 0.3},
+		eq = {low_db = -3.0, low_hz = 120.0, mid_db = 2.5, mid_hz = 1500.0},
+		reverb = {mix = 0.22, room = 0.6},
+		gain_db = -7.3,
+	})
+
+
+# Reed: a pulse (hollow at 0.4, nasal and sax-like as it narrows), breath, a
+# filter that opens as the breath comes in, a woody body around 1.1 kHz, delayed
+# vibrato (lfo4).
+static func _reed() -> Dictionary:
+	return _with({
+		map = {tone = {path = ["osc", 0, "width"], scale = -0.4}, strike = {path = ["osc", 1, "level"], scale = 0.05}},
+		chord = {shape = "pulse", width = 0.4},
+		osc = [
+			{shape = "pulse", width = 0.4, level = 0.6},
+			{shape = "noise", level = 0.035},
+		],
+		noise = 1,
+		filter = {cutoff_hz = 1500.0, resonance = 0.3, drive = 1.3},
+		amp_env = {attack_s = 0.035, decay_s = 0.3, sustain = 0.85, release_s = 0.1},
+		env2 = {attack_s = 0.04, decay_s = 0.3, sustain = 0.6, release_s = 0.15, curve = "exp"},
+		mods = [{source = "env2", dest = "cutoff", amount = 1.0}, {source = "key", dest = "cutoff", amount = 0.6},
+			{source = "velocity", dest = "cutoff", amount = 0.8}, {source = "lfo4", dest = "pitch", amount = 0.08}],
+		lfos = {4: {shape = "sine", rate_hz = 5.0, delay_s = 0.5}},
+		sat = {drive_db = 6.0, mix = 0.4},
+		eq = {low_db = -2.0, low_hz = 150.0, mid_db = 3.0, mid_hz = 1100.0},
+		reverb = {mix = 0.14},
+		gain_db = -13.4,
+	})
+
+
+# Pipe: a near-sine (between sine and triangle) on a breath, the overblown octave
+# faint above, a chiff of air at each note (env4 into the breath's level), and a
+# flute's vibrato, more in level than in pitch (lfo4).
+static func _pipe() -> Dictionary:
+	return _with({
+		map = {tone = {path = ["osc", 0, "position"], scale = 0.6}, strike = {path = ["mods", 3, "amount"], scale = 0.4}},
+		chord = {shape = "morph", position = 0.15},
+		osc = [
+			{shape = "morph", position = 0.15, level = 0.6},
+			{shape = "noise", level = 0.03},
+			{shape = "sine", semitones = 12.0, level = 0.1},
+		],
+		noise = 1,
+		envelopes = [{attack_s = 0.005, decay_s = 0.05, sustain = 0.0, release_s = 0.02, curve = "exp"}],
+		filter = {cutoff_hz = 2400.0, resonance = 0.1, drive = 1.0},
+		amp_env = {attack_s = 0.05, decay_s = 0.2, sustain = 0.9, release_s = 0.15},
+		env2 = {attack_s = 0.05, decay_s = 0.3, sustain = 0.7, release_s = 0.15, curve = "exp"},
+		mods = [{source = "env2", dest = "cutoff", amount = 0.6}, {source = "key", dest = "cutoff", amount = 0.6},
+			{source = "velocity", dest = "cutoff", amount = 0.5}, {source = "env4", dest = "osc2.level", amount = 0.3},
+			{source = "lfo4", dest = "pitch", amount = 0.06}, {source = "lfo4", dest = "amp", amount = 0.08}],
+		lfos = {4: {shape = "sine", rate_hz = 4.6, delay_s = 0.4}},
+		sat = {drive_db = 2.0, mix = 0.2},
+		eq = {high_db = 2.0, high_hz = 6000.0},
+		reverb = {mix = 0.2, room = 0.55},
+		gain_db = -5.8,
+		makeup = {"lean_beefy-": 10.0},
+	})
+
+
+# Voice: the vowel wavetable (a e i o u on a saw) parked at "oh", stacked and
+# detuned into a few singers, a breath, delayed vibrato (lfo4). Brighter moves
+# toward "ee" and "eh", rounder toward "oo".
+static func _voice() -> Dictionary:
+	return _with({
+		map = {tone = {path = ["osc", 0, "position"], scale = -1.0}, strike = {path = ["osc", 1, "level"], scale = 0.04}},
+		chord = {shape = "table", table = "vowel", position = 0.7},
+		osc = [
+			{shape = "table", table = "vowel", position = 0.7, stack = 3, stack_cents = 16.0, level = 0.6},
+			{shape = "noise", level = 0.02},
+		],
+		noise = 1,
+		unison = 2, detune_cents = 8.0, spread = 0.7,
+		filter = {cutoff_hz = 4000.0, resonance = 0.0, drive = 1.0},
+		amp_env = {attack_s = 0.12, decay_s = 0.4, sustain = 0.9, release_s = 0.45},
+		env2 = {attack_s = 0.1, decay_s = 0.5, sustain = 0.6, release_s = 0.4, curve = "exp"},
+		mods = [{source = "env2", dest = "cutoff", amount = 0.3}, {source = "key", dest = "cutoff", amount = 0.3},
+			{source = "velocity", dest = "cutoff", amount = 0.4}, {source = "lfo4", dest = "pitch", amount = 0.12}],
+		lfos = {4: {shape = "sine", rate_hz = 5.3, delay_s = 0.3}},
+		sat = {drive_db = 2.0, mix = 0.2},
+		reverb = {mix = 0.24, room = 0.65},
+		gain_db = -5.1,
+	})
+
+
+# Organ: sine drawbars (16', 8', 5 1/3', 4') as one sustained bank, the upper
+# drawbars as another (the tone handle pulls them out), a percussion of the
+# third harmonic fading on env4, no velocity, the scanner's vibrato-chorus.
+static func _organ() -> Dictionary:
+	var low := [{ratio = 0.5, level = 0.7}, {ratio = 1.0, level = 1.0}, {ratio = 1.5, level = 0.55}, {ratio = 2.0, level = 0.75}]
+	return _with({
+		map = {tone = {path = ["osc", 2, "level"], scale = 0.5}, strike = {path = ["osc", 1, "level"], scale = 0.35}},
+		chord = {shape = "partials", partials = low},
+		osc = [
+			{shape = "partials", partials = low, level = 0.6},
+			{shape = "sine", semitones = 19.02, level = 0.15, level_env = 4},
+			{shape = "partials", partials = [{ratio = 3.0, level = 0.5}, {ratio = 4.0, level = 0.6}, {ratio = 5.0, level = 0.3},
+				{ratio = 6.0, level = 0.35}, {ratio = 8.0, level = 0.3}], level = 0.12},
+		],
+		envelopes = [{attack_s = 0.0, decay_s = 0.3, sustain = 0.0, release_s = 0.05, curve = "exp"}],
+		filter = {cutoff_hz = 9000.0, resonance = 0.0, drive = 1.0},
+		amp_env = {attack_s = 0.004, decay_s = 0.1, sustain = 1.0, release_s = 0.06},
+		env2 = {attack_s = 0.0, decay_s = 0.3, sustain = 1.0, release_s = 0.1, curve = "exp"},
+		mods = [{source = "env2", dest = "cutoff", amount = 0.0}, {source = "key", dest = "cutoff", amount = 0.2},
+			{source = "velocity", dest = "cutoff", amount = 0.0}],
+		velocity_sens = 0.0,
+		sat = {drive_db = 6.0, mix = 0.5},
+		mid_fx = [{type = "chorus", rate_hz = 6.8, depth_ms = 0.7, delay_ms = 2.0, voices = 1, mix = 0.3, slot = "move"}],
+		reverb = {mix = 0.16, room = 0.6},
+		gain_db = -12.4,
+		makeup = {"lean_beefy-": 2.0, "pluck_bloom+": 4.0},
+	})
+
+
+# Electric piano: an FM pair (a sine carrier, a modulator at the same pitch whose
+# depth falls on env4: the bark mellowing), velocity deepening the bark, and a
+# tine's ping (a short, high sine, louder when struck hard).
+static func _epiano() -> Dictionary:
+	return _with({
+		map = {tone = {path = ["osc", 0, "fm_index"], scale = 3.0}, strike = {path = ["osc", 1, "level"], scale = 0.12}},
+		chord = {shape = "sine", fm_from = 3, fm_index = 1.2},
+		osc = [
+			{shape = "sine", fm_from = 3, fm_index = 1.2, level = 0.7},
+			{shape = "sine", semitones = 45.7, level = 0.06, level_env = 5, velocity_sens = 1.0, drift = 0.0},
+			{shape = "sine", level = 0.0, level_env = 4, drift = 0.0},
+		],
+		envelopes = [{attack_s = 0.0, decay_s = 0.8, sustain = 0.25, release_s = 0.3, curve = "exp"},
+			{attack_s = 0.0, decay_s = 0.15, sustain = 0.0, release_s = 0.05, curve = "exp"}],
+		filter = {cutoff_hz = 6000.0, resonance = 0.0, drive = 1.0},
+		amp_env = {attack_s = 0.001, decay_s = 3.0, sustain = 0.0, release_s = 0.35, curve = "exp"},
+		env2 = {attack_s = 0.0, decay_s = 0.4, sustain = 0.4, release_s = 0.3, curve = "exp"},
+		mods = [{source = "env2", dest = "cutoff", amount = 0.5}, {source = "key", dest = "cutoff", amount = 0.3},
+			{source = "velocity", dest = "cutoff", amount = 0.6}, {source = "velocity", dest = "osc1.fm", amount = 1.2}],
+		velocity_sens = 0.7,
+		sat = {drive_db = 3.0, mix = 0.3},
+		mid_fx = [{type = "chorus", rate_hz = 0.8, depth_ms = 2.0, delay_ms = 8.0, voices = 2, mix = 0.2, slot = "move"}],
+		reverb = {mix = 0.14},
+		gain_db = -7.8,
+		makeup = {"lean_beefy-": 5.5},
+	})
+
+
+# Texture: a cloud of saw grains at the note (scattered a little in pitch,
+# timing and across the stereo field) over a soft morph tone, swelling in.
+static func _texture() -> Dictionary:
+	return _with({
+		map = {tone = ["osc", 1, "position"], sub = {path = ["osc", 1, "level"], scale = 0.5},
+			grain = [{path = ["osc", 0, "grain_ms"], scale = -1.5, oct = true}, {path = ["osc", 0, "jitter"], scale = 0.3}]},
+		voice = 1, grains = 0,
+		chord = {shape = "morph", position = 0.3},
+		osc = [
+			{shape = "grains", source = "saw", density = 45.0, grain_ms = 90.0, jitter = 0.6, spray = 0.12, pan_spread = 0.7, level = 0.8},
+			{shape = "morph", position = 0.3, level = 0.2},
+		],
+		spread = 0.5,
+		filter = {cutoff_hz = 3500.0, resonance = 0.1, drive = 1.0},
+		amp_env = {attack_s = 0.3, decay_s = 0.5, sustain = 0.85, release_s = 0.9},
+		env2 = {attack_s = 0.2, decay_s = 0.8, sustain = 0.5, release_s = 0.8, curve = "exp"},
+		mods = [{source = "env2", dest = "cutoff", amount = 0.6}, {source = "key", dest = "cutoff", amount = 0.4},
+			{source = "velocity", dest = "cutoff", amount = 0.4}],
+		reverb = {mix = 0.25, room = 0.7},
+		delay = {mix = 0.12},
+		gain_db = -8.6,
+	})
 
 
 # --- the knobs (u: how far up, d: how far down, each 0 .. 1) ---------------
@@ -421,8 +788,10 @@ static func _silky_gritty(s: Dictionary, k: float) -> void:
 	if u > 0.0:
 		# Roughness at the source: noise bending the main oscillator's phase, and a
 		# hard-synced overtone. (Ladder drive and oscillator feedback dull the tone.)
-		s.osc.append({shape = "noise", level = 0.0})
-		s.osc[s.voice].fm = [{from = s.osc.size(), index = 0.8 * u}]
+		var n := _noise(s)
+		var fm: Array = s.osc[s.voice].get("fm", [])
+		fm.append({from = n + 1, index = 0.8 * u})
+		s.osc[s.voice].fm = fm
 		s.osc.append({shape = "saw", semitones = 19.0, sync_to = s.voice + 1, level = 0.35 * u})
 		# And tape pushed into saturation, its hysteresis smearing the edges.
 		var t := _tape(s)
@@ -447,10 +816,14 @@ static func _woody_glassy(s: Dictionary, k: float) -> void:
 		# A struck wooden bar under every note: a marimba's modes, quickly damped.
 		s.osc.append({shape = "modal", material = "wood", semitones = 12.0, decay_s = 0.35 - 0.15 * d, hardness = 0.85, level = 0.6 * d})
 	if u > 0.0:
-		# Glass two octaves up, ringing; past half way a bell joins an octave up.
-		s.osc.append({shape = "modal", material = "glass", semitones = 24.0, hardness = 1.0, decay_s = 1.0 + 1.5 * u, level = 0.45 * u})
-		if u > 0.5:
-			s.osc.append({shape = "modal", material = "bell", semitones = 12.0, hardness = 0.8, decay_s = 2.5, level = 0.5 * (u - 0.5) * 2.0})
+		# Glass two octaves up, ringing; past half way a bell joins an octave up (in
+		# the same bank, the two materials' modes side by side: one oscillator).
+		if u <= 0.5:
+			s.osc.append({shape = "modal", material = "glass", semitones = 24.0, hardness = 1.0, decay_s = 1.0 + 1.5 * u, level = 0.45 * u})
+		else:
+			var modes := _material_modes("glass", 2.0, 1.0, 1.0 + 1.5 * u, 0.45 * u)
+			modes.append_array(_material_modes("bell", 1.0, 0.8, 2.5, 0.5 * (u - 0.5) * 2.0))
+			s.osc.append({shape = "modal", modes = modes, normalize = false, semitones = 12.0, level = 1.0})
 	s.cutoff_oct += 1.5 * u - 1.0 * d
 	s.filter.resonance += 0.15 * d - 0.10 * u
 	_move(s, "bite", 1.5 * d)
@@ -671,7 +1044,7 @@ static func _polite_farty(s: Dictionary, u: float) -> void:
 	# Sag: every oscillator is tuned flat and env4 adds it back while the key is
 	# held, so notes scoop up from flat and droop when released.
 	s.envelopes.append({attack_s = 0.04, decay_s = 0.0, sustain = 1.0, release_s = 0.3})
-	s.mods.append({source = "env4", dest = "pitch", amount = 1.5 * u})
+	s.mods.append({source = "env%d" % (3 + s.envelopes.size()), dest = "pitch", amount = 1.5 * u})
 	s.pitch_cents += -150.0 * u
 	s.mods.append({source = "random", dest = "pitch", amount = 0.3 * u})
 	s.amp_env.release_s += 0.15 * u
@@ -707,6 +1080,10 @@ static func _stiff_slinky(s: Dictionary, u: float) -> void:
 
 static func _bounce(s: Dictionary) -> void:
 	s.arp = {mode = "up", octaves = 2, rate = "1/16", gate = 0.5, on = true}
+	# Sixteenths are short: a body that swells in (bowed, voice, texture) plays them
+	# spiccato. (Bloom, applied after, still slows them.)
+	s.amp_env.attack_s = minf(s.amp_env.attack_s, 0.02)
+	s.env2.attack_s = minf(s.env2.attack_s, 0.02)
 
 
 static func _pump(s: Dictionary) -> void:
@@ -723,7 +1100,7 @@ static func _lofi(s: Dictionary) -> void:
 	s.eq.mid_db += 5.0
 	s.eq.high_hz += -1500.0
 	s.eq.high_db += -8.0
-	s.osc.append({shape = "noise", level = 0.06})
+	s.osc[_noise(s)].level += 0.06
 	# A worn tape (wow, flutter, the highs gone) before the crush.
 	var t := _tape(s)
 	t.drive_db += 4.0
@@ -755,6 +1132,16 @@ static func _assemble(s: Dictionary) -> AKPatch:
 		if o.has("position"):
 			o.position = main_pos if o.get("follow", false) else clampf(float(o.position), 0.0, 1.0)
 		o.erase("follow")
+		# The settings bodies' tone handles move, held in range.
+		if o.has("width"):
+			o.width = clampf(float(o.width), 0.05, 0.95)
+		if o.has("hardness"):
+			o.hardness = clampf(float(o.hardness), 0.05, 1.0)
+		if o.has("fm_index"):
+			o.fm_index = maxf(0.0, float(o.fm_index))
+		if o.shape == "grains":
+			o.grain_ms = clampf(float(o.grain_ms), 5.0, 400.0)
+			o.jitter = clampf(float(o.jitter), 0.0, 1.0)
 		if s.pitch_cents != 0.0:
 			o.cents = float(o.get("cents", 0.0)) + s.pitch_cents
 		# With a second filter in parallel, the body's own oscillators take the first.
@@ -813,7 +1200,7 @@ static func _assemble(s: Dictionary) -> AKPatch:
 	for i in range(3, last + 1):
 		extra.append(s.lfos.get(i, {shape = "sine", rate_hz = 1.0, delay_s = 0.0}))
 	p.lfos = extra
-	p.velocity_sens = 0.5
+	p.velocity_sens = s.velocity_sens
 	p.mode = s.mode
 	p.glide_s = s.glide_s
 	if not s.arp.is_empty():

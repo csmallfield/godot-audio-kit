@@ -112,6 +112,8 @@ func test_body_choice() -> String:
 		err = "an unknown body should be ignored"
 	for i in AKFlavor.BODIES.size():
 		var id: String = AKFlavor.BODIES[i].id
+		lab.reset()
+		lab.set_knob("lean_beefy", 0.6)
 		lab.set_body(id)
 		if err == "" and (lab.settings.body != id or lab._body.selected != i or not _near(lab.settings.lean_beefy, 0.6)
 				or AKFlavor.fingerprint(lab.patch) != AKFlavor.fingerprint(AKFlavor.build({body = id, lean_beefy = 0.6}))):

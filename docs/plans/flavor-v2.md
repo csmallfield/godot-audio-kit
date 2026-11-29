@@ -1,7 +1,7 @@
 # Flavor v2
 
-Status: steps 1 and 2 built on branch `flavor-v2` (2026-11-29), waiting for Chris's ears before
-step 3; not merged. Written 2026-11-28. Comes after the engine expansion
+Status: steps 1 and 2 built on branch `flavor-v2` and approved by ear for now ("good for now",
+2026-11-29); step 3 (bodies) built, waiting for Chris's ears; not merged. Written 2026-11-28. Comes after the engine expansion
 (`docs/plans/engine-expansion.md`) and the 128-patch General MIDI bank, before the SFX tab.
 
 ## Why
@@ -186,6 +186,83 @@ Save does).
 - The spring giving way when tape and rotary run is silent to the user; is that acceptable, or should
   the page say so?
 - Beefy with `bonsai`?
+
+## Built: step 3, the bodies
+
+The plan's list, all eleven: analogue, plucked string, struck bar, bell, bowed ensemble, reed,
+pipe, voice, organ, electric piano and texture. They are written in `flavor.gd` (`_pluck` ...
+`_texture`), drawing on the GM bank's family models (`midi/general_midi.gd`) but each cut down to
+**at most three oscillators**: at full tilt the knobs add thirteen and a patch holds sixteen
+(`test_bodies_and_their_knob_maps` holds every body to three). Strings use struck `partials`, not
+the note-tuned comb the GM guitars use: every filtered oscillator passes the comb, so the
+sustained oscillators knobs add (Beefy's square, Sparkly's saws, Quack's mouth) would ring it up
+by as much as 1 / (1 − feedback).
+
+**What every body shares.** A body is the analogue's state with its own changes (`_with`): the
+ladder filter (the knobs move its cutoff, resonance and drive), rows 0 .. 2 (env2, key and
+velocity to the cutoff), the amp envelope as the body's natural envelope (so oscillators the
+knobs add are plucked, struck or swelled with it), and the effects chain. Body envelopes come
+first in `envelopes` (env4, env5); Farty's sag envelope takes the next number. A body LFO is lfo4
+(free since step 2).
+
+**The knob map, extended.** A map entry may now be a path (the amount added), `{path, scale}`, or
+`{path, scale, oct}` (the setting multiplied by 2^(amount × scale)), or a list of them. New
+handles: `strike` (the attack's hardness, for Soft ↔ Struck in step 4) and `grain` (the texture
+body's grains, for Smooth ↔ Grainy). Also new: `noise`, the body's own noise oscillator, which
+Gritty's roughness, Lo-Fi's hiss (and step 4's Struck click) share instead of each adding one;
+`grains`, the texture body's cloud; `velocity_sens`; and `makeup`, dB at a knob's end where a knob
+takes far more from this body than from the analogue (Lean on bodies whose weight is all in the
+fundamental: Lean −1 measured −10 to −14 LU on pluck, bar, bell, pipe, piano against the
+analogue's −2.4; Bloom on decaying bodies, whose modes have rung out before the slow attack
+arrives).
+
+| Body | Oscillators | tone (brighter) | sub | strike | Other |
+| --- | --- | --- | --- | --- | --- |
+| Analogue | morph 0.55, sine sub | morph position | sub level | – | unison 2 |
+| Plucked string | 16 harmonic partials (decay 1.6 s, damping 0.8, stretch 0.0002, hardness 0.7), a pick's noise burst (env4, 12 ms), a sub | partials hardness × 0.9 | sub level | hardness × 0.3, pick × 0.2 | amp env the string's decay (1.8 s); chord notes 8 partials |
+| Struck bar | `modal` wood (1 : 3.92 : 9.24), the upper modes as a second bank on velocity, a sub | hardness × 0.9 | sub level | upper bank × 0.3, hardness × 0.25 | amp decay 1.2 s |
+| Bell | `modal` bell (decay 4 s, hardness 0.75), a `metal` clang two octaves up (0.5 s) | hardness × 0.9 | – | clang × 0.25 | amp decay 5 s, release 2.5 s |
+| Bowed ensemble | morph 0.68 stacked 3 (14 cents), the octave above, bow noise | position × 0.6 | – | bow noise × 0.06 | unison 2, attack 0.18 s, lfo4 vibrato, a 1.5 kHz body |
+| Reed | pulse 0.4, breath | narrower width (× −0.4): hollow to nasal | – | breath × 0.05 | resonant ladder 1.5 kHz, saturation, a 1.1 kHz body, lfo4 vibrato |
+| Pipe | morph 0.15 (sine to triangle), breath, the overblown octave | position × 0.6 | – | the chiff row (env4 into the breath) × 0.4 | lfo4 vibrato in pitch and level |
+| Voice | the `vowel` wavetable at 0.7 ("oh") stacked 3, breath | vowel position × −1: toward "ee"/"eh"; rounder toward "oo" | – | breath × 0.04 | unison 2, lfo4 vibrato |
+| Organ | partials 16', 8', 5 1/3', 4'; a 2 2/3' percussion on env4; upper drawbars (2', 1 3/5' ...) | upper drawbars' level × 0.5 | – | percussion × 0.35 | no velocity, scanner chorus, tube saturation |
+| Electric piano | an FM pair (modulator on env4: bark mellowing), a tine ping (ratio 14, env5, on velocity) | FM index × 3 | – | ping × 0.12 | velocity deepens the bark |
+| Texture | `grains` of saw (45/s, 90 ms, jitter 0.6, spray 0.12, pan 0.7), a soft morph tone | the morph's position | morph level × 0.5 | – | attack 0.3 s; grain: grain length (oct × −1.5), jitter × 0.3 |
+
+Each body's base is levelled to the analogue's on the reference notes (all within 0.5 LU;
+`test_every_body_is_levelled_and_every_control_moves_it` holds 1 LU and checks every knob end
+and switch changes every body). Tuned by measurement (loudness, single-note spectrograms of
+each body, decay and attack times); **waiting for Chris's ears**.
+
+Also in step 3: Glassy's glass and bell now share one `modal` bank (the two materials' modes
+side by side, scaled as two oscillators would be: sample-identical), freeing an oscillator;
+Gritty's noise and Lo-Fi's hiss are one oscillator; Bounce shortens a slow body's attack to
+0.02 s (sixteenths on bowed, voice or texture otherwise never reached their level: −7 to −12
+LU); `fingerprint` rounds packed arrays too (a merged bank's modes came back from a .tres a
+digit off and read as edited).
+
+**Engine limits at full tilt** (all knobs and switches): 12 to 14 oscillators, 13 or 14 rows,
+5 LFOs; partials and modes at most 57 of 64 (the plucked string, whose chord notes therefore
+carry 8 partials, not 16). Checked for every body on full tilt, the tape-rotary-spring case
+and 60 random settings.
+
+**CPU after step 3** (native, held four-note chord, best of three; this machine read the
+analogue 20% higher than when step 2 was measured):
+
+| Body | Base | Full tilt | Full tilt, Slinky and Bounce off |
+| --- | --- | --- | --- |
+| Analogue | 2.4% | 9.2% | 30.0% |
+| Plucked string | 2.7% | 7.8% | 23.6% |
+| Struck bar | 2.1% | 8.6% | 17.1% |
+| Bell | 2.1% | 6.8% | 18.5% |
+| Bowed ensemble | 3.7% | 15.9% | 37.9% |
+| Reed | 2.1% | 7.7% | 24.3% |
+| Pipe | 3.3% | 9.6% | 25.5% |
+| Voice | 4.6% | 14.8% | 47.6% (before its chord notes lost their stack) |
+| Organ | 2.9% | 7.5% | 24.3% |
+| Electric piano | 3.8% | 11.8% | 37.2% |
+| Texture | 3.0% | 9.1% | 23.1% |
 
 ## Order of work
 

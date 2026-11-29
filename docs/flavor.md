@@ -10,18 +10,38 @@ A step-by-step walk-through, with what each knob changes inside the patch, is tu
 - **Add knobs** (lower row) rest at zero and only turn up.
 - **Switches** are beside the add knobs. Minor is greyed out until Note ↔ Chord is past 0.6, where the third it changes comes in.
 - **Knobs:** drag up or right to turn one up (Shift for fine steps), roll the wheel, or use the arrow keys. Double-click returns a knob to rest. Hover for what it does.
-- **Toolbar:** name the sound; choose its **Body**, the starting sound every knob acts on (for now one, **Analogue**: a warm two-oscillator synth with a sub and a ladder filter; more come with Flavor v2, `docs/plans/flavor-v2.md`); **Randomise** (a new sound: most knobs near rest, a few pushed far); **Mutate** (a near neighbour; the slider sets how far); **Undo**; **Reset** (the body's base sound); a menu of sounds you saved; **Save**; **Open in Synth**.
+- **Toolbar:** name the sound; choose its **Body**, the starting sound every knob acts on (see Bodies below); **Randomise** (a new sound: most knobs near rest, a few pushed far); **Mutate** (a near neighbour; the slider sets how far); **Undo**; **Reset** (the body's base sound); a menu of sounds you saved; **Save**; **Open in Synth**.
 - **Play:** click the keyboard, use the computer keys (Z S X … / Q 2 W …), or tick **MIDI input** for a MIDI keyboard. The scope shows the output, and the **Limiter** light comes on when the sound reaches the limiter's ceiling.
 
 Every move rebuilds the same patch in place, the way an edit on the Synth page does, so the sound changes as you turn. Playing live needs the native core, as on the Synth page.
 
 When Stiff ↔ Slinky leaves zero the sound plays one note at a time, and a note by the keyboard says so.
 
+## Bodies
+
+The **Body** drop-down picks the sound the knobs start from. Each knob means the same thing on every body (Woody ↔ Glassy changes the material, Pluck ↔ Bloom the envelope, Lean ↔ Beefy the weight), acting on what that body is made of: each body declares which of its own settings a knob's "brighter" or "heavier" moves. Every body's base sound is levelled to the analogue's loudness.
+
+| Body | The sound at rest |
+| --- | --- |
+| Analogue | A warm two-oscillator synth with a sub and a ladder filter: the neutral start |
+| Plucked string | A pick on a string: bright partials whose highs die first, the pick's scratch |
+| Struck bar | A marimba bar under a mallet: a round knock, quickly gone |
+| Bell | A cast bell ringing on for seconds, a metal clang at the strike |
+| Bowed ensemble | A string section swelling in: stacked detuned saws, an octave above, bow hiss, vibrato |
+| Reed | A hollow pulse that turns nasal as it brightens, breath, a woody body |
+| Pipe | A soft near-sine on a breath, a chiff of air at each note, a flute's vibrato |
+| Voice | A small choir singing "oh" (brighter knobs move the vowel toward "ee", rounder toward "oo") |
+| Organ | Tonewheel drawbars, a fading percussion, the scanner's chorus; no velocity |
+| Electric piano | A tine piano: an FM bark mellowing as the note rings, a ping when struck hard |
+| Texture | A granular cloud of saw grains over a soft tone, swelling in |
+
+Reset and Randomise keep the body.
+
 ## What the knobs are made of
 
 Flavor v2 (`docs/plans/flavor-v2.md`) rebuilt the knobs on the expanded engine, keeping their names and character: Woody ↔ Glassy strikes real `modal` materials (a wooden bar; glass, then a bell), Silky ↔ Gritty adds an exciter's air or saturated tape, Clean ↔ Filthy goes saturation, a lopsided `chow` fuzz with growl, then a wavefold and crush, Still ↔ Swirl is a string ensemble and then a rotary speaker spinning up, Steady ↔ Wonky drifts every oscillator on its own and adds tape wow and flutter at the top, Dry ↔ Drenched passes a spring on the way to Galactic's vast space, Sparkly's ting is a struck partial and its shimmer a frequency-shifted echo, Quack adds a mouth (a formant filter saying "wow"), and Lo-Fi is a worn tape before the crush. The plan records every value and why.
 
-- **One tape.** Gritty, Wonky and Lo-Fi share one tape machine; their amounts add up.
+- **One tape, one noise.** Gritty, Wonky and Lo-Fi share one tape machine; their amounts add up. Gritty's roughness and Lo-Fi's hiss share one noise oscillator (a body's own breath or bow noise when it has one).
 - **Stages.** The knobs' own effects run in a fixed order, whichever knob added them: dirt, then movement, then shimmer, then polish. After the dirt, a 20 Hz high-pass takes off the offset lopsided distortion leaves.
 - **A budget for heavy effects.** Of tape, rotary and spring at most two run at once: when Gritty, Wonky or Lo-Fi (tape) and Swirl past 0.4 (rotary) are both in, Drenched's spring gives way to more room reverb.
 
@@ -60,5 +80,5 @@ var next := AKFlavor.mutate(settings, 42)   # a near neighbour
 To hear a control's range without the editor:
 
 ```
-godot --headless --path . -s res://addons/audio_kit/tools/flavor_listen.gd -- --only lean_beefy --out out/flavor
+godot --headless --path . -s res://addons/audio_kit/tools/flavor_listen.gd -- --only lean_beefy --body bell --out out/flavor
 ```
