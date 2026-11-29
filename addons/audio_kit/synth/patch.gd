@@ -158,6 +158,9 @@ const CATEGORIES := ["bass", "lead", "pad", "keys", "pluck", "bell", "strings", 
 ## The patch library's metadata key (docs/plans/patch-library.md): {source, author, derived_from}
 ## in the resource's metadata, so the sound and the patch's fields don't change.
 const LIBRARY_META := &"ak_library"
+## Names for the four macros (["Brighter", "", "", ""]) in the resource's metadata, for the Synth
+## page and hosts to show; they don't change the sound.
+const MACRO_NAMES_META := &"ak_macro_names"
 ## The editor setting holding the name written as `author` on patches you save.
 const AUTHOR_SETTING := "audio_kit/library/author"
 const MAX_OSC := 16
@@ -182,6 +185,30 @@ static func library_info(p: Resource) -> Dictionary:
 	if p == null or not p.has_meta(LIBRARY_META) or not p.get_meta(LIBRARY_META) is Dictionary:
 		return {}
 	return (p.get_meta(LIBRARY_META) as Dictionary).duplicate()
+
+
+## The four macros' names ("" where a macro has none).
+static func macro_names(p: Resource) -> PackedStringArray:
+	var out := PackedStringArray(["", "", "", ""])
+	if p != null and p.has_meta(MACRO_NAMES_META):
+		var v: Variant = p.get_meta(MACRO_NAMES_META)
+		if v is Array or v is PackedStringArray:
+			for i in mini(4, (v as Array).size() if v is Array else (v as PackedStringArray).size()):
+				out[i] = String(v[i])
+	return out
+
+
+## Name the macros (up to four; "" leaves one unnamed). All empty removes the names.
+static func set_macro_names(p: Resource, names: Array) -> void:
+	var out := PackedStringArray(["", "", "", ""])
+	var any := false
+	for i in mini(4, names.size()):
+		out[i] = String(names[i])
+		any = any or out[i] != ""
+	if any:
+		p.set_meta(MACRO_NAMES_META, out)
+	elif p.has_meta(MACRO_NAMES_META):
+		p.remove_meta(MACRO_NAMES_META)
 
 
 ## Mark a patch as saved by a tool: `source` ("sound-lab", "flavor" ...), `author` (kept from

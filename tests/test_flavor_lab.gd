@@ -195,6 +195,10 @@ func test_save_open_and_stale_notice() -> String:
 		err = "saved to %s" % path
 	if err == "" and AKPatch.library_info(ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)).get("source", "") != "flavor":
 		err = "a saved sound should carry library metadata with source flavor"
+	var saved: AKPatch = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+	if err == "" and (AKPatch.macro_names(saved)[0] != "Less Glassy" or lab.last_macros.size() != 2 or not lab._status.text.contains("Macros: 1 Less Glassy")
+			or AKFlavor.is_stale(saved)):
+		err = "a saved sound should carry its macros, named: %s; %s" % [str(AKPatch.macro_names(saved)), lab._status.text]
 	lab.reset()
 	if err == "" and not lab.open_flavor(path):
 		err = "could not reopen the saved sound"

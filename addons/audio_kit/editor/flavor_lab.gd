@@ -54,6 +54,8 @@ var auto_level := true
 var history: Array = []
 ## The gain the last levelling set, in dB.
 var level_gain_db := 0.0
+## The macros the last saved (or opened-in-Synth) copy got, by name.
+var last_macros := PackedStringArray()
 
 var _status: Label
 var _name: LineEdit
@@ -233,7 +235,8 @@ func set_save_dir(dir: String) -> void:
 
 
 ## Even out the loudness and save a copy as <save_dir>patches/<name>.tres, with
-## the control positions stored in it. Returns the path ("" on failure).
+## the control positions stored in it and two performance macros (the sound's
+## most expressive moves, AKFlavor.add_macros). Returns the path ("" on failure).
 func save_patch() -> String:
 	settle()
 	if auto_level:
@@ -244,6 +247,7 @@ func save_patch() -> String:
 	var copy: AKPatch = patch.duplicate(true)
 	copy.resource_name = path.get_file().get_basename()
 	AKPatch.stamp_library(copy, "flavor", AKPatch.editor_author())
+	last_macros = AKFlavor.add_macros(copy)
 	if ResourceSaver.save(copy, path) != OK:
 		_say("Couldn't save %s" % path)
 		return ""
@@ -251,7 +255,7 @@ func save_patch() -> String:
 	AKPatch.ensure_library_id(path)
 	AK.refresh_editor_files()
 	_refresh_saved()
-	_say("Saved %s (loudness %+.1f dB)" % [path, level_gain_db])
+	_say("Saved %s (loudness %+.1f dB)%s" % [path, level_gain_db, _macro_text()])
 	return path
 
 
@@ -286,6 +290,7 @@ func open_in_synth() -> AKPatch:
 	settle()
 	var copy: AKPatch = patch.duplicate(true)
 	copy.resource_name = (_name.text.strip_edges() if _name and _name.text.strip_edges() != "" else "flavor")
+	last_macros = AKFlavor.add_macros(copy)
 	open_patch.emit(copy)
 	return copy
 
@@ -420,6 +425,15 @@ func _show_body() -> void:
 		if AKFlavor.BODIES[i].id == settings.body:
 			_body.select(i)
 			_body.tooltip_text = "Body: the starting sound every knob acts on.\n%s" % AKFlavor.BODIES[i].hint
+
+
+func _macro_text() -> String:
+	if last_macros.is_empty():
+		return ""
+	var parts: Array = []
+	for i in last_macros.size():
+		parts.append("%d %s" % [i + 1, last_macros[i]])
+	return ". Macros: " + ", ".join(parts)
 
 
 func _knob_title(id: String) -> String:

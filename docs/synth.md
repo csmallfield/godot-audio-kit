@@ -345,7 +345,7 @@ Live, baked, native and GDScript give the same steps.
 | `mod_wheel`, `aftertouch` | 0..1 (from `set_mod_wheel`, `set_aftertouch`) |
 | `random` | -1..1, new for every note |
 | `bend` | -1..1 (the pitch bend also moves pitch by `bend_range` on its own) |
-| `macro1` .. `macro4` | 0..1: the patch's `macros` (`[m1, m2, m3, m4]`, default 0), knobs a host turns by editing the patch (held notes carry on) |
+| `macro1` .. `macro4` | 0..1: the patch's `macros` (`[m1, m2, m3, m4]`, default 0), knobs a host turns by editing the patch (held notes carry on). A patch may name them in its metadata (`AKPatch.macro_names(p)`, `AKPatch.set_macro_names(p, ["Brighter", ...])`): the Synth page shows the names; Flavor's saved sounds carry theirs |
 
 | Destination | Unit |
 | --- | --- |

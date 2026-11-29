@@ -1,8 +1,8 @@
 # Flavor v2
 
 Status: steps 1 and 2 built on branch `flavor-v2` and approved by ear for now ("good for now",
-2026-11-29); steps 3 (bodies) and 4 (the four new knobs) built, waiting for Chris's ears; not
-merged. Written 2026-11-28. Comes after the engine expansion
+2026-11-29); steps 3 (bodies), 4 (the four new knobs) and the macros of step 5 built, waiting
+for Chris's ears; the creative library and Promote (rest of step 5) and step 6 to come; not merged. Written 2026-11-28. Comes after the engine expansion
 (`docs/plans/engine-expansion.md`) and the 128-patch General MIDI bank, before the SFX tab.
 
 ## Why
@@ -309,6 +309,55 @@ half the time. Seeded as before. Mutate is unchanged (it moves every knob, new o
 | Organ | 3.0% | 8.3% | 22.1% | 21.1% |
 | Electric piano | 4.1% | 11.0% | 31.0% | 32.7% |
 | Texture | 2.5% | 9.6% | 23.6% | 20.2% |
+
+## Built: step 5, macros on saved sounds (the library and Promote are still to come)
+
+**What a macro is.** A knob turned on from where the sound has it, carried by matrix rows from
+`macro1` or `macro2`: at 0 the patch is exactly the sound as saved (the rows add nothing:
+`test_macros_on_save` compares samples), at 1 it is near the knob's new position.
+`AKFlavor.macros_for(settings)` picks them, `AKFlavor.add_macros(patch)` writes them; the Flavor
+page's **Save** and **Open in Synth** give the copy its macros (the page's own patch stays
+without, so turning a knob never fights a macro), and Save's message names them.
+
+**Which two.** The knobs furthest from rest come first (the plan's "two most expressive moves"),
+then the knobs the body likes, then Murky ↔ Sparkly, Dry ↔ Drenched, Shut ↔ Quack, Woody ↔ Glassy
+and Silky ↔ Gritty, so even the base sound gets two. Knobs rows can barely follow (Pluck ↔ Bloom
+and Stiff ↔ Slinky change envelope times and glide, Solo ↔ Crowd the voice count, Steady ↔ Wonky
+the drift: none of them reachable from the matrix on these envelopes) go last. Rather than "the
+furthest knob and its partner" each macro is its own knob, which reads better in a game ("Sing",
+"Haunted" beside each other).
+
+**Which way.** Toward the knob's end in the direction it is turned ("Glassy"); when it is
+already past 0.85, back toward rest instead ("Less Glassy"); a two-way knob at rest tries either
+end. A row can't add an oscillator, an effect or an LFO, so the move stops where the patch would
+be built differently: from the end back toward the current position in 0.05 steps until the
+make-up matches (at least 0.15 of travel, or the other way, or the next knob). Glassy from 0.3
+reaches 1.0; Drenched from 0.4 stops at 0.6, where Galactic would join.
+
+**The rows**, most telling first: each oscillator's level, pitch, morph position, pulse width and
+FM depth; the cutoff and resonance (in octaves); the mouth's vowel; the voice gain (as `amp`);
+every row the knob changes, as the difference through `via = macroN`; the LFOs' rates; and every
+effect setting the matrix can move (`_FX_ROWS`, from docs/synth.md's table; log settings in
+octaves; `mix`, or `dry` and `wet` where an effect has them). Not reachable: envelope times on
+ADSR envelopes, unison and detune, drift, modal and partials settings (hardness, decay). The two
+macros share the rows the patch has left (32 in all; the first takes at most half): a full-tilt
+sound leaves 9 to 12. Measured: macro 1 lands within 0.1–1 LU and close in brightness to a fresh
+build at the target on Glassy, Murky, Sing, Haunted and Gritty moves; partly for knobs that also
+change envelopes (Bloom reaches its filter move, not its slower attack).
+
+**Names** go in the patch's metadata, `AKPatch.MACRO_NAMES_META` (`AKPatch.macro_names`,
+`set_macro_names`), for any patch: the Synth page's Macros panel shows them in place of
+"Macro 1" (screenshot `/home/claude/out/flavor3/synth_macros.png`). The moves (knob, from, to,
+name) are kept in the Flavor metadata as `macros`; levelling again keeps them.
+
+**Also in this step: offsets.** Rendering the demo sounds found an electric piano under Haunted
+and Drenched pinned at the limiter by a constant offset two thirds of full scale: an FM pair at
+one pitch has a DC term once drift moves its two oscillators apart in phase, and the delay,
+spring and reverb loops build it up. The piano and the reed (a narrow pulse) now take offsets
+off before the effects (`dc_block`), and a patch with tape, a frequency shifter or the granular
+processor takes them off again ahead of the echoes (tape hysteresis and shifted echoes left
+0.03–0.15 too, analogue included, since step 2). `test_no_offset_builds_up`; a scan of every
+body on 20 settings now finds at most 0.007.
 
 ## Order of work
 

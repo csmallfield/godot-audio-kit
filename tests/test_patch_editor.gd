@@ -228,6 +228,15 @@ func test_newer_fields_have_panels() -> String:
 			return "no control for %s" % path
 	if absf((c["macros.0"] as AKParamSlider).get_value() - 0.5) > 1e-6:
 		return "macro 1 should show 0.5"
+	if (c["macros.0"] as AKParamSlider)._label.text != "Macro 1":
+		return "an unnamed macro reads Macro 1"
+	# Named macros (a Flavor sound's) show their names.
+	AKPatch.set_macro_names(p, ["Glassy", "Less Drenched"])
+	ed.edit(p)
+	c = ed.controls()
+	if (c["macros.0"] as AKParamSlider)._label.text != "Glassy" or (c["macros.1"] as AKParamSlider)._label.text != "Less Drenched" \
+			or (c["macros.2"] as AKParamSlider)._label.text != "Macro 3":
+		return "the macros should show their names"
 	if not ed.mod_destinations().has("cutoff2") or not ed.mod_destinations().has("env4.time") or ed.mod_destinations().has("env5.time"):
 		return "destinations: cutoff2 and env4.time (a stages envelope), not env5.time (cz): %s" % [ed.mod_destinations()]
 	# The picture of a non-ADSR envelope comes from the engine: up to full at once, down to 0.2 by 0.4 s.

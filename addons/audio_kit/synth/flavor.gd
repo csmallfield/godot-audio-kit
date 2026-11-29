@@ -15,8 +15,8 @@
 ##
 ## The patch remembers the settings it came from (`settings_of`), with a
 ## fingerprint, so a patch edited afterwards can be told apart (`is_stale`).
-## `level` evens out loudness with one fixed gain; `randomise` and `mutate`
-## make new settings.
+## `level` evens out loudness with one fixed gain; `add_macros` gives a saved
+## sound two performance macros; `randomise` and `mutate` make new settings.
 class_name AKFlavor
 extends RefCounted
 
@@ -110,6 +110,34 @@ const MAX_RESONANCE := 0.8
 const MAX_ENV_CUTOFF_OCT := 5.0
 ## The stages the knobs' own effects run in, in chain order.
 const SLOTS: Array[String] = ["dirt", "move", "shimmer", "polish"]
+
+## How many macros a saved sound gets (macro1, macro2).
+const MACRO_COUNT := 2
+## Knobs whose moves rows can barely follow (envelope times, glide, voice counts,
+## drift): macros for them only when nothing else will do.
+const MACRO_LAST := ["pluck_bloom", "stiff_slinky", "solo_crowd", "steady_wonky"]
+## Effect settings a macro's rows can move (docs/synth.md, Effect settings), true where the row
+## moves it in octaves.
+const _FX_ROWS := {
+	chorus = {rate_hz = true, depth_ms = false, delay_ms = true, spread = false, feedback = false},
+	eq = {low_db = false, mid_db = false, high_db = false, low_hz = true, mid_hz = true, high_hz = true, mid_q = true},
+	compressor = {threshold_db = false, ratio = false, knee_db = false, makeup_db = false},
+	saturate = {drive_db = false, tone_hz = true, asymmetry = false, output_db = false},
+	growl = {rate_hz = true, depth = false, jitter = false},
+	crush = {bits = false},
+	delay = {damp_hz = true, feedback = false},
+	reverb = {room = false, damp = false, width = false},
+	filter = {cutoff_hz = true},
+	freqshift = {shift_hz = false, stereo = false, feedback = false},
+	rotary = {speed = false, drive = false},
+	exciter = {freq_hz = true, drive = false},
+	waveshaper = {drive_db = false, output_db = false},
+	ensemble = {slow_hz = false, fast_hz = false, slow_depth = false, fast_depth = false, width = false},
+	tape = {hf_hz = true, drive_db = false, hyst = false, wow = false, flutter = false, output_db = false},
+	spring = {decay_s = false, tone_hz = true, chirp = false},
+	chow = {ratio = false, threshold_db = false, drive_db = false, tone_hz = true},
+	granular = {position = false, size = false, pitch = false, density = false, texture = false, recycle = false, pan_spread = false, reverb = false},
+}
 
 static var _base_lufs := NAN
 
@@ -299,6 +327,193 @@ static func level(patch: AKPatch) -> float:
 	return g
 
 
+## The macros a sound made from `settings` gets when saved: its MACRO_COUNT most
+## expressive moves, as [{knob, from, to, name, rows}]. Each is a knob turned on
+## from where it is (toward its end, or back toward rest when it is nearly
+## there) as far as the patch's make-up allows, expressed as matrix rows from
+## the macro (oscillator levels and pitch, the filters, the gain, the rows
+## the knob changes, effect settings): at 0 the sound is as saved, at 1 near
+## the knob's new position. Knobs furthest from rest come first; then the ones
+## the body likes, then a few that read well on anything.
+static func macros_for(settings: Dictionary) -> Array:
+	var v := clean(settings)
+	var a := build(v)
+	var order: Array = []
+	for k: Dictionary in KNOBS:
+		if absf(float(v[k.id])) >= 0.05:
+			order.append(k)
+	order.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return absf(float(v[x.id])) > absf(float(v[y.id])))
+	var more: Array = []
+	for b: Dictionary in BODIES:
+		if b.id == v.body:
+			more.append_array(b.likes)
+	more.append_array(["murky_sparkly", "dry_drenched", "shut_quack", "woody_glassy", "silky_gritty"])
+	for id: String in more:
+		for k: Dictionary in KNOBS:
+			if k.id == id and not order.has(k):
+				order.append(k)
+	var last := order.filter(func(k: Dictionary) -> bool: return MACRO_LAST.has(k.id))
+	order = order.filter(func(k: Dictionary) -> bool: return not MACRO_LAST.has(k.id))
+	order.append_array(last)
+	var out: Array = []
+	var room := AKPatch.MAX_MODS - a.mods.size()
+	var fx_room := AKPatch.MAX_FX_MODS
+	for k: Dictionary in order:
+		if out.size() >= MACRO_COUNT:
+			break
+		var m := _macro_move(v, a, k, out.size() + 1)
+		if m.is_empty():
+			continue
+		# Share what rows are left: the first macro takes at most its half.
+		var cap: int = room if out.size() == MACRO_COUNT - 1 else room / 2
+		var rows: Array = []
+		for r: Dictionary in m.rows:
+			var is_fx := String(r.dest).begins_with("fx")
+			if rows.size() < cap and (not is_fx or fx_room > 0):
+				rows.append(r)
+				fx_room -= int(is_fx)
+		if rows.is_empty():
+			continue
+		m.rows = rows
+		room -= rows.size()
+		out.append(m)
+	return out
+
+
+## Give a Flavor patch its macros (macros_for its settings): rows from macro1 and
+## macro2, the macros at 0 (the sound as it is), their names in the patch
+## (AKPatch.macro_names). Returns the macros' names. The stored fingerprint is
+## refreshed.
+static func add_macros(patch: AKPatch) -> PackedStringArray:
+	var st := settings_of(patch)
+	var names := PackedStringArray()
+	if st.is_empty():
+		return names
+	var mods: Array[Dictionary] = []
+	for m: Dictionary in patch.mods:
+		if not String(m.source).begins_with("macro") and not String(m.get("via", "")).begins_with("macro"):
+			mods.append(m)
+	var info: Array = []
+	for m: Dictionary in macros_for(st):
+		for r: Dictionary in m.rows:
+			mods.append(r)
+		names.append(m.name)
+		info.append({knob = m.knob, from = m.from, to = m.to, name = m.name})
+	patch.mods = mods
+	patch.macros = [0.0, 0.0, 0.0, 0.0]
+	AKPatch.set_macro_names(patch, Array(names))
+	var meta: Dictionary = patch.get_meta(META_KEY)
+	_stamp(patch, st, float(meta.get("level_gain_db", 0.0)), info)
+	return names
+
+
+# One knob's macro: from its position `x` toward a target as far as the patch
+# keeps the same make-up (the same oscillators, effects, LFOs and envelopes),
+# at least 0.15 of travel. {} when no such move exists.
+static func _macro_move(v: Dictionary, a: AKPatch, k: Dictionary, n: int) -> Dictionary:
+	var x := float(v[k.id])
+	var targets: Array = []
+	if absf(x) <= 0.85:
+		targets.append((1.0 if x >= 0.0 else -1.0) if k.two_way else 1.0)
+	if k.two_way and absf(x) < 0.05:
+		targets.append(-1.0)
+	if absf(x) >= 0.15:
+		targets.append(0.0)
+	for t: float in targets:
+		var y := t
+		while absf(y - x) >= 0.149:
+			var st := v.duplicate()
+			st[k.id] = y
+			var rows: Variant = _macro_rows(a, build(st), "macro%d" % n)
+			if rows != null and not (rows as Array).is_empty():
+				var name: String = (k.high if x > 0.0 else k.low) if t == 0.0 else (k.high if y > 0.0 else k.low)
+				return {knob = k.id, from = x, to = y, name = ("Less " + name) if t == 0.0 else name, rows = rows}
+			y += 0.05 * signf(x - t)
+	return {}
+
+
+# Rows from `src` that carry patch `a` toward patch `b`, most telling first; null
+# when the two are made differently (a row can't add an oscillator or effect).
+static func _macro_rows(a: AKPatch, b: AKPatch, src: String) -> Variant:
+	if a.oscillators.size() != b.oscillators.size() or a.effects.size() != b.effects.size() or a.lfos.size() != b.lfos.size() \
+			or a.envelopes.size() != b.envelopes.size() or a.filter.get("type") != b.filter.get("type") \
+			or a.filter2.get("type", "") != b.filter2.get("type", "") or a.filter_routing != b.filter_routing:
+		return null
+	for i in a.oscillators.size():
+		if a.oscillators[i].shape != b.oscillators[i].shape or a.oscillators[i].get("filter", "") != b.oscillators[i].get("filter", ""):
+			return null
+	for i in a.effects.size():
+		if a.effects[i].type != b.effects[i].type or a.effects[i].get("name", "") != b.effects[i].get("name", ""):
+			return null
+	var rows: Array = []
+	var add := func(dest: String, amount: float, tol := 1e-4) -> void:
+		if absf(amount) > tol:
+			rows.append({source = src, dest = dest, amount = amount})
+	for i in a.oscillators.size():
+		var oa: Dictionary = a.oscillators[i]
+		var ob: Dictionary = b.oscillators[i]
+		var o := "osc%d." % (i + 1)
+		add.call(o + "level", float(ob.get("level", 1.0)) - float(oa.get("level", 1.0)), 2e-3)
+		add.call(o + "pitch", float(ob.get("semitones", 0.0)) - float(oa.get("semitones", 0.0))
+			+ (float(ob.get("cents", 0.0)) - float(oa.get("cents", 0.0))) / 100.0, 1e-3)
+		for key: String in ["position", "width"]:
+			if oa.has(key) and ob.has(key):
+				add.call(o + key, float(ob[key]) - float(oa[key]), 2e-3)
+		if oa.has("fm_index") and ob.has("fm_index"):
+			add.call(o + "fm", float(ob.fm_index) - float(oa.fm_index), 2e-3)
+	add.call("cutoff", log(float(b.filter.cutoff_hz) / float(a.filter.cutoff_hz)) / log(2.0), 0.01)
+	var ra := float(a.filter.get("resonance", 0.0))
+	var rb := float(b.filter.get("resonance", 0.0))
+	if ra > 0.02 and rb > 0.02:
+		add.call("q", log(rb / ra) / log(2.0), 0.01)
+	if a.filter2.has("vowel") and b.filter2.has("vowel"):
+		add.call("vowel2", float(b.filter2.vowel) - float(a.filter2.vowel), 2e-3)
+	add.call("amp", db_to_linear(b.gain_db - a.gain_db) - 1.0, 5e-3)
+	# The rows the knob changes: the difference, scaled by the macro.
+	var ma := {}
+	for m: Dictionary in a.mods:
+		ma["%s>%s" % [m.source, m.dest]] = m
+	var mb := {}
+	for m: Dictionary in b.mods:
+		mb["%s>%s" % [m.source, m.dest]] = m
+	for key: String in mb:
+		var d := float(mb[key].amount) - (float(ma[key].amount) if ma.has(key) else 0.0)
+		if absf(d) > 1e-4:
+			rows.append({source = mb[key].source, dest = mb[key].dest, via = src, amount = d})
+	for key: String in ma:
+		if not mb.has(key) and absf(float(ma[key].amount)) > 1e-4:
+			rows.append({source = ma[key].source, dest = ma[key].dest, via = src, amount = -float(ma[key].amount)})
+	for pair: Array in [[a.lfo1, b.lfo1, "lfo1"], [a.lfo2, b.lfo2, "lfo2"]]:
+		_lfo_rate_row(pair[0], pair[1], pair[2] + ".rate", add)
+	for i in a.lfos.size():
+		_lfo_rate_row(a.lfos[i], b.lfos[i], "lfo%d.rate" % (i + 3), add)
+	# Effect settings, by their place in the chain.
+	for i in a.effects.size():
+		var ea: Dictionary = a.effects[i]
+		var eb: Dictionary = b.effects[i]
+		var keys: Dictionary = _FX_ROWS.get(String(ea.type), {}).duplicate()
+		if ea.has("dry") or ea.has("wet"):
+			keys.merge({dry = false, wet = false})
+		elif ea.has("mix") and String(ea.type) != "airwindows":
+			keys.mix = false
+		for key: String in keys:
+			if not ea.has(key) or not eb.has(key) or not (ea[key] is float or ea[key] is int):
+				continue
+			var fa := float(ea[key])
+			var fb := float(eb[key])
+			if keys[key]:
+				if fa > 0.0 and fb > 0.0:
+					add.call("fx%d.%s" % [i + 1, key], log(fb / fa) / log(2.0), 0.01)
+			else:
+				add.call("fx%d.%s" % [i + 1, key], fb - fa, 1e-3)
+	return rows
+
+
+static func _lfo_rate_row(la: Dictionary, lb: Dictionary, dest: String, add: Callable) -> void:
+	if la.has("rate_hz") and lb.has("rate_hz") and not la.has("rate_sync") and float(la.rate_hz) > 0.0 and float(lb.rate_hz) > 0.0:
+		add.call(dest, log(float(lb.rate_hz) / float(la.rate_hz)) / log(2.0), 0.01)
+
+
 ## New settings from scratch on `body`: most knobs near rest, a few pushed far,
 ## and now and then a switch.
 static func randomise(seed: int, body := DEFAULT_BODY) -> Dictionary:
@@ -461,6 +676,10 @@ static func _base() -> Dictionary:
 		# more from this body than from the analogue (Lean on a body whose weight is all
 		# in its fundamental).
 		makeup = {},
+		# A body whose voices carry a constant offset (an FM pair at one pitch once its
+		# two oscillators drift apart in phase, a narrow pulse) has it taken off before
+		# the effects: in the echoes' and reverbs' loops it builds up.
+		dc_block = false,
 		chord = {shape = "morph", position = 0.55},
 		osc = [],
 		unison = 1, detune_cents = 0.0, spread = 0.3, crowd = false, force_one = false,
@@ -654,6 +873,7 @@ static func _reed() -> Dictionary:
 		mods = [{source = "env2", dest = "cutoff", amount = 1.0}, {source = "key", dest = "cutoff", amount = 0.6},
 			{source = "velocity", dest = "cutoff", amount = 0.8}, {source = "lfo4", dest = "pitch", amount = 0.08}],
 		lfos = {4: {shape = "sine", rate_hz = 5.0, delay_s = 0.5}},
+		dc_block = true,
 		sat = {drive_db = 6.0, mix = 0.4},
 		eq = {low_db = -2.0, low_hz = 150.0, mid_db = 3.0, mid_hz = 1100.0},
 		reverb = {mix = 0.14},
@@ -763,7 +983,7 @@ static func _epiano() -> Dictionary:
 		env2 = {attack_s = 0.0, decay_s = 0.4, sustain = 0.4, release_s = 0.3, curve = "exp"},
 		mods = [{source = "env2", dest = "cutoff", amount = 0.5}, {source = "key", dest = "cutoff", amount = 0.3},
 			{source = "velocity", dest = "cutoff", amount = 0.6}, {source = "velocity", dest = "osc1.fm", amount = 1.2}],
-		velocity_sens = 0.7,
+		velocity_sens = 0.7, dc_block = true,
 		sat = {drive_db = 3.0, mix = 0.3},
 		mid_fx = [{type = "chorus", rate_hz = 0.8, depth_ms = 2.0, delay_ms = 8.0, voices = 2, mix = 0.2, slot = "move"}],
 		reverb = {mix = 0.14},
@@ -1388,6 +1608,8 @@ static func _assemble(s: Dictionary) -> AKPatch:
 	# The chain: eq, compressor, saturate, the knobs' effects, delay, reverb,
 	# (second reverb), limiter.
 	var fx: Array[Dictionary] = []
+	if s.dc_block:
+		fx.append(_dc_block())
 	var eq: Dictionary = s.eq
 	if absf(eq.low_db) + absf(eq.mid_db) + absf(eq.high_db) > 0.01:
 		eq.low_hz = clampf(eq.low_hz, 40.0, 2000.0)
@@ -1456,6 +1678,12 @@ static func _assemble(s: Dictionary) -> AKPatch:
 			gran.pitch = clampf(float(gran.pitch), -24.0, 24.0)
 			gran.mix = clampf(float(gran.mix), 0.0, 0.8)
 			fx.append(gran)
+	# Tape hysteresis, frequency shifting (whose echoes shift the lowest partials
+	# through 0 Hz) and Clouds' recycled grains leave an offset too, and the echoes
+	# and reverbs after them build it up: taken off ahead of them.
+	var offsets := not tape.is_empty() or fx.any(func(e: Dictionary) -> bool: return e.type in ["freqshift", "granular"])
+	if offsets and fx.back().get("mode", "") != "highpass":
+		fx.append(_dc_block())
 	fx.append(s.delay)
 	var spring: Dictionary = s.spring
 	if not spring.is_empty() and heavy >= 2:
@@ -1490,5 +1718,12 @@ static func _set_gain(patch: AKPatch, gain_db: float) -> void:
 	patch.effects = fx
 
 
-static func _stamp(patch: AKPatch, settings: Dictionary, gain_db: float) -> void:
-	patch.set_meta(META_KEY, {version = META_VERSION, settings = settings, level_gain_db = gain_db, fingerprint = fingerprint(patch)})
+# Store the settings, the level gain and the fingerprint (and the macros' moves,
+# kept from an earlier stamp unless given).
+static func _stamp(patch: AKPatch, settings: Dictionary, gain_db: float, macros: Variant = null) -> void:
+	var m := {version = META_VERSION, settings = settings, level_gain_db = gain_db, fingerprint = fingerprint(patch)}
+	if macros == null and patch.has_meta(META_KEY) and patch.get_meta(META_KEY) is Dictionary:
+		macros = (patch.get_meta(META_KEY) as Dictionary).get("macros", null)
+	if macros is Array and not (macros as Array).is_empty():
+		m.macros = macros
+	patch.set_meta(META_KEY, m)

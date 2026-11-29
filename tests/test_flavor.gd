@@ -356,6 +356,23 @@ func test_new_knobs() -> String:
 	return ""
 
 
+## Offsets don't build up in the echoes and reverbs: an FM piano whose pair drifts apart in
+## phase, tape, frequency-shifted echoes and recycled grains each left one (the piano's reached
+## two thirds of full scale under Haunted and Drenched before the DC blocks).
+func test_no_offset_builds_up() -> String:
+	for c: Dictionary in [{body = "epiano", haunted = 0.6, still_swirl = 0.35, dry_drenched = 0.5, steady_wonky = 0.3},
+			{body = "voice", silky_gritty = 1.0, solo_crowd = 1.0, dry_drenched = 0.9}, {body = "bell", haunted = 1.0, smooth_grainy = 1.0, dry_drenched = 0.6}]:
+		var b := AKSynth.render_notes(AKFlavor.build(c), AKFlavor.reference_notes(), 5.0)
+		for t0 in [1.5, 2.5, 3.5]:
+			var dc := 0.0
+			for i in range(int(t0 * b.sample_rate), int((t0 + 1.0) * b.sample_rate)):
+				dc += b.l[i] + b.r[i]
+			dc /= 2.0 * b.sample_rate
+			if absf(dc) > 0.01:
+				return "%s: an offset of %.3f at %.1f s" % [str(c), dc, t0]
+	return ""
+
+
 func test_switches() -> String:
 	var p := AKFlavor.build({bounce = true})
 	if not p.arp.get("on", false) or p.arp.rate != "1/16" or p.arp.octaves != 2:
@@ -559,6 +576,59 @@ func test_level_brings_full_tilt_into_the_window() -> String:
 	var got := float(m.lufs) + g
 	if got < AKFlavor.base_lufs() - AKFlavor.LOUDNESS_WINDOW - 0.5 and float(m.peak_db) + g < AKFlavor.CEILING_DB - 0.5:
 		return "full tilt levelled to %.1f LUFS (base %.1f), peak %.1f dB, with headroom left" % [got, AKFlavor.base_lufs(), float(m.peak_db) + g]
+	return ""
+
+
+## Flavor v2 step 5 (macros): a saved sound's two most expressive moves as macro1 and
+## macro2, silent at 0, carrying the sound toward the knob's new position at 1.
+func test_macros_on_save() -> String:
+	var st := {woody_glassy = 1.0, dry_drenched = 0.4, lofi = true}
+	var plain := AKFlavor.build(st)
+	var p := AKFlavor.build(st)
+	AKFlavor.level(p)
+	var names := AKFlavor.add_macros(p)
+	if names != PackedStringArray(["Less Glassy", "Drenched"]) or AKPatch.macro_names(p) != PackedStringArray(["Less Glassy", "Drenched", "", ""]):
+		return "macros: %s, names %s" % [str(names), str(AKPatch.macro_names(p))]
+	if p.macros != [0.0, 0.0, 0.0, 0.0] or AKFlavor.is_stale(p) or p.mods.size() > AKPatch.MAX_MODS:
+		return "the macros should rest at 0, inside the matrix, with the fingerprint refreshed"
+	var info: Array = p.get_meta(AKFlavor.META_KEY).macros
+	if info.size() != 2 or info[0].knob != "woody_glassy" or not _near(info[0].to, 0.05) or info[1].knob != "dry_drenched":
+		return "the stored moves: %s" % str(info)
+	if p.mods.filter(func(r: Dictionary) -> bool: return r.source == "macro1" or r.get("via", "") == "macro1").is_empty():
+		return "macro 1 has no rows"
+	# At 0 the sound is the saved one; at 1 it moves toward the knob's new position.
+	var notes := AKFlavor.reference_notes()
+	var a := AKSynth.render_notes(plain, notes, 2.6)
+	var q: AKPatch = p.duplicate(true)
+	AKFlavor._set_gain(q, 0.0)
+	var b := AKSynth.render_notes(q, notes, 2.6)
+	for i in range(0, a.frames(), 5):
+		if absf(a.l[i] - b.l[i]) > 1e-6:
+			return "with the macros at 0 the sound changed (at sample %d)" % i
+	q.macros = [1.0, 0.0, 0.0, 0.0]
+	var target := AKFlavor.clean(st)
+	target.woody_glassy = 0.05
+	var c0 := float(AKSoundFeatures.of(a).centroid_hz)
+	var c1 := float(AKSoundFeatures.of(AKSynth.render_notes(q, notes, 2.6)).centroid_hz)
+	var ct := float(AKSoundFeatures.of(AKSynth.render_notes(AKFlavor.build(target), notes, 2.6)).centroid_hz)
+	if absf(c1 - ct) > 0.5 * absf(c0 - ct):
+		return "Less Glassy at 1 should come most of the way to Glassy 0.05: brightness %d -> %d, target %d" % [c0, c1, ct]
+	# Re-levelling keeps the macros; adding them twice doesn't stack rows.
+	var rows := p.mods.size()
+	AKFlavor.level(p)
+	AKFlavor.add_macros(p)
+	if p.mods.size() != rows or not p.get_meta(AKFlavor.META_KEY).has("macros"):
+		return "adding the macros again changed the rows (%d -> %d)" % [rows, p.mods.size()]
+	# Every body at full tilt and random settings: the macro rows fit and compile.
+	for bd: Dictionary in AKFlavor.BODIES:
+		for c: Dictionary in [_all_up(), AKFlavor.randomise(11, bd.id), {}]:
+			c.body = bd.id
+			var r := AKFlavor.build(c)
+			var n := AKFlavor.add_macros(r)
+			if n.is_empty() or r.mods.size() > AKPatch.MAX_MODS:
+				return "%s: macros %s, %d rows" % [bd.id, str(n), r.mods.size()]
+	if not AKFlavor.add_macros(AKPatch.new()).is_empty():
+		return "a patch not made by Flavor gets no macros"
 	return ""
 
 

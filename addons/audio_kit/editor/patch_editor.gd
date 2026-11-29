@@ -1428,12 +1428,15 @@ func _filter2_panel() -> void:
 	_filter_controls(box, "filter2", cur)
 
 
-## The patch's four macros (sources macro1 .. macro4), 0..1.
+## The patch's four macros (sources macro1 .. macro4), 0..1, under their names when the patch
+## names them (AKPatch.macro_names: Flavor's saved sounds do).
 func _macros_panel() -> void:
 	var box := _panel("Macros")
+	var names := AKPatch.macro_names(patch)
 	for k in 4:
 		var v := float(patch.macros[k]) if k < patch.macros.size() else 0.0
-		var s := AKParamSlider.make("Macro %d" % (k + 1), 0.0, 1.0, v, {})
+		var s := AKParamSlider.make(names[k] if names[k] != "" else "Macro %d" % (k + 1), 0.0, 1.0, v,
+			{tip = "Macro %d%s" % [k + 1, (": " + names[k]) if names[k] != "" else ""], width = 130})
 		s.name = "macros_%d" % k
 		s.set_meta(&"path", "macros.%d" % k)
 		var kk := k

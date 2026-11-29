@@ -56,6 +56,8 @@ Flavor v2 also added four knobs:
 
 **Save** writes `res://audio/patches/<name>.tres`. The control positions are stored in the patch (as metadata), so choosing it from the page's menu puts every knob back.
 
+**Macros.** A saved sound (and the copy **Open in Synth** hands over) gets two performance macros, `macro1` and `macro2`: its two most expressive moves, each a knob turned further (toward its end, "Glassy", or back toward rest when it is nearly there, "Less Glassy"). At 0 the sound is exactly as saved; at 1 it is near the knob's new position, as far as the matrix can reach (oscillator levels, the filters, the gain, the knob's own rows, effect settings; not envelope times, voice counts or drift). Save's message names them, the Synth page's Macros panel shows the names, and a game moves them as any patch's macros (`patch.macros`). `AKFlavor.add_macros(patch)` does the same from code.
+
 **Open in Synth** hands a copy to the Synth page for fine-tuning. That is one way: once a patch is edited there, its stored positions describe the sound before those edits. It still opens on the Flavor page, with a notice, as that earlier sound rebuilt from the knobs.
 
 ## Loudness
