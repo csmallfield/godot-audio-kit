@@ -220,17 +220,17 @@ static func _tom(hz: float, decay_s: float, floor := false) -> AKRecipe:
 
 ## Levels so one C4 note (velocity 1, held 1.5 s) of each program patch peaks near -6 dBFS
 ## (measured by tools/measure_levels.gd; BALANCE_DB is added on top).
-const PROGRAM_TRIM_DB := {0: -6.2, 1: -8.0, 2: -6.5, 3: -10.0, 4: -9.0, 5: -5.3, 6: -3.0, 7: -18.8, 8: -8.2, 9: -11.8,
+const PROGRAM_TRIM_DB := {0: -6.2, 1: -8.0, 2: -6.5, 3: -10.0, 4: -9.0, 5: -5.3, 6: -3.0, 7: -19.3, 8: -8.2, 9: -11.8,
 	10: -8.1, 11: -7.5, 12: -8.2, 13: -8.1, 14: -13.9, 15: 2.7, 16: -3.3, 17: -5.1, 18: -9.3, 19: -2.2,
-	20: -11.7, 21: -13.3, 22: -9.5, 23: -13.4, 24: 0.0, 25: -1.6, 26: 1.8, 27: -0.7, 28: -4.0, 29: 0.0,
-	30: 0.0, 31: -3.1, 32: 1.4, 33: -0.8, 34: -2.0, 35: -0.2, 36: -4.0, 37: -4.4, 38: -5.2, 39: -12.3,
-	40: -4.4, 41: -4.5, 42: -2.1, 43: -1.6, 44: -9.6, 45: -0.6, 46: -2.4, 47: -9.0, 48: -6.0, 49: -3.7,
+	20: -11.7, 21: -13.3, 22: -9.5, 23: -13.4, 24: 0.0, 25: -1.6, 26: 2.0, 27: -0.7, 28: -4.0, 29: 0.0,
+	30: 0.0, 31: -3.1, 32: 1.4, 33: -0.8, 34: -2.1, 35: -0.2, 36: -4.2, 37: -4.4, 38: -5.2, 39: -12.3,
+	40: -4.4, 41: -4.5, 42: -2.1, 43: -1.6, 44: -9.6, 45: -0.6, 46: -2.5, 47: -9.0, 48: -6.0, 49: -3.7,
 	50: -7.4, 51: -5.1, 52: 9.9, 53: 8.3, 54: 4.4, 55: -6.8, 56: -5.5, 57: -6.4, 58: -4.7, 59: 10.0,
 	60: -5.9, 61: -9.0, 62: -0.9, 63: -6.2, 64: -2.1, 65: -2.6, 66: -1.9, 67: -4.4, 68: -3.1, 69: -3.7,
 	70: -2.0, 71: -3.1, 72: -4.1, 73: -2.1, 74: -4.1, 75: -5.7, 76: -3.0, 77: -6.0, 78: -4.2, 79: -1.9,
 	80: -7.0, 81: -0.9, 82: -2.7, 83: -5.6, 84: 1.4, 85: 11.2, 86: -4.3, 87: -3.8, 88: -3.2, 89: -2.8,
 	90: -2.2, 91: 14.8, 92: -5.2, 93: -1.5, 94: 5.2, 95: 0.5, 96: -7.0, 97: -7.4, 98: -4.8, 99: 3.2,
-	100: -0.8, 101: 10.1, 102: 0.8, 103: -0.6, 104: -1.2, 105: -1.5, 106: -2.8, 107: -2.2, 108: -3.6,
+	100: -0.8, 101: 10.1, 102: 0.8, 103: -0.6, 104: -1.6, 105: -1.5, 106: -2.8, 107: -2.2, 108: -3.6,
 	109: -5.6, 110: -5.0, 111: -2.2, 112: -9.4, 113: 7.7, 114: -4.8, 115: -7.0, 116: -11.4, 117: -7.9,
 	118: -1.5, 119: -2.1, 120: 3.5, 121: 6.3, 122: -4.4, 123: -9.5, 124: -9.4, 125: -11.8, 126: 10.5,
 	127: -10.1}
@@ -1088,7 +1088,7 @@ static func _harpsichord() -> AKPatch:
 		{shape = "pulse", width = 0.2, semitones = 12.0, level = 0.0, level_env = 3, drift = 0.0},
 		_layer(_rcp(&"click", {mode = "band", freq_hz = 3200.0, q = 2.0, decay_s = 0.004, body_hz = 300.0, body = 0.3}), 0.12, 0.0, {level_env = 4})],
 		{type = "highpass", cutoff_hz = 160.0, q = 0.6}, {attack_s = 0.0, decay_s = 0.1, sustain = 1.0, release_s = 0.09})
-	p.comb = {semitones = 0.0, feedback = 0.9985, damp_hz = 6500.0, damp_track = 0.7}
+	p.comb = {semitones = 0.0, feedback = 0.9985, damp_hz = 6500.0, damp_track = 0.7, interp = "allpass"}
 	p.filter2 = {type = "bandshelf", cutoff_hz = 2600.0, q = 0.9, gain_db = 3.0}
 	p.env3 = _burst(0.005)
 	p.envelopes = [_keyup(0.02)]
@@ -1113,7 +1113,7 @@ static func _clavinet() -> AKPatch:
 		{shape = "pulse", width = 0.12, level = 0.05, drift = 0.0},
 		_layer(_rcp(&"click", {mode = "low", freq_hz = 1100.0, q = 1.0, decay_s = 0.008, body_hz = 200.0, body = 0.5}), 0.1, 0.3, {level_env = 4})],
 		{type = "lowpass", cutoff_hz = 5500.0, q = 0.9}, {attack_s = 0.0, decay_s = 1.8, sustain = 0.5, release_s = 0.045, curve = "exp"})
-	p.comb = {semitones = 0.0, feedback = 0.996, damp_hz = 7000.0, damp_track = 1.0}
+	p.comb = {semitones = 0.0, feedback = 0.996, damp_hz = 7000.0, damp_track = 1.0, interp = "allpass"}
 	p.filter2 = {type = "highpass", cutoff_hz = 220.0, q = 0.8}
 	p.env2 = {attack_s = 0.002, decay_s = 0.22, sustain = 0.1, release_s = 0.1, curve = "exp"}
 	p.env3 = _burst(0.004)
@@ -1228,7 +1228,7 @@ static func _dulcimer() -> AKPatch:
 			filter = "none", drift = 0.0, velocity_sens = 0.5},
 		_layer(_rcp(&"click", {mode = "band", freq_hz = 2800.0, q = 1.0, decay_s = 0.003, body_hz = 250.0, body = 0.3}), 0.08, 0.4, {velocity_sens = 0.8})],
 		{type = "lowpass", cutoff_hz = 6000.0, q = 0.6}, {attack_s = 0.0, decay_s = 0.1, sustain = 1.0, release_s = 1.2})
-	p.comb = {semitones = 0.0, feedback = 0.9975, damp_hz = 4500.0, damp_track = 0.8}
+	p.comb = {semitones = 0.0, feedback = 0.9975, damp_hz = 4500.0, damp_track = 0.8, interp = "allpass"}
 	p.env3 = _burst(0.003)
 	p.mods = [{source = "velocity", dest = "comb.damp", amount = 0.8}, {source = "mod_wheel", dest = "comb.damp", amount = -1.5}]
 	p.key_levels = [[24, -1.0], [60, 0.0], [84, 3.5], [108, 6.0]]
@@ -1250,6 +1250,9 @@ static func _dulcimer() -> AKPatch:
 ##   noise, pick ([freq, level] of the click), fret (key-up squeak level), cutoff (low-pass Hz),
 ##   decay (amp decay s, to `sustain`), release, body ("nylon", "steel", "upright" or ""), amp (a chain
 ##   name), sub (a sine under the string, basses), semis, scoop (semitones slid into each note), legato.
+## The comb reads between samples with an allpass (comb.interp): a straight line would dull every
+## pass by an amount that changes with the note's fractional period, so the upper register came out
+## duller, shorter and uneven from note to note.
 static func _string(o: Dictionary) -> AKPatch:
 	var wave := String(o.get("wave", "saw"))
 	var ex := {shape = wave, level = 0.8, level_env = 3, drift = 0.0}
@@ -1272,7 +1275,7 @@ static func _string(o: Dictionary) -> AKPatch:
 			d.semitones = semis
 	var p := _new(oscs, {type = "lowpass", cutoff_hz = float(o.get("cutoff", 6000.0)), q = 0.6},
 		{attack_s = 0.0, decay_s = float(o.get("decay", 6.0)), sustain = float(o.get("sustain", 0.0)), release_s = float(o.get("release", 0.12)), curve = "exp"})
-	p.comb = {semitones = semis, feedback = float(o.fb), damp_hz = float(o.damp), damp_track = float(o.get("damp_track", 0.6))}
+	p.comb = {semitones = semis, feedback = float(o.fb), damp_hz = float(o.damp), damp_track = float(o.get("damp_track", 0.6)), interp = "allpass"}
 	p.env3 = _pluck(float(o.get("periods", 1.0)))
 	p.envelopes = [_keyup(0.02), {attack_s = 0.0, decay_s = 0.8, sustain = 0.3, release_s = 0.1, curve = "exp"}]
 	p.mods = [{source = "velocity", dest = "comb.damp", amount = float(o.get("vel_bright", 1.0))}, {source = "key", dest = "cutoff", amount = 0.4}]
@@ -1727,7 +1730,8 @@ static func _pipes(program: int) -> AKPatch:
 ## a lamellophone, a bagpipe with drones, a fiddle on the bowed model, a shehnai on the woodwind one.
 static func _ethnic(program: int) -> AKPatch:
 	match program:
-		104:  # sitar: steel strings ringing bright and long (the comb damped hardly at all); the jawari
+		104:  # sitar: steel strings ringing bright and long (the comb damped hardly at all, read by an
+			# allpass so its highs ring with the fundamental); the jawari
 			# bridge's buzz: a resonant bell boost on the string sweeping down through each note (filter 2
 			# in series) and a fold of its highs; the sympathetic strings (three combs tuned to a drone
 			# on C) shimmering behind

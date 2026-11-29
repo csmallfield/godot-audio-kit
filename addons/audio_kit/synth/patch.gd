@@ -291,8 +291,9 @@ static func editor_author() -> String:
 ## editing the patch (held notes carry on).
 @export var macros: Array = []
 ## A comb tuned to the note, on the filtered oscillators before the filters: {semitones, cents, feedback
-## (-0.9999..0.9999)}. Each sample adds feedback x the output one period (of the note moved by semitones and
-## cents) back. Empty: off.
+## (-0.9999..0.9999), damp_hz, damp_track, interp ("linear" | "allpass")}. Each sample adds feedback x the
+## output one period (of the note moved by semitones and cents) back, read between samples by a straight
+## line or (interp "allpass") a first-order allpass, which keeps the highs ringing. Empty: off.
 @export var comb := {}
 ## The pan of each voice slot (-1..1): new voices take the slots in turn.
 @export var voice_pan: Array = []
@@ -848,6 +849,7 @@ static func _compile_filt(f: Dictionary, def_type: int) -> Dictionary:
 		f_low = float(f.get("low", 1.0)), f_band = float(f.get("band", 0.0)), f_high = float(f.get("high", 0.0)),
 		gain_db = clampf(float(f.get("gain_db", 0.0)), -48.0, 48.0), diode = false, damping = 0.0,
 		cfb = clampf(float(f.get("comb_feedback", 0.5)), -COMB_FB_MAX, COMB_FB_MAX), cdamp = maxf(0.0, float(f.get("comb_damp_hz", 0.0))),
+		cap = String(f.get("comb_interp", "linear")) == "allpass",
 		vowel = clampf(float(f.get("vowel", 0.0)), 0.0, 1.0), fshift = float(f.get("formant_shift", 0.0)),
 		fq = maxf(0.05, float(f.get("formant_q", 1.0))), fset = maxi(0, FORMANT_SETS.find(String(f.get("formant_set", "tenor"))))}
 
@@ -868,6 +870,7 @@ func _compile_filter_extras(out: Dictionary) -> void:
 	out.gain_db = clampf(float(filter.get("gain_db", 0.0)), -48.0, 48.0)
 	out.cfb = clampf(float(filter.get("comb_feedback", 0.5)), -COMB_FB_MAX, COMB_FB_MAX)
 	out.cdamp = maxf(0.0, float(filter.get("comb_damp_hz", 0.0)))
+	out.cap = String(filter.get("comb_interp", "linear")) == "allpass"
 	out.vowel = clampf(float(filter.get("vowel", 0.0)), 0.0, 1.0)
 	out.fshift = float(filter.get("formant_shift", 0.0))
 	out.fq = maxf(0.05, float(filter.get("formant_q", 1.0)))
@@ -891,6 +894,9 @@ func _compile_filter_extras(out: Dictionary) -> void:
 	# by damp_track (1 = in proportion, from middle C).
 	out.comb_damp_hz = maxf(0.0, float(comb.get("damp_hz", 0.0)))
 	out.comb_damp_track = clampf(float(comb.get("damp_track", 0.0)), 0.0, 1.0)
+	# The read between samples: "linear" (a low-pass on every pass, so the highs die sooner) or
+	# "allpass" (flat: the highs ring as long as the fundamental; see docs/synth.md).
+	out.comb_ap = String(comb.get("interp", "linear")) == "allpass"
 
 
 ## Voice slots: each one's pan and slop offsets.

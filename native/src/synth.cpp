@@ -1036,6 +1036,8 @@ void SynthVoice::start(SynthEngine &e, double p_note, double p_vel, double from_
 		}
 		cw = 0;
 		cds[0] = cds[1] = 0.0;
+		can = 0;
+		cav[0] = cav[1] = 0.0;
 	}
 }
 
@@ -2208,6 +2210,39 @@ double FiltState::formant(int ch, double y) {
 	return out;
 }
 
+// The comb's allpass read between samples (comb.interp / comb_interp "allpass"; AKSynthCore.comb_ap_pick
+// and comb_ap_read): an integer delay n plus a first-order allpass for the fraction d, coefficient
+// (1 - d) / (1 + d). Chosen at control rate: n stays while d is within 0.4..1.6, else moves so d is
+// 0.5..1.5 (the overlap keeps vibrato from moving it back and forth; near d = 0 the allpass's pole
+// nears -1 and rings). The coefficient glides to its new value over the control step (deta a sample:
+// a coefficient that jumps clicks), and jumps only with n.
+static void comb_ap_pick(double per, int &n, double &eta, double &deta) {
+	int n2 = n;
+	if (n2 < 1 || per - double(n2) < 0.4 || per - double(n2) > 1.6) {
+		n2 = std::max(1, (int)std::floor(per - 0.5));
+	}
+	const double d = std::max(per - double(n2), 0.1);
+	const double et = (1.0 - d) / (1.0 + d);
+	if (n2 != n) {
+		eta = et;
+		deta = 0.0;
+	} else {
+		deta = (et - eta) / double(CONTROL);
+	}
+	n = n2;
+}
+
+// One allpass read from a line written at w: v = eta x (line[w - n] - v) + line[w - n - 1].
+static inline double comb_ap_read(const double *line, int w, int n, double eta, double &v) {
+	int r0 = w - n;
+	if (r0 < 0) {
+		r0 += COMB_MAX;
+	}
+	const int r1 = r0 == 0 ? COMB_MAX - 1 : r0 - 1;
+	v = eta * (line[r0] - v) + line[r1];
+	return v;
+}
+
 void FiltState::control(const SynthPatch::Filt &c, double m_cut, double m_q, double sr, double m_vow) {
 	if (c.type == F_FORMANT) {
 		formant_control(c, m_cut, m_q, sr, m_vow);
@@ -2222,6 +2257,11 @@ void FiltState::control(const SynthPatch::Filt &c, double m_cut, double m_q, dou
 		cbper = clampd(sr / std::max(cut, 1.0), 1.0, double(COMB_MAX - 2));
 		cbfb = m_q == 0.0 ? c.cfb : clampd(c.cfb * std::pow(2.0, m_q), -SynthPatch::COMB_FB_MAX, SynthPatch::COMB_FB_MAX);
 		cbda = c.cdamp <= 0.0 ? 0.0 : 1.0 - std::exp(-TAU * std::min(c.cdamp, 0.49 * sr) / sr);
+		if (c.cap) {
+			comb_ap_pick(cbper, cban, cbae, cbad);
+		} else {
+			cban = 0;
+		}
 		return;
 	}
 	if (c.type == F_LADDER) {
@@ -2305,6 +2345,18 @@ double FiltState::svf_weights(const SynthPatch::Filt &c, double g) {
 
 // The comb on one channel (AKSynthCore._comb).
 double SynthVoice::comb_tick(const SynthPatch &c, double x, int base) {
+	const int ch = base == 0 ? 0 : 1;
+	double dl;
+	if (c.comb_ap) {
+		dl = comb_ap_read(comb + base, cw, can, cae, cav[ch]);
+		if (cda > 0.0) {
+			cds[ch] += cda * (dl - cds[ch]);
+			dl = cds[ch];
+		}
+		const double y = x + cfb * dl;
+		comb[base + cw] = y;
+		return y;
+	}
 	double rp = double(cw) - cper;
 	if (rp < 0.0) {
 		rp += double(COMB_MAX);
@@ -2313,9 +2365,8 @@ double SynthVoice::comb_tick(const SynthPatch &c, double x, int base) {
 	const double f = rp - double(i);
 	const double a = comb[base + i];
 	const double b = comb[base + (i + 1) % COMB_MAX];
-	double dl = a + (b - a) * f;
+	dl = a + (b - a) * f;
 	if (cda > 0.0) {
-		const int ch = base == 0 ? 0 : 1;
 		cds[ch] += cda * (dl - cds[ch]);
 		dl = cds[ch];
 	}
@@ -2465,6 +2516,9 @@ void SynthVoice::control(SynthEngine &e, double e0, double e1, double e2) {
 		} else {
 			cda = 0.0;
 		}
+		if (c.comb_ap) {
+			comb_ap_pick(cper, can, cae, cad);
+		}
 	}
 	cur = target + (cur - target) * e.kg;
 	if (c.drift_c > 0.0) {
@@ -2575,6 +2629,20 @@ void SynthVoice::control(SynthEngine &e, double e0, double e1, double e2) {
 // samples by a straight line), as the patch comb.
 AK_NOINLINE double FiltState::comb(int ch, double x) {
 	double *line = cb + ch * COMB_MAX;
+	if (cban > 0) {
+		if (ch == 0) {
+			cbae += cbad;
+		}
+		double dl = comb_ap_read(line, cbw[ch], cban, cbae, cbav[ch]);
+		if (cbda > 0.0) {
+			cbds[ch] += cbda * (dl - cbds[ch]);
+			dl = cbds[ch];
+		}
+		const double y = x + cbfb * dl;
+		line[cbw[ch]] = y;
+		cbw[ch] = (cbw[ch] + 1) % COMB_MAX;
+		return y;
+	}
 	double rp = double(cbw[ch]) - cbper;
 	if (rp < 0.0) {
 		rp += double(COMB_MAX);
@@ -3016,6 +3084,9 @@ double SynthVoice::tick(SynthEngine &e) {
 		}
 	}
 	if (c.comb_on && comb) {
+		if (c.comb_ap) {
+			cae += cad;
+		}
 		mix = comb_tick(c, mix, 0);
 		if (st) {
 			mix_r = comb_tick(c, mix_r, COMB_MAX);

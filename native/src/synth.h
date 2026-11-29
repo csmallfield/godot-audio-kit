@@ -192,6 +192,7 @@ struct SynthPatch {
 		double damping = 0.0;
 		double cfb = 0.5;  // the comb type's feedback (comb_feedback), -0.9999..0.9999
 		double cdamp = 0.0;  // the comb type's damping cutoff in Hz (comb_damp_hz), 0 = off
+		bool cap = false;  // the comb type's read between samples: allpass (comb_interp), else linear
 		// The formant type: vowel 0..1 (a e i o u), shift in semitones, Q scale, voice set (0 bass .. 3 soprano).
 		double vowel = 0.0, fshift = 0.0, fq = 1.0;
 		int fset = 1;
@@ -210,6 +211,7 @@ struct SynthPatch {
 	double sat_g = 0.0, sat_c = 1.0;
 	double comb_semis = 0.0, comb_fb = 0.0;
 	double comb_damp_hz = 0.0, comb_damp_track = 0.0;  // the comb's damping (0 = off) and its key tracking
+	bool comb_ap = false;  // the comb's read between samples: allpass (comb.interp), else linear
 	double drift_c = 0.0, drift_rate = 0.5;  // oscillator drift: depth in cents (0 = off), new targets a second
 	// Voice slots: each one's pan, and the slop ranges.
 	int slots = 0;
@@ -321,6 +323,10 @@ struct FiltState {
 	int cbw[2] = { 0, 0 };
 	double cbper = 1.0, cbfb = 0.0;
 	double cbda = 0.0, cbds[2] = { 0.0, 0.0 };  // its damping: coefficient (0 = off), states
+	// Its allpass read (comb_interp allpass): integer delay (0 = not chosen yet), coefficient, the
+	// coefficient's step per sample (to the control step's value), output states.
+	int cban = 0;
+	double cbae = 0.0, cbad = 0.0, cbav[2] = { 0.0, 0.0 };
 	double comb(int ch, double x);
 	// The formant type: per formant a1, a2, a3, k, level; states (left, right); what they were made for.
 	double fmc[5][5] = {}, fms1[2][5] = {}, fms2[2][5] = {};
@@ -331,6 +337,8 @@ struct FiltState {
 	void reset() {
 		cbw[0] = cbw[1] = 0;
 		cbds[0] = cbds[1] = 0.0;
+		cban = 0;
+		cbav[0] = cbav[1] = 0.0;
 		for (int ch = 0; ch < 2; ch++) {
 			for (int i = 0; i < 5; i++) {
 				fms1[ch][i] = fms2[ch][i] = 0.0;
@@ -392,6 +400,9 @@ struct SynthVoice {
 	double cper = 1.0;
 	double cfb = 0.0;  // the comb's feedback for this voice (comb.feedback rows)
 	double cda = 0.0, cds[2] = { 0.0, 0.0 };  // the comb's damping: coefficient (0 = off), states
+	// The comb's allpass read: integer delay (0 = not chosen yet), coefficient, its step per sample, output states.
+	int can = 0;
+	double cae = 0.0, cad = 0.0, cav[2] = { 0.0, 0.0 };
 	int64_t age = 0;
 	double phase[MAX_OSC * MAX_SLOT] = {};
 	double raw[MAX_OSC * MAX_SLOT] = {};

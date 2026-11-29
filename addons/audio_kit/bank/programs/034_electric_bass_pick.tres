@@ -109,6 +109,7 @@ comb = {
 &"damp_hz": 3800.0,
 &"damp_track": 0.4,
 &"feedback": 0.998,
+&"interp": "allpass",
 &"semitones": 0.0
 }
 mods = Array[Dictionary]([{
@@ -130,7 +131,7 @@ mods = Array[Dictionary]([{
 &"via": "mod_wheel"
 }])
 velocity_sens = 0.55
-gain_db = 3.0
+gain_db = 2.9
 seed = 34
 effects = Array[Dictionary]([{
 &"low_db": 2.0,

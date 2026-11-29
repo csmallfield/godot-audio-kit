@@ -76,6 +76,7 @@ comb = {
 &"damp_hz": 4500.0,
 &"damp_track": 0.8,
 &"feedback": 0.9975,
+&"interp": "allpass",
 &"semitones": 0.0
 }
 mods = Array[Dictionary]([{

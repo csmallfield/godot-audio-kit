@@ -294,6 +294,8 @@ var _comb_semis := 0.0
 var _comb_fb := 0.0
 var _comb_damp_hz := 0.0
 var _comb_damp_track := 0.0
+## The comb reads between samples with an allpass (comb.interp "allpass"), else a straight line.
+var _comb_ap := false
 ## Tempo-synced LFOs: the rate in beats per cycle (0: rate_hz), and the free
 ## clock's cycles at _lfo_base_frame (a tempo change starts a new segment).
 var _lfo_beats := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
@@ -582,6 +584,7 @@ func _set_extras(c: Dictionary) -> void:
 	_comb_fb = float(c.get("comb_fb", 0.0))
 	_comb_damp_hz = float(c.get("comb_damp_hz", 0.0))
 	_comb_damp_track = float(c.get("comb_damp_track", 0.0))
+	_comb_ap = bool(c.get("comb_ap", false))
 
 
 ## A voice slot's fixed random offset k, -1..1, from the patch seed (the same numbers as the native engine).
@@ -1035,6 +1038,23 @@ func _next_serial() -> int:
 
 ## The key_levels gain at a key: [key, gain, ...] joined by straight lines in
 ## dB, flat past the ends.
+## The comb's allpass read between samples (comb.interp / comb_interp "allpass"; ak comb_ap_pick):
+## an integer delay n plus a first-order allpass for the fraction d, coefficient (1 - d) / (1 + d).
+## Chosen at control rate: n stays while d is within 0.4..1.6, else moves so d is 0.5..1.5 (the
+## overlap keeps vibrato from moving it back and forth; near d = 0 the allpass's pole nears -1 and
+## rings). Returns n; comb_ap_coef gives the coefficient, which the caller glides to over the control
+## step (a coefficient that jumps clicks), jumping only with n.
+static func comb_ap_pick(per: float, n: int) -> int:
+	if n < 1 or per - float(n) < 0.4 or per - float(n) > 1.6:
+		n = maxi(1, floori(per - 0.5))
+	return n
+
+
+static func comb_ap_coef(per: float, n: int) -> float:
+	var d := maxf(per - float(n), 0.1)
+	return (1.0 - d) / (1.0 + d)
+
+
 static func key_level(kl: PackedFloat64Array, key: float) -> float:
 	var n := kl.size() / 2
 	if key <= kl[0] or n == 1:
@@ -1530,6 +1550,12 @@ class _Filt:
 	## Its damping: the one-pole's coefficient (0 = off) and its states (left, right).
 	var cbda := 0.0
 	var cbds := PackedFloat64Array([0.0, 0.0])
+	## Its allpass read (comb_interp "allpass"): integer delay (0 = not chosen yet), coefficient, its
+	## step per sample (to the control step's value), output states (left, right).
+	var cban := 0
+	var cbae := 0.0
+	var cbad := 0.0
+	var cbav := PackedFloat64Array([0.0, 0.0])
 	## The formant type: per formant its coefficients (g, a1, a2, a3, k) and level, the states
 	## (left formants 0-4, then right), and what the coefficients were made for.
 	var fmc := PackedFloat64Array()
@@ -1542,6 +1568,8 @@ class _Filt:
 			cb.fill(0.0)
 		cbw.fill(0)
 		cbds.fill(0.0)
+		cban = 0
+		cbav.fill(0.0)
 		if not fms1.is_empty():
 			fms1.fill(0.0)
 			fms2.fill(0.0)
@@ -1571,6 +1599,17 @@ class _Filt:
 			cbfb = cfb0 if m_q == 0.0 else clampf(cfb0 * pow(2.0, m_q), -AKPatch.COMB_FB_MAX, AKPatch.COMB_FB_MAX)
 			var cd := float(f.get("cdamp", 0.0))
 			cbda = 0.0 if cd <= 0.0 else 1.0 - exp(-TAU * minf(cd, 0.49 * sr) / sr)
+			if bool(f.get("cap", false)):
+				var n2 := AKSynthCore.comb_ap_pick(cbper, cban)
+				var et := AKSynthCore.comb_ap_coef(cbper, n2)
+				if n2 != cban:
+					cbae = et
+					cbad = 0.0
+				else:
+					cbad = (et - cbae) / float(CONTROL)
+				cban = n2
+			else:
+				cban = 0
 			return
 		if ft == F_LADDER:
 			var cut := float(f.cutoff_hz)
@@ -1697,6 +1736,22 @@ class _Filt:
 				return y
 			var ch := 1 if right else 0
 			var base := ch * COMB_MAX
+			if cban > 0:
+				if ch == 0:
+					cbae += cbad
+				var r0 := cbw[ch] - cban
+				if r0 < 0:
+					r0 += COMB_MAX
+				var r1 := COMB_MAX - 1 if r0 == 0 else r0 - 1
+				var v := cbae * (cb[base + r0] - cbav[ch]) + cb[base + r1]
+				cbav[ch] = v
+				if cbda > 0.0:
+					cbds[ch] += cbda * (v - cbds[ch])
+					v = cbds[ch]
+				var o := y + cbfb * v
+				cb[base + cbw[ch]] = o
+				cbw[ch] = (cbw[ch] + 1) % COMB_MAX
+				return o
 			var rp := float(cbw[ch]) - cbper
 			if rp < 0.0:
 				rp += float(COMB_MAX)
@@ -1890,6 +1945,12 @@ class _Voice:
 	## The comb's damping: the one-pole's coefficient (0 = off) and its states (left, right).
 	var cda := 0.0
 	var cds := PackedFloat64Array([0.0, 0.0])
+	## The comb's allpass read: integer delay (0 = not chosen yet), coefficient, its step per sample,
+	## output states.
+	var can := 0
+	var cae := 0.0
+	var cad := 0.0
+	var cav := PackedFloat64Array([0.0, 0.0])
 	var age := 0
 	var phase := PackedFloat64Array()
 	var raw := PackedFloat64Array()
@@ -2322,6 +2383,8 @@ class _Voice:
 			comb.fill(0.0)
 			cw = 0
 			cds.fill(0.0)
+			can = 0
+			cav.fill(0.0)
 
 	## This voice's slot numbers, and its ADSR numbers scaled by the slot's time factor.
 	func _start_slot(core: AKSynthCore) -> void:
@@ -2893,6 +2956,15 @@ class _Voice:
 				cda = 1.0 - exp(-TAU * minf(dfc, 0.49 * core.sr) / core.sr)
 			else:
 				cda = 0.0
+			if core._comb_ap:
+				var n2 := AKSynthCore.comb_ap_pick(cper, can)
+				var et := AKSynthCore.comb_ap_coef(cper, n2)
+				if n2 != can:
+					cae = et
+					cad = 0.0
+				else:
+					cad = (et - cae) / float(CONTROL)
+				can = n2
 		cur = target + (cur - target) * core._kg
 		var dcents := float(c.get("drift_c", 0.0))
 		if dcents > 0.0:
@@ -3345,6 +3417,8 @@ class _Voice:
 				mix2 += av
 				mix2_r += ar
 		if core._comb_on:
+			if core._comb_ap:
+				cae += cad
 			mix = _comb(core, mix, 0)
 			if stereo:
 				mix_r = _comb(core, mix_r, COMB_MAX)
@@ -3522,6 +3596,20 @@ class _Voice:
 	## samples by a straight line. The caller moves the write position.
 	func _comb(core: AKSynthCore, x: float, base: int) -> float:
 		var core_fb := cfb
+		if core._comb_ap:
+			var ch := 0 if base == 0 else 1
+			var r0 := cw - can
+			if r0 < 0:
+				r0 += COMB_MAX
+			var r1 := COMB_MAX - 1 if r0 == 0 else r0 - 1
+			var v := cae * (comb[base + r0] - cav[ch]) + comb[base + r1]
+			cav[ch] = v
+			if cda > 0.0:
+				cds[ch] += cda * (v - cds[ch])
+				v = cds[ch]
+			var yy := x + core_fb * v
+			comb[base + cw] = yy
+			return yy
 		var rp := float(cw) - cper
 		if rp < 0.0:
 			rp += float(COMB_MAX)

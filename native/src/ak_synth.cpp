@@ -27,6 +27,7 @@ static void parse_filt(const Dictionary &d, ak::SynthPatch::Filt &f) {
 	f.poles = std::clamp(num(d, "poles", 4.0), 1.0, 4.0);
 	f.cfb = std::clamp(num(d, "cfb", 0.5), -ak::SynthPatch::COMB_FB_MAX, ak::SynthPatch::COMB_FB_MAX);
 	f.cdamp = std::max(0.0, num(d, "cdamp", 0.0));
+	f.cap = (bool)d.get("cap", false);
 	f.vowel = std::clamp(num(d, "vowel", 0.0), 0.0, 1.0);
 	f.fshift = num(d, "fshift", 0.0);
 	f.fq = std::max(0.05, num(d, "fq", 1.0));
@@ -220,6 +221,7 @@ ak::SynthPatch godot::synth_patch_from(const Dictionary &d) {
 	p.drift_c = std::max(0.0, num(d, "drift_c", 0.0));
 	p.drift_rate = std::clamp(num(d, "drift_rate", 0.5), 0.001, 50.0);
 	p.comb_damp_track = std::clamp(num(d, "comb_damp_track", 0.0), 0.0, 1.0);
+	p.comb_ap = (bool)d.get("comb_ap", false);
 	PackedFloat64Array vp = d.get("voice_pan", PackedFloat64Array());
 	for (int i = 0; i < ak::SynthPatch::MAX_SLOTS; i++) {
 		p.voice_pan[i] = i < vp.size() ? vp[i] : 0.0;

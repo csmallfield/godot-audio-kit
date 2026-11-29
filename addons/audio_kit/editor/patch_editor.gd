@@ -1362,6 +1362,8 @@ func _comb_panel() -> void:
 	_opt_slider(box, "comb.damp_hz", "comb_damp_hz", 4000.0, RANGES, "Damping")
 	if has_param("comb.damp_hz"):
 		_slider(box, "comb.damp_track", "damp_track", RANGES, "Damp track")
+	_menu_unset(box, "comb.interp", "Read", ["linear", "allpass"], ["Linear (highs fade)", "Allpass (highs ring)"]).tooltip_text = \
+		"How the loop reads between samples: a straight line dulls the highs on every pass, an allpass keeps them"
 
 
 func _filter_controls(box: VBoxContainer, prop: String, t: String) -> void:
@@ -1387,6 +1389,8 @@ func _filter_controls(box: VBoxContainer, prop: String, t: String) -> void:
 	if t == "comb":
 		_slider(box, prop + ".comb_feedback", "comb_fb", RANGES, "Feedback")
 		_opt_slider(box, prop + ".comb_damp_hz", "comb_damp_hz", 4000.0, RANGES, "Damping")
+		_menu_unset(box, prop + ".comb_interp", "Read", ["linear", "allpass"], ["Linear (highs fade)", "Allpass (highs ring)"]).tooltip_text = \
+			"How the loop reads between samples: a straight line dulls the highs on every pass, an allpass keeps them"
 
 
 ## Filter 2 (phase 3): off (empty), or the main filter's types, in series after filter 1 or

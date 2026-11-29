@@ -90,6 +90,7 @@ comb = {
 &"damp_hz": 7000.0,
 &"damp_track": 1.0,
 &"feedback": 0.996,
+&"interp": "allpass",
 &"semitones": 0.0
 }
 mods = Array[Dictionary]([{
@@ -127,7 +128,7 @@ mods = Array[Dictionary]([{
 polyphony = 16
 velocity_sens = 0.7
 key_levels = [[24, 9.0], [36, 7.0], [48, 5.0], [60, 0.0], [72, -5.5], [84, -4.0], [96, -1.0], [108, 8.0]]
-gain_db = -14.8
+gain_db = -15.3
 seed = 7
 effects = Array[Dictionary]([{
 &"low_db": -2.0,

@@ -84,6 +84,7 @@ comb = {
 &"damp_hz": 2200.0,
 &"damp_track": 0.6,
 &"feedback": 0.995,
+&"interp": "allpass",
 &"semitones": 0.0
 }
 slop = {

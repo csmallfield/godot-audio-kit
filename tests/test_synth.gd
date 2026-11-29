@@ -1883,6 +1883,134 @@ func test_comb_damping() -> String:
 	return _parity(p, notes, 0.35, "comb filter type damped")
 
 
+## comb.interp "allpass" (and comb_interp for the comb filter type): the line read between samples by
+## a first-order allpass, not a straight line, so an undamped string's highs ring as long as its
+## fundamental; the pitch stays in tune (non-integer periods too); 0.9999 stays bounded; glide and
+## vibrato move the integer delay without a click; the two engines agree.
+func test_comb_allpass() -> String:
+	var p := AKPatch.new()
+	p.oscillators = [{shape = "noise", level = 0.5, level_env = 2}]
+	p.env2 = {attack_s = 0.0, decay_s = 0.004, sustain = 0.0, release_s = 0.01}
+	p.amp_env = {attack_s = 0.0, decay_s = 2.0, sustain = 1.0, release_s = 0.01}
+	p.velocity_sens = 0.0
+	p.seed = 3
+	p.comb = {feedback = 0.98}
+	var ref := _held(p, 57, 0.4, true)
+	p.comb = {feedback = 0.98, interp = "linear"}
+	if _diff(ref, _held(p, 57, 0.4, true)) != 0.0:
+		return "interp linear should be the comb as it was"
+	if p.describe().comb.has("interp") == false:
+		return "describe() should keep comb.interp"
+	# How much more the 8th harmonic falls than the fundamental between 0.05 s and 0.55 s (test_comb_damping).
+	var extra := func(b: AKBuffer) -> float:
+		var e1 := _mag(b.l, roundi(0.05 * SR), roundi(0.15 * SR), 220.0)
+		var l1 := _mag(b.l, roundi(0.55 * SR), roundi(0.65 * SR), 220.0)
+		var e8 := _mag(b.l, roundi(0.05 * SR), roundi(0.15 * SR), 1760.0)
+		var l8 := _mag(b.l, roundi(0.55 * SR), roundi(0.65 * SR), 1760.0)
+		return linear_to_db(e8 / maxf(l8, 1e-12)) - linear_to_db(e1 / maxf(l1, 1e-12))
+	p.comb = {feedback = 0.98}
+	var lin: float = extra.call(_held(p, 57, 0.7))
+	p.comb = {feedback = 0.98, interp = "allpass"}
+	var ap: float = extra.call(_held(p, 57, 0.7))
+	if absf(ap) > 1.0 or lin < ap + 2.0:
+		return "allpass: the 8th harmonic should fall about as fast as the fundamental (%.2f dB more; linear %.2f dB)" % [ap, lin]
+	# In tune: the fundamental's peak, found to a cent, within 3 cents of the note (periods of 436.4,
+	# 160.5, 54.5, 27.3 and 18.2 samples).
+	for note in [45, 62, 81, 93, 100]:
+		p.comb = {feedback = 0.995, interp = "allpass"}
+		var b := _held(p, note, 0.7)
+		var hz := 440.0 * pow(2.0, (note - 69) / 12.0)
+		var best := -1.0
+		var bc := 0.0
+		var mags := {}
+		for c in range(-16, 17, 2):
+			var m := _mag(b.l, roundi(0.15 * SR), roundi(0.65 * SR), hz * pow(2.0, c / 1200.0))
+			mags[c] = m
+			if m > best:
+				best = m
+				bc = c
+		if absf(bc) >= 16.0:
+			return "allpass: note %d's fundamental should be near the note (peak at the scan's edge, %d cents)" % [note, bc]
+		# A parabola through the peak and its neighbours.
+		var ym: float = mags[int(bc) - 2]
+		var yp: float = mags[int(bc) + 2]
+		var cents := bc + 2.0 * 0.5 * (ym - yp) / (ym - 2.0 * best + yp)
+		if absf(cents) > 3.0:
+			return "allpass: note %d should be in tune (%.2f cents off)" % [note, cents]
+	# Bounded at the cap over 10 s: an impulse decays, a held tone stays within x / (1 - feedback).
+	var peak := func(b: AKBuffer, t0: float, t1: float) -> float:
+		var m := 0.0
+		for i in range(roundi(t0 * SR), roundi(t1 * SR)):
+			if is_nan(b.l[i]) or is_inf(b.l[i]):
+				return INF
+			m = maxf(m, absf(b.l[i]))
+		return m
+	p.comb = {feedback = 0.9999, interp = "allpass"}
+	var bi := _held(p, 57, 10.0)
+	var first: float = peak.call(bi, 0.0, 1.0)
+	var last: float = peak.call(bi, 9.0, 10.0)
+	if is_inf(last) or last > first * 1.01 or first <= 0.0:
+		return "allpass: a comb at 0.9999 should decay from an impulse (first second %.3f, last %.3f)" % [first, last]
+	p.oscillators = [{shape = "saw", level = 0.05}]
+	bi = _held(p, 57, 10.0)
+	last = peak.call(bi, 9.0, 10.0)
+	if is_inf(last) or last > 0.06 / (1.0 - AKPatch.COMB_FB_MAX) or last <= 0.0:
+		return "allpass: a comb at 0.9999 on a held tone should stay bounded (last second %.3f)" % last
+	# Glide and vibrato: a sine through the comb, the pitch sweeping an octave and wobbling a semitone,
+	# moves the integer delay hundreds of times and the coefficient every control step. The output's
+	# largest fourth difference (which a click shows up in) stays near the straight-line read's,
+	# whose low-pass smooths its control steps.
+	var q := AKPatch.new()
+	q.oscillators = [{shape = "sine", level = 0.2}]
+	q.amp_env = {attack_s = 0.0, decay_s = 1.0, sustain = 1.0, release_s = 0.01}
+	q.velocity_sens = 0.0
+	q.mode = "legato"
+	q.glide_s = 0.15
+	q.lfo1 = {shape = "sine", rate_hz = 6.0}
+	q.mods = [{source = "lfo1", dest = "pitch", amount = 1.0}]
+	var gnotes := [{time_s = 0.0, note = 57, length_s = 0.5}, {time_s = 0.4, note = 69, length_s = 0.5}, {time_s = 0.8, note = 60, length_s = 0.4}]
+	var bend := {}
+	for mode in ["linear", "allpass"]:
+		q.comb = {feedback = 0.9, interp = mode}
+		var b := AKSynth.render_notes(q, gnotes, 1.2)
+		var m := 0.0
+		for i in range(4, b.l.size()):
+			m = maxf(m, absf(b.l[i] - 4.0 * b.l[i - 1] + 6.0 * b.l[i - 2] - 4.0 * b.l[i - 3] + b.l[i - 4]))
+		bend[mode] = m
+	if bend.allpass > bend.linear:
+		return "allpass: glide and vibrato should not click (largest fourth difference %.4f, linear %.4f)" % [bend.allpass, bend.linear]
+	# Native and GDScript agree: tracking damping, a comb.pitch row, glide, stereo; the comb filter
+	# type (and filter 2) with cutoff rows.
+	var notes := [{time_s = 0.0, note = 45, length_s = 0.25}, {time_s = 0.05, note = 69, length_s = 0.2}, {time_s = 0.15, note = 100, length_s = 0.15}]
+	p.oscillators = [{shape = "noise", level = 0.4, level_env = 2, pan = -0.4}, {shape = "saw", level = 0.1, pan = 0.4}]
+	p.comb = {feedback = 0.995, damp_hz = 6000.0, damp_track = 0.5, interp = "allpass"}
+	p.glide_s = 0.05
+	p.lfo1 = {shape = "sine", rate_hz = 7.0}
+	p.mods = [{source = "lfo1", dest = "comb.pitch", amount = 0.7}]
+	var err := _parity(p, notes, 0.35, "allpass comb")
+	if err != "":
+		return err
+	p.comb = {}
+	p.mods = [{source = "lfo1", dest = "cutoff", amount = 0.5}]
+	p.filter = {type = "comb", cutoff_hz = 330.0, comb_feedback = 0.99, comb_interp = "allpass"}
+	p.filter2 = {type = "comb", cutoff_hz = 495.0, comb_feedback = 0.9, comb_damp_hz = 2000.0, comb_interp = "allpass"}
+	err = _parity(p, notes, 0.35, "allpass comb filter type")
+	if err != "":
+		return err
+	# The comb filter type's highs ring too.
+	p.oscillators = [{shape = "noise", level = 0.5, level_env = 2}]
+	p.mods = []
+	p.glide_s = 0.0
+	p.filter2 = {}
+	p.filter = {type = "comb", cutoff_hz = 220.0, comb_feedback = 0.98}
+	lin = extra.call(_held(p, 57, 0.7))
+	p.filter = {type = "comb", cutoff_hz = 220.0, comb_feedback = 0.98, comb_interp = "allpass"}
+	ap = extra.call(_held(p, 57, 0.7))
+	if absf(ap) > 1.0 or lin < ap + 2.0:
+		return "comb_interp allpass: the 8th harmonic should fall about as fast as the fundamental (%.2f dB more; linear %.2f dB)" % [ap, lin]
+	return ""
+
+
 ## The comb feedback cap is 0.9999 (AKPatch.COMB_FB_MAX): a damped string at 0.998 rings much longer
 ## than at 0.99, 0.9999 stays bounded over 10 s with and without damping (an impulse and a held tone),
 ## and the two engines agree near the cap, rows included.
