@@ -619,7 +619,7 @@ func test_preset_browser() -> String:
 		if e.source != "yours" and not AKPatch.CATEGORIES.has(e.category):
 			return "%s has no category" % e.path
 	var bells := b.filtered("", "bell")
-	for want in ["fm_bell.tres", "ring_bell.tres", "gm_chromatic_percussion.tres"]:
+	for want in ["fm_bell.tres", "ring_bell.tres", "012_marimba.tres"]:
 		if not bells.any(func(pth: String) -> bool: return pth.ends_with(want)):
 			return "the bell category should hold %s: %s" % [want, bells]
 	# Search matches anywhere in the name: the acid bass and its GAK_ version.

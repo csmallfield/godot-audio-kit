@@ -1,0 +1,123 @@
+[gd_resource type="Resource" script_class="AKPatch" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_ltlyo"]
+
+[resource]
+resource_name = "gm_059_muted_trumpet"
+script = ExtResource("1_ltlyo")
+category = "brass"
+oscillators = Array[Dictionary]([{
+&"level": 0.5,
+&"shape": "saw"
+}, {
+&"cents": 2.0,
+&"level": 0.2,
+&"shape": "pulse",
+&"width": 0.35
+}, {
+&"color": "pink",
+&"level": 0.03,
+&"shape": "noise"
+}])
+filter = {
+&"cutoff_hz": 1300.0,
+&"q": 0.7,
+&"slope_db": 24.0,
+&"type": "lowpass"
+}
+amp_env = {
+&"attack_s": 0.025,
+&"decay_s": 0.3,
+&"release_s": 0.15,
+&"sustain": 0.85
+}
+env2 = {
+&"release_s": 0.2,
+&"stages": [{
+&"amount": 1.5,
+&"curve": "power",
+&"level": 1.0,
+&"time_s": 0.03
+}, {
+&"curve": "exp",
+&"level": 0.6,
+&"time_s": 0.25
+}],
+&"sustain": 1,
+&"time_velocity": 0.5
+}
+env3 = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.05,
+&"release_s": 0.05,
+&"sustain": 0.0
+}
+lfo1 = {
+&"delay_s": 0.45,
+&"rate_hz": 5.2,
+&"shape": "sine"
+}
+filter2 = {
+&"formant_q": 0.8,
+&"formant_set": "alto",
+&"formant_shift": 0.0,
+&"type": "formant",
+&"vowel": 0.5
+}
+slop = {
+&"env_time": 0.1,
+&"pitch_cents": 3.0
+}
+drift = {
+&"cents": 3.0,
+&"rate_hz": 0.5
+}
+mods = Array[Dictionary]([{
+&"amount": 0.4,
+&"dest": "vowel2",
+&"source": "mod_wheel"
+}, {
+&"amount": 1.8,
+&"dest": "cutoff",
+&"source": "env2"
+}, {
+&"amount": 1.2,
+&"dest": "cutoff",
+&"source": "env2",
+&"via": "velocity"
+}, {
+&"amount": 0.6,
+&"dest": "cutoff",
+&"source": "key"
+}, {
+&"amount": 1.0,
+&"dest": "cutoff",
+&"source": "aftertouch"
+}, {
+&"amount": -0.4,
+&"dest": "pitch",
+&"source": "env3"
+}, {
+&"amount": 0.07,
+&"dest": "pitch",
+&"source": "lfo1"
+}])
+velocity_sens = 0.6
+key_levels = [[72, 0.0], [84, 5.0], [108, 12.0]]
+gain_db = 4.0
+seed = 59
+effects = Array[Dictionary]([{
+&"high_db": -2.0,
+&"high_hz": 8000.0,
+&"low_db": -1.0,
+&"low_hz": 120.0,
+&"type": "eq"
+}, {
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.14,
+&"predelay_ms": 15.0,
+&"room": 0.75,
+&"type": "reverb"
+}])

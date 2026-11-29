@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="AKRecipe" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_m7alf"]
+
+[resource]
+resource_name = "gm_drum_low_bongo"
+script = ExtResource("1_m7alf")
+voice = &"boing"
+params = {
+&"click": 0.55,
+&"decay_s": 0.11,
+&"drop_s": 0.025,
+&"end_hz": 320.0,
+&"start_hz": 400.0
+}
+fx = Array[Dictionary]([{
+&"type": &"dcblock"
+}, {
+&"peak_db": -3.0,
+&"type": &"normalize"
+}])
+gain_db = -9.0
+pan = 0.25

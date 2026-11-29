@@ -15,7 +15,9 @@
 ##   - each track and channel -> a lane playing the bank's patch for its
 ##     program (the first program change before its first note; programs
 ##     that change mid-track split the lane)
-##   - channel 10 -> one lane per kind of drum (kick, snare, hat ...)
+##   - channel 10 -> one lane per GM drum, named after it (drums.bass_drum_1,
+##     drums.closed_hi_hat ...); hits in a choke group (the hats ...) cut the
+##     group's earlier hits (each event's fifth value)
 ##   - notes -> freely timed lane `events` [[beat, length, midi, velocity]];
 ##     overlapping notes on one key close first-in, first-out; the sustain
 ##     pedal (CC 64) holds notes until it lifts
@@ -144,7 +146,7 @@ static func to_song(m: AKMidiFile, options := {}) -> AKSong:
 							if other.name == lk.name:
 								lk.name = "%s_p%d" % [lk.name, int(program.get(ch, 0))]
 								break
-						lanes[lk.key] = {name = lk.name, ref = lk.ref, drum = lk.drum, events = [], order = order,
+						lanes[lk.key] = {name = lk.name, ref = lk.ref, drum = lk.drum, choke = String(lk.get("choke", "")), events = [], order = order,
 							gain_db = _vol_db(int(vol.get(ch, 100))), pan = (float(pan.get(ch, 64)) - 64.0) / 63.0,
 							send = float(rev[ch]) / 127.0 * 0.5 if rev.has(ch) else float(o.reverb_send)}
 						order += 1
@@ -180,6 +182,25 @@ static func to_song(m: AKMidiFile, options := {}) -> AKSong:
 			L.events.append([snappedf(b0, 1e-6), snappedf(length, 1e-6), -1 if L.drum else int(n[3]), snappedf(vel, 1e-4)])
 			total_beats = maxf(total_beats, b0 + length)
 
+	# ---- choke groups: each hit is cut where the next later hit of its group starts (any lane, any track)
+	var groups := {}
+	for lk in lanes:
+		var g := String(lanes[lk].get("choke", ""))
+		if g == "":
+			continue
+		if not groups.has(g):
+			groups[g] = []
+		for ev: Array in lanes[lk].events:
+			groups[g].append(ev)
+	for g in groups:
+		var hits: Array = groups[g]
+		hits.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		for i in hits.size():
+			for j in range(i + 1, hits.size()):
+				if float(hits[j][0]) > float(hits[i][0]) + 1e-9:
+					hits[i].append(snappedf(float(hits[j][0]) - float(hits[i][0]), 1e-6))
+					break
+
 	# ---- sections: split at markers
 	var bounds := [[0.0, "song"]]
 	if bool(o.sections) and not markers.is_empty():
@@ -206,7 +227,9 @@ static func to_song(m: AKMidiFile, options := {}) -> AKSong:
 			var evs := []
 			for ev: Array in L.events:
 				if float(ev[0]) >= b0 - 1e-9 and float(ev[0]) < b1 - 1e-9:
-					evs.append([snappedf(float(ev[0]) - b0, 1e-6), ev[1], ev[2], ev[3]])
+					var e2: Array = ev.duplicate()
+					e2[0] = snappedf(float(ev[0]) - b0, 1e-6)
+					evs.append(e2)
 			if evs.is_empty():
 				continue
 			evs.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] if a[0] != b[0] else a[2] < b[2])
@@ -214,6 +237,8 @@ static func to_song(m: AKMidiFile, options := {}) -> AKSong:
 				send = snappedf(float(L.send), 0.01)}
 			if L.drum:
 				lane["recipe"] = L.ref
+				if String(L.choke) != "":
+					lane["choke"] = L.choke
 			else:
 				lane["patch"] = L.ref
 			pl.append(lane)
@@ -261,7 +286,7 @@ static func _lane_key(ti: int, ch: int, program: int, key: int, tr: Dictionary, 
 	if ch == 9:
 		var d := bank.drum_for(key)
 		var lane := String(d.get("lane", "perc"))
-		return {key = "drums." + lane, name = "drums." + lane, ref = d.get("recipe"), drum = true}
+		return {key = "drums." + lane, name = "drums." + lane, ref = d.get("recipe"), drum = true, choke = String(d.get("choke", ""))}
 	var base := String(tr.get("name", "")).strip_edges().to_snake_case().replace(" ", "_")
 	if base == "":
 		base = AKGeneralMidi.program_name(program).to_snake_case().replace(" ", "_").replace("(", "").replace(")", "")

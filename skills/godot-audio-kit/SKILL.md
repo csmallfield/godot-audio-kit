@@ -239,9 +239,9 @@ category = "bass"
 `docs/midi.md` is the reference.
 
 - A `.mid` in the project loads as an `AKSong` (`load("res://music/x.mid")`, or
-  `AKMidi.import_file(path, {quantize = 4})`), played by the General MIDI starter bank:
-  a lane per instrument (`patch` lanes with freely timed `events`), drums split into
-  `drums.kick`, `drums.snare` ... lanes, exact tempo and meter maps, markers as sections.
+  `AKMidi.import_file(path, {quantize = 4})`), played by the General MIDI bank (128 programs,
+  drums 35-81): a lane per instrument (`patch` lanes with freely timed `events`), a lane
+  per GM drum (`drums.bass_drum_1`, `drums.closed_hi_hat` ...; hats choke), exact tempo and meter maps, markers as sections.
   `AKMidi.summary(song)` describes it. Save it (`ResourceSaver.save`) to get editable text,
   then re-voice a lane by changing its `patch`.
 - Songs carry notes, velocities and the sustain pedal, not pitch bend or mod wheel.

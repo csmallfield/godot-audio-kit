@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="AKRecipe" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_ek8qp"]
+
+[resource]
+resource_name = "gm_drum_short_whistle"
+script = ExtResource("1_ek8qp")
+voice = &"tone"
+params = {
+&"attack_s": 0.006,
+&"decay_s": 0.05,
+&"freq_hz": 2350.0,
+&"gate_s": 0.07,
+&"release_s": 0.025,
+&"sustain": 0.85,
+&"vibrato_hz": 26.0,
+&"vibrato_semitones": 0.9,
+&"wave": &"sine"
+}
+layers = Array[Dictionary]([{
+&"gain_db": -16.0,
+&"params": {
+&"color_hz": 3000.0,
+&"crackles_per_s": 0.0,
+&"fade_s": 0.01,
+&"hiss": 1.0,
+&"length_s": 0.12,
+&"q": 0.8
+},
+&"voice": &"static"
+}])
+fx = Array[Dictionary]([{
+&"high_db": -3.0,
+&"high_hz": 8000.0,
+&"type": &"eq"
+}, {
+&"type": &"dcblock"
+}, {
+&"peak_db": -3.0,
+&"type": &"normalize"
+}])
+gain_db = -19.0
+pan = 0.15

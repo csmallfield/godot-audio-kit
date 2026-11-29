@@ -42,7 +42,7 @@ const AUTO_DELAY_S := 0.4
 ## A voice whose last bake took longer than this doesn't replay on every edit.
 const SLOW_MS := 1500.0
 ## Where synth patches for the Sound menu come from: [folder, label].
-const SOUND_DIRS := [["res://addons/audio_kit/patches/", "kit"], ["res://addons/audio_kit/bank/patches/", "bank"],
+const SOUND_DIRS := [["res://addons/audio_kit/patches/", "kit"],
 	["res://addons/audio_kit/bank/programs/", "bank"],
 	["res://audio/patches/", "yours"]]
 ## The Sound menu's entry for scratched vowel records.

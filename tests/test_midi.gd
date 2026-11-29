@@ -96,13 +96,13 @@ func test_import_structure() -> String:
 		for p in s.patterns:
 			for l in p.lanes:
 				lanes[l.name] = l
-	for want in ["drums.kick", "drums.snare", "drums.hat", "bass_2_ch2", "keys_3_ch3"]:
+	for want in ["drums.bass_drum_1", "drums.acoustic_snare", "drums.closed_hi_hat", "bass_2_ch2", "keys_3_ch3"]:
 		if not lanes.has(want):
 			return "missing lane %s (have %s)" % [want, lanes.keys()]
 	if String(lanes["bass_2_ch2"].patch) != AKGeneralMidi.program_path(38):
 		return "program 38 should play its own patch (Synth Bass 1): %s" % lanes["bass_2_ch2"].patch
-	if not String(lanes["drums.kick"].recipe).ends_with("drums/kick.tres"):
-		return "kick lane recipe: %s" % lanes["drums.kick"].recipe
+	if not String(lanes["drums.bass_drum_1"].recipe).ends_with("drums/36_bass_drum_1.tres"):
+		return "kick lane recipe: %s" % lanes["drums.bass_drum_1"].recipe
 	if absf(float(lanes["bass_2_ch2"].pan) - (40.0 - 64.0) / 63.0) > 0.01:
 		return "CC 10 should pan the bass: %s" % lanes["bass_2_ch2"].pan
 	if absf(float(lanes["keys_3_ch3"].send) - 60.0 / 127.0 * 0.5) > 0.01:
@@ -233,7 +233,7 @@ func test_patch_and_event_lanes_in_patterns() -> String:
 		return "a song of patch lanes is silent"
 	# Velocity reaches the patch: a soft note is quieter.
 	var q := AKPattern.new()
-	q.lanes = [{name = "bass", patch = AKGeneralMidi.family_patch(4), steps = "x"}]
+	q.lanes = [{name = "bass", patch = AKGeneralMidi.program_patch(38), steps = "x"}]
 	var r := q.lane_recipe(0)
 	var loud := AK.render(r, 1.0, {}, 0, {_note_hz = 110.0, _gate_s = 0.3})
 	var soft := AK.render(r, 0.2, {}, 0, {_note_hz = 110.0, _gate_s = 0.3})
@@ -259,28 +259,89 @@ func test_bank_is_complete_and_fresh() -> String:
 	var bank := AKGeneralMidi.default_bank()
 	if bank == null or bank.families.size() != 16:
 		return "the shipped bank should have 16 family entries"
-	for n in AKGeneralMidi.REBUILT:
+	for n in 128:
 		if String(bank.programs.get(n, "")) != AKGeneralMidi.program_path(n):
 			return "program %d should have its own patch in the bank (%s)" % [n, bank.programs.get(n)]
-	# Every program's file matches the code that builds it (rebuilt ones their own, the rest their family's).
+	# Every program's and drum's file matches the code that builds it.
 	for prog in 128:
 		var p := bank.patch_for(prog)
 		if p == null:
 			return "no patch for program %d" % prog
 		if not _close(p.describe(), AKGeneralMidi.program_patch(prog).describe()):
 			return "%s (program %d) is stale: run tools/make_bank.gd" % [p.resource_path, prog]
-	for fam in 16:
-		if not AKGeneralMidi.family_rebuilt(fam):
-			var buf := AKSynth.render_note(bank.patch_for(fam * 8 + 7), 60, 0.9, 0.4)
-			if buf.peak() < 0.1 or buf.peak() > 0.8:
-				return "%s: peak %.3f" % [AKGeneralMidi.FAMILIES[fam], buf.peak()]
-	for note in range(35, 82):
+	for note in range(34, 83):
 		var d := bank.drum_for(note)
 		var r: AKRecipe = load(String(d.recipe))
 		if r == null:
 			return "no drum for note %d" % note
-	if bank.drum_for(36).lane != "kick" or bank.drum_for(42).lane != "hat" or bank.drum_for(81).lane != "perc":
-		return "drum lanes: %s %s %s" % [bank.drum_for(36), bank.drum_for(42), bank.drum_for(81)]
+		if String(d.lane) != AKGeneralMidi.drum_slug(note) or String(d.recipe) != AKGeneralMidi.drum_path(note):
+			return "note %d: %s" % [note, d]
+		if not _close(r.describe(), AKGeneralMidi.drum_recipe(note).describe()) or not is_equal_approx(r.gain_db, AKGeneralMidi.drum_recipe(note).gain_db):
+			return "%s (drum %d) is stale: run tools/make_bank.gd" % [r.resource_path, note]
+	if bank.drum_for(36).lane != "bass_drum_1" or bank.drum_for(42).lane != "closed_hi_hat" or bank.drum_for(81).lane != "open_triangle" \
+			or bank.drum_for(27).lane != "percussion":
+		return "drum lanes: %s %s %s %s" % [bank.drum_for(36), bank.drum_for(42), bank.drum_for(81), bank.drum_for(27)]
+	return ""
+
+
+## The drum map: every GM drum note 35-81 has its own recipe, named after its GM name, audible and
+## under full scale; the hats, whistles, guiros, cuicas and triangles are choke groups, and a .mid's
+## closed or pedal hat stops the open hat ringing before it.
+func test_bank_drum_map() -> String:
+	var bank := AKGeneralMidi.default_bank()
+	var seen := {}
+	for note in range(35, 82):
+		var d := bank.drum_for(note)
+		if seen.has(String(d.recipe)) or seen.has(String(d.lane)):
+			return "note %d shares %s" % [note, d]
+		seen[String(d.recipe)] = true
+		seen[String(d.lane)] = true
+		if String(d.lane) != AKGeneralMidi.drum_name(note).to_lower().replace(" ", "_").replace("-", "_"):
+			return "note %d lane %s" % [note, d.lane]
+		var buf := AK.render(load(String(d.recipe)) as AKRecipe, 1.0)
+		if is_nan(buf.peak()) or buf.peak() < 0.05 or buf.peak() > 0.9:
+			return "%s peaks %.3f" % [d.lane, buf.peak()]
+	for g in [[42, 44, 46], [71, 72], [73, 74], [78, 79], [80, 81]]:
+		for note: int in g:
+			if String(bank.drum_for(note).get("choke", "")) != String(bank.drum_for(g[0]).get("choke", "")) or String(bank.drum_for(note).get("choke", "")) == "":
+				return "note %d should choke with %d" % [note, g[0]]
+	if bank.drum_for(36).has("choke") or bank.drum_for(49).has("choke"):
+		return "kick and crash take no choke group"
+	# Open hat at beat 0, closed hat at 0.5, open at 1, pedal at 2; a kick at 0 (ignores the hats).
+	var m := AKMidiFile.new()
+	m.ppq = 96
+	var evs := []
+	for h in [[0, 46], [0, 36], [48, 42], [96, 46], [192, 44]]:
+		evs.append({tick = h[0], type = "note_on", ch = 9, key = h[1], vel = 100})
+		evs.append({tick = h[0] + 12, type = "note_off", ch = 9, key = h[1], vel = 0})
+	evs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.tick < b.tick)
+	evs.append({tick = 384, type = "end"})
+	m.tracks = [{name = "drums", events = evs}]
+	var song := AKMidi.to_song(m)
+	var lanes := {}
+	for l: Dictionary in song.sections[0].patterns[0].lanes:
+		lanes[l.name] = l
+	var open: Array = lanes["drums.open_hi_hat"].events
+	if open.size() != 2 or open[0].size() < 5 or absf(float(open[0][4]) - 0.5) > 1e-6 or absf(float(open[1][4]) - 1.0) > 1e-6:
+		return "open hat cuts: %s" % [open]
+	if (lanes["drums.bass_drum_1"].events[0] as Array).size() > 4 or String(lanes["drums.open_hi_hat"].get("choke", "")) != "hats":
+		return "kick %s, open hat lane %s" % [lanes["drums.bass_drum_1"].events, lanes["drums.open_hi_hat"]]
+	# Rendered: the open hat stops at the closed hat (0.25 s at 120 bpm), where alone it rings on.
+	var res: Dictionary = song.render(true)
+	var oh: AKBuffer = res.stems["music.drums.open_hi_hat"]
+	var sr := oh.sample_rate
+	var e_before := 0.0
+	var e_after := 0.0
+	for i in range(int(0.05 * sr), int(0.24 * sr)):
+		e_before += oh.l[i] * oh.l[i]
+	for i in range(int(0.33 * sr), int(0.48 * sr)):
+		e_after += oh.l[i] * oh.l[i]
+	var alone := AK.render(load(String(bank.drum_for(46).recipe)) as AKRecipe, 1.0)
+	var e_alone := 0.0
+	for i in range(int(0.33 * sr), mini(alone.frames(), int(0.48 * sr))):
+		e_alone += alone.l[i] * alone.l[i]
+	if e_after > 1e-4 * e_before or e_alone < 0.05 * e_before:
+		return "open hat after the closed hat: %.2e (before %.2e, unchoked %.2e)" % [e_after, e_before, e_alone]
 	return ""
 
 
@@ -288,7 +349,7 @@ func test_bank_is_complete_and_fresh() -> String:
 ## -6 dBFS (plus its balance trim): docs/plans/gm-bank.md.
 func test_bank_programs_play_at_level() -> String:
 	var bad: Array[String] = []
-	for n in AKGeneralMidi.REBUILT:
+	for n in 128:
 		var p := AKGeneralMidi.program_patch(n)
 		var want := 0.5 * db_to_linear(float(AKGeneralMidi.BALANCE_DB.get(n, 0.0)))
 		var pk := AKSynth.render_note(p, 60, 1.0, 1.5).peak()
@@ -307,7 +368,7 @@ func test_bank_programs_play_at_level() -> String:
 ## the bank with every part audible.
 func test_bank_balance() -> String:
 	var loud := {}
-	for n in AKGeneralMidi.REBUILT:
+	for n in 128:
 		var p := AKGeneralMidi.program_patch(n)
 		var notes := []
 		if p.category in ["pad", "strings", "organ", "fx", "brass"]:
@@ -341,6 +402,41 @@ func test_bank_balance() -> String:
 		for k in parts:
 			if float(parts[k]) < top - 10.0:
 				bad.append("%s: %s at %.1f LUFS, the loudest part %.1f" % [f, k, parts[k], top])
+	return "" if bad.is_empty() else "; ".join(bad)
+
+
+## Batch 2's key-up layers (a piano's damper, a harpsichord's jack, fret noise ...): every rebuilt
+## program's oscillator that follows a key-up envelope is silent while the key is down and heard
+## after the key-up.
+func test_bank_key_up_layers() -> String:
+	var bad: Array[String] = []
+	var found := 0
+	for n in 128:
+		var p := AKGeneralMidi.program_patch(n)
+		var envs := [p.amp_env, p.env2, p.env3]
+		envs.append_array(p.envelopes)
+		for i in p.oscillators.size():
+			var le := int(p.oscillators[i].get("level_env", 0))
+			if le < 1 or le > envs.size() or String((envs[le - 1] as Dictionary).get("trigger", "")) != "release":
+				continue
+			found += 1
+			var q: AKPatch = p.duplicate(true)
+			q.oscillators[i].level = 0.0
+			var a := AKSynth.render_note(p, 60, 0.8, 0.5, 0.9)
+			var b := AKSynth.render_note(q, 60, 0.8, 0.5, 0.9)
+			var before := 0.0
+			var after := 0.0
+			var cut := int(0.5 * a.sample_rate)
+			for s in a.l.size():
+				var d := absf(a.l[s] - b.l[s])
+				if s < cut:
+					before = maxf(before, d)
+				else:
+					after = maxf(after, d)
+			if before > 1e-6 or after < 2e-3:
+				bad.append("%d %s osc %d: %.6f before the key-up, %.4f after" % [n, AKGeneralMidi.program_name(n), i + 1, before, after])
+	if found < 3:
+		bad.append("only %d key-up layers" % found)
 	return "" if bad.is_empty() else "; ".join(bad)
 
 
@@ -456,12 +552,13 @@ func _router_checks(r: AKMidiRouter) -> String:
 	s.render_offline(SR)
 	if s.voice_count() != 0:
 		return "all notes off (CC 123)"
-	# Program change picks the bank's family patch.
+	# Program change picks the bank's patch for the program.
 	r.follow_program_changes = true
 	r.handle(_midi(MIDI_MESSAGE_PROGRAM_CHANGE, 0, {instrument = 33}))
 	var now: AKPatch = s.get(&"patch")
-	if now == null or not now.resource_path.ends_with("gm_bass.tres"):
-		return "program 33 should load the bass family (%s)" % (now.resource_path if now else "none")
+	var want := String(AKGeneralMidi.default_bank().patch_ref_for(33))
+	if now == null or now.resource_path != want:
+		return "program 33 should load %s (%s)" % [want, now.resource_path if now else "none"]
 	return ""
 
 
