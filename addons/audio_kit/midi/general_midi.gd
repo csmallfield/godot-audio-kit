@@ -220,7 +220,7 @@ static func _tom(hz: float, decay_s: float, floor := false) -> AKRecipe:
 
 ## Levels so one C4 note (velocity 1, held 1.5 s) of each program patch peaks near -6 dBFS
 ## (measured by tools/measure_levels.gd; BALANCE_DB is added on top).
-const PROGRAM_TRIM_DB := {0: -6.2, 1: -8.0, 2: -6.5, 3: -10.0, 4: -9.0, 5: -5.3, 6: -3.0, 7: -19.3, 8: -8.2, 9: -11.8,
+const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: -9.0, 5: -5.3, 6: -3.0, 7: -19.3, 8: -8.2, 9: -11.8,
 	10: -8.1, 11: -7.5, 12: -8.2, 13: -8.1, 14: -13.9, 15: 2.7, 16: -3.3, 17: -5.1, 18: -9.3, 19: -2.2,
 	20: -11.7, 21: -13.3, 22: -9.5, 23: -13.4, 24: 0.0, 25: -1.6, 26: 2.0, 27: -0.7, 28: -4.0, 29: 0.0,
 	30: 0.0, 31: -3.1, 32: 1.4, 33: -0.8, 34: -2.1, 35: -0.2, 36: -4.2, 37: -4.4, 38: -5.2, 39: -12.3,
@@ -240,7 +240,7 @@ const PROGRAM_TRIM_DB := {0: -6.2, 1: -8.0, 2: -6.5, 3: -10.0, 4: -9.0, 5: -5.3,
 ## brought toward -11 LUFS, by -6 to +2 dB (tests/test_midi.gd test_bank_balance); the synth basses
 ## +3.5 (loudness weighting under-reads bass; against the keys in tests/midi/groove_meter_pedal.mid).
 ## Reeds and formant voices, loud for their peak, come down; thin strings come up a little.
-const BALANCE_DB := {0: 1.0, 1: 2.0, 2: 3.5, 3: 3.5, 4: 2.0, 5: 2.0, 6: 4.0, 7: 4.0, 8: 1.0, 12: 2.0, 13: 3.0, 15: 2.5,
+const BALANCE_DB := {0: -0.8, 1: 0.0, 2: 1.2, 3: 2.2, 4: 2.0, 5: 2.0, 6: 4.0, 7: 4.0, 8: 1.0, 12: 2.0, 13: 3.0, 15: 2.5,
 	16: -2.0, 17: -3.0, 18: -1.5, 19: -2.5, 20: -4.0, 21: -3.5, 22: -6.0, 23: -2.5, 24: 1.0, 25: 3.0,
 	26: 3.0, 27: 3.0, 28: 5.0, 29: -3.0, 30: -1.0, 31: -1.0, 32: 3.5, 33: 5.0, 34: 5.0, 35: 5.0,
 	36: 5.0, 37: 3.5, 38: 3.5, 39: 3.5, 42: -2.5, 43: -2.0, 44: 3.0, 45: 5.0, 46: 2.0, 47: 1.0,
@@ -1018,25 +1018,49 @@ static func _piano(program: int) -> AKPatch:
 		7: return _clavinet()
 	var o: Dictionary
 	match program:
-		0: o = {stretch = 0.0004, hard = 0.7, cents = 1.2, lvl2 = 0.45, cutoff = 1600.0, vel = 2.2, decay = 14.0, res_mix = 0.3, room = 0.14}
-		1: o = {stretch = 0.0005, hard = 0.9, cents = 1.6, lvl2 = 0.45, cutoff = 2600.0, vel = 1.8, decay = 11.0, res_mix = 0.22, room = 0.1, bright = true}
-		2: o = {stretch = 0.0016, hard = 0.85, cents = 2.5, lvl2 = 0.4, cutoff = 2400.0, vel = 1.6, decay = 7.0, res_mix = 0.0, room = 0.08, electric = true}
-		3: o = {stretch = 0.0005, hard = 0.85, cents = 13.0, lvl2 = 0.85, cutoff = 2400.0, vel = 1.6, decay = 8.0, res_mix = 0.15, room = 0.12, honky = true}
-	var B := float(o.stretch)
-	var hard := float(o.hard)
-	var np := 16 if o.has("electric") else 24
+		0: o = {cents = 0.3, lvl2 = 0.45, cutoff = 4000.0, vel = 0.8, decay = 14.0, res_mix = 0.3, room = 0.14}
+		1: o = {cents = 0.4, lvl2 = 0.45, cutoff = 6000.0, vel = 0.8, decay = 11.0, res_mix = 0.22, room = 0.1, bright = true, bright_db = 2.5}
+		2: o = {cents = 0.8, lvl2 = 0.4, cutoff = 5000.0, vel = 0.8, decay = 7.0, res_mix = 0.0, room = 0.08, electric = true, stiff = 4.0, bright_db = 1.5,
+			kl_adj = [[21, 1.0], [36, 1.0], [43, 1.5], [48, 0.5], [55, 1.5], [60, -1.2], [67, 0.0], [72, -0.6], [84, -2.6], [96, -2.0], [108, 0.4]]}
+		3: o = {cents = 13.0, lvl2 = 0.85, cutoff = 5000.0, vel = 0.8, decay = 8.0, res_mix = 0.15, room = 0.12, honky = true, bright_db = 1.0}
+	# Inharmonicity, spectral slope and tuning by key, measured on a sampled grand (tools/gm_ref on
+	# Open Samples' Yamaha Grand: the readings only, nothing of the recording is used): B rises
+	# about 150 times from the bass to the top; the treble is nearly a pure fundamental; a harder
+	# strike lifts the slope by about 7 dB per octave; the octaves stretch. Short strings (the
+	# electric grand) are stiffer by `stiff`.
+	var stiff := float(o.get("stiff", 1.0))
+	var skeys := []
+	for kb: Array in [[21, 0.00006], [39, 0.00006], [45, 0.00009], [51, 0.00014], [57, 0.00025], [63, 0.0005], [69, 0.0007],
+			[75, 0.0013], [81, 0.0021], [87, 0.0042], [93, 0.0083], [108, 0.012]]:
+		skeys.append([kb[0], float(kb[1]) * stiff])
+	var bright := float(o.get("bright_db", 0.0))   # dB per octave added (a harder voicing)
+	var tkeys := []
+	for kt: Array in [[21, -2.5], [34, -2.7], [42, -6.0], [54, -7.5], [63, -11.0], [69, -15.0], [78, -22.0], [96, -25.0], [108, -40.0]]:
+		# A brighter voicing lifts the middle and top; the bass, already rich, stays.
+		tkeys.append([kt[0], float(kt[1]) + bright * clampf((float(kt[0]) - 36.0) / 24.0, 0.0, 1.0)])
+	# How much darker a soft strike is (dB/oct at velocity 0): most in the middle, little at the top.
+	var tv := [[21, 4.0], [33, 6.5], [40, 7.0], [45, 12.5], [57, 12.5], [63, 10.5], [69, 6.0], [78, 3.0], [108, 2.0]]
+	# Where the hammers strike (a fraction of the string): about 1/8.5 in the bass, nearer the end at
+	# the top; the partials with a node there are hardly excited. With the fixed jitter in level and
+	# decay, the partials stop sounding like one rigid pulse (heard as "springy" on low notes).
+	var strike := [[21, 1.0 / 8.5], [60, 1.0 / 9.0], [84, 1.0 / 12.0], [108, 1.0 / 16.0]]
+	var np := 20 if o.has("electric") else 32
 	var oscs := [
-		{shape = "partials", partials = np, rolloff = 1.0, stretch = B, hardness = hard, decay_s = 9.0, damping = 0.85, level = 0.6, drift = 0.0,
-			cents = -float(o.cents) * 0.5 if o.has("honky") else 0.0},
-		{shape = "partials", partials = np / 2, rolloff = 1.05, stretch = B, hardness = hard, decay_s = 6.0, damping = 1.0, level = float(o.lvl2), drift = 0.0,
+		{shape = "partials", partials = np, rolloff = 0.0, stretch_keys = skeys, tilt_keys = tkeys, tilt_velocity = tv, phase_spread = 1.0, strike_keys = strike, level_jitter_db = 4.0, decay_jitter = 0.4,
+			decay_s = 9.0, damping = 0.4, level = 0.6, drift = 0.0, cents = -float(o.cents) * 0.5 if o.has("honky") else 0.0},
+		# The note's other strings, a little apart in tune: they beat, and part the decay in two.
+		{shape = "partials", partials = np / 2, rolloff = 0.0, stretch_keys = skeys, tilt_keys = tkeys, tilt_velocity = tv, phase_spread = 1.0, strike_keys = strike, level_jitter_db = 4.0, decay_jitter = 0.4,
+			decay_s = 6.0, damping = 0.5, level = float(o.lvl2), drift = 0.0,
 			cents = float(o.cents) * (0.5 if o.has("honky") else 1.0)},
-		# Bass strings' upper harmonics, where 24 partials of a low note stop short: a saw fading with the
+		# Bass strings' upper harmonics, where 32 partials of a low note stop short: a saw fading with the
 		# note, only below C3.
-		{shape = "saw", level = 0.18, level_env = 4, drift = 0.0,
+		{shape = "saw", level = 0.04, level_env = 4, drift = 0.0, velocity_sens = 1.0,
 			key_scaling = {break_key = 48, left_db_oct = 0.0, right_db_oct = -30.0, left_curve = "lin", right_curve = "lin"}},
-		# The hammer: a knock of felt on wood, louder and brighter with velocity.
+		# The hammer: a knock of felt on wood, louder and brighter with velocity; softer down the bass
+		# (6 dB an octave under C4), where on a low note it stood apart as a brief buzz.
 		_layer(_rcp(&"click", {mode = "band", freq_hz = 2200.0 if not o.has("bright") else 3200.0, q = 0.8, decay_s = 0.005, body_hz = 140.0, body = 0.5}),
-			0.22, 0.35, {velocity_sens = 1.0}),
+			0.22, 0.35, {velocity_sens = 1.0,
+				key_scaling = {break_key = 60, left_db_oct = -6.0, right_db_oct = 0.0, left_curve = "lin", right_curve = "lin"}}),
 		# The damper falling back on the strings at the key-up.
 		_layer(_rcp(&"click", {mode = "low", freq_hz = 700.0, q = 0.7, attack_s = 0.002, decay_s = 0.02, body_hz = 90.0, body = 0.4}),
 			0.06, 0.2, {level_env = 5}),
@@ -1050,12 +1074,22 @@ static func _piano(program: int) -> AKPatch:
 	# Brightness decaying after the strike; the bass buzz's envelope; the key-up envelope.
 	p.env2 = {attack_s = 0.0, decay_s = 0.5, sustain = 0.25, release_s = 0.3, curve = "exp"}
 	p.envelopes = [{attack_s = 0.0, decay_s = 1.2, sustain = 0.0, release_s = 0.15, curve = "exp"}, _keyup(0.03)]
-	p.mods = [{source = "velocity", dest = "cutoff", amount = float(o.vel)}, {source = "key", dest = "cutoff", amount = 0.75},
-		{source = "env2", dest = "cutoff", amount = 1.4}, {source = "env2", via = "velocity", dest = "cutoff", amount = 0.8},
+	# The slope now carries brightness by key and velocity; the low-pass only darkens the note as it
+	# rings (the high partials die first) and on the mod wheel (a soft pedal).
+	p.mods = [{source = "velocity", dest = "cutoff", amount = float(o.vel)}, {source = "key", dest = "cutoff", amount = 0.3},
+		{source = "env2", dest = "cutoff", amount = 0.35}, {source = "env2", via = "velocity", dest = "cutoff", amount = 0.25},
 		{source = "mod_wheel", dest = "cutoff", amount = -1.2}]
+	# Stretched octaves (Railsback): flat in the bass, sharp at the top.
+	p.tune_keys = [[21, -8.0], [33, -5.0], [45, -3.0], [57, -1.0], [69, 0.0], [81, 3.0], [93, 10.0], [99, 18.0], [108, 32.0]]
 	p.velocity_sens = 0.8
 	p.velocity_curve = 1.4
-	p.key_levels = [[21, 2.0], [48, 0.0], [84, -2.0], [108, -5.0]]
+	# Measured (tools/gm_ref loudness at velocity 0.66) to hold the keyboard within about 1 LU of a
+	# gentle slope: 1 LU up in the bass, 1 down at the top.
+	# The bass 0.5 dB under that: its full-velocity peaks run a little hot for their loudness.
+	p.key_levels = [[21, -2.9], [33, -3.1], [39, -2.0], [45, -2.3], [51, -1.5], [57, -0.8], [63, -0.5], [69, -2.3], [75, -1.2],
+		[81, 0.3], [87, -0.5], [93, -3.1], [99, -2.8], [108, -1.7]]
+	if o.has("kl_adj"):
+		p.key_levels = _add_key_levels(p.key_levels, o.kl_adj)
 	p.polyphony = 24
 	var fx: Array[Dictionary] = []
 	if o.has("electric"):
@@ -1077,6 +1111,25 @@ static func _piano(program: int) -> AKPatch:
 	p.effects = fx
 	p.category = "keys"
 	return p
+
+
+## Two key_levels curves added: dB by key at every point of either.
+static func _add_key_levels(a: Array, b: Array) -> Array:
+	var fa := PackedFloat64Array()
+	var fb := PackedFloat64Array()
+	var keys := {}
+	for kv: Array in a:
+		fa.append_array([float(kv[0]), float(kv[1])])
+		keys[float(kv[0])] = true
+	for kv: Array in b:
+		fb.append_array([float(kv[0]), float(kv[1])])
+		keys[float(kv[0])] = true
+	var ks := keys.keys()
+	ks.sort()
+	var out := []
+	for k: float in ks:
+		out.append([k, snappedf(AKSynthCore.key_lerp(fa, k) + AKSynthCore.key_lerp(fb, k), 0.01)])
+	return out
 
 
 ## Harpsichord: a quill's burst (a bright saw and noise for a few ms) into a comb tuned to the note,

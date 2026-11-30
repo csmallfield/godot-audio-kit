@@ -34,26 +34,36 @@ script = ExtResource("2_iic36")
 category = "keys"
 oscillators = Array[Dictionary]([{
 &"cents": -6.5,
-&"damping": 0.85,
+&"damping": 0.4,
+&"decay_jitter": 0.4,
 &"decay_s": 9.0,
 &"drift": 0.0,
-&"hardness": 0.85,
 &"level": 0.6,
-&"partials": 24,
-&"rolloff": 1.0,
+&"level_jitter_db": 4.0,
+&"partials": 32,
+&"phase_spread": 1.0,
+&"rolloff": 0.0,
 &"shape": "partials",
-&"stretch": 0.0005
+&"stretch_keys": [[21, 6e-05], [39, 6e-05], [45, 9e-05], [51, 0.00014], [57, 0.00025], [63, 0.0005], [69, 0.0007], [75, 0.0013], [81, 0.0021], [87, 0.0042], [93, 0.0083], [108, 0.012]],
+&"strike_keys": [[21, 0.11764705882352941], [60, 0.1111111111111111], [84, 0.08333333333333333], [108, 0.0625]],
+&"tilt_keys": [[21, -2.5], [34, -2.7], [42, -5.75], [54, -6.75], [63, -10.0], [69, -14.0], [78, -21.0], [96, -24.0], [108, -39.0]],
+&"tilt_velocity": [[21, 4.0], [33, 6.5], [40, 7.0], [45, 12.5], [57, 12.5], [63, 10.5], [69, 6.0], [78, 3.0], [108, 2.0]]
 }, {
 &"cents": 6.5,
-&"damping": 1.0,
+&"damping": 0.5,
+&"decay_jitter": 0.4,
 &"decay_s": 6.0,
 &"drift": 0.0,
-&"hardness": 0.85,
 &"level": 0.85,
-&"partials": 12,
-&"rolloff": 1.05,
+&"level_jitter_db": 4.0,
+&"partials": 16,
+&"phase_spread": 1.0,
+&"rolloff": 0.0,
 &"shape": "partials",
-&"stretch": 0.0005
+&"stretch_keys": [[21, 6e-05], [39, 6e-05], [45, 9e-05], [51, 0.00014], [57, 0.00025], [63, 0.0005], [69, 0.0007], [75, 0.0013], [81, 0.0021], [87, 0.0042], [93, 0.0083], [108, 0.012]],
+&"strike_keys": [[21, 0.11764705882352941], [60, 0.1111111111111111], [84, 0.08333333333333333], [108, 0.0625]],
+&"tilt_keys": [[21, -2.5], [34, -2.7], [42, -5.75], [54, -6.75], [63, -10.0], [69, -14.0], [78, -21.0], [96, -24.0], [108, -39.0]],
+&"tilt_velocity": [[21, 4.0], [33, 6.5], [40, 7.0], [45, 12.5], [57, 12.5], [63, 10.5], [69, 6.0], [78, 3.0], [108, 2.0]]
 }, {
 &"drift": 0.0,
 &"key_scaling": {
@@ -63,12 +73,20 @@ oscillators = Array[Dictionary]([{
 &"right_curve": "lin",
 &"right_db_oct": -30.0
 },
-&"level": 0.18,
+&"level": 0.04,
 &"level_env": 4,
-&"shape": "saw"
+&"shape": "saw",
+&"velocity_sens": 1.0
 }, {
 &"drift": 0.0,
 &"filter": "none",
+&"key_scaling": {
+&"break_key": 60,
+&"left_curve": "lin",
+&"left_db_oct": -6.0,
+&"right_curve": "lin",
+&"right_db_oct": 0.0
+},
 &"level": 0.22,
 &"sample": SubResource("Resource_2sxhw"),
 &"shape": "sample",
@@ -84,7 +102,7 @@ oscillators = Array[Dictionary]([{
 &"track": 0.2
 }])
 filter = {
-&"cutoff_hz": 2400.0,
+&"cutoff_hz": 5000.0,
 &"q": 0.55,
 &"type": "lowpass"
 }
@@ -127,19 +145,19 @@ envelopes = Array[Dictionary]([{
 &"trigger": "release"
 }])
 mods = Array[Dictionary]([{
-&"amount": 1.6,
+&"amount": 0.8,
 &"dest": "cutoff",
 &"source": "velocity"
 }, {
-&"amount": 0.75,
+&"amount": 0.3,
 &"dest": "cutoff",
 &"source": "key"
 }, {
-&"amount": 1.4,
+&"amount": 0.35,
 &"dest": "cutoff",
 &"source": "env2"
 }, {
-&"amount": 0.8,
+&"amount": 0.25,
 &"dest": "cutoff",
 &"source": "env2",
 &"via": "velocity"
@@ -151,8 +169,9 @@ mods = Array[Dictionary]([{
 polyphony = 24
 velocity_sens = 0.8
 velocity_curve = 1.4
-key_levels = [[21, 2.0], [48, 0.0], [84, -2.0], [108, -5.0]]
-gain_db = -6.5
+key_levels = [[21, -2.9], [33, -3.1], [39, -2.0], [45, -2.3], [51, -1.5], [57, -0.8], [63, -0.5], [69, -2.3], [75, -1.2], [81, 0.3], [87, -0.5], [93, -3.1], [99, -2.8], [108, -1.7]]
+tune_keys = [[21, -8.0], [33, -5.0], [45, -3.0], [57, -1.0], [69, 0.0], [81, 3.0], [93, 10.0], [99, 18.0], [108, 32.0]]
+gain_db = 4.5
 seed = 3
 effects = Array[Dictionary]([{
 &"freq1_hz": 110.0,

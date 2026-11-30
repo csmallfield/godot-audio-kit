@@ -108,6 +108,27 @@ The Yamaha samples are each normalised to −3.2 dBFS, so they say nothing about
 
 **Built** (branch `gm-v2`): `stretch_keys`, `tilt_keys` and `tilt_velocity` on `partials` and `modal` oscillators (`_Voice.partials_note` / `SynthVoice::partials_note`, at each note and mono retrigger), and the patch's `tune_keys` (added to the pitch each control step, following glides); documented in `docs/synth.md`; `test_partials_per_note_and_tuning` checks each and native against GDScript.
 
+Added while building program 0: `tilt_velocity` also takes key points (velocity brightens the middle most: about 12 dB/oct there, 4 in the low bass, 2 at the top), `phase_spread` (scattered start phases: aligned partials made the bass peak 5-10 dB over C4 at the same loudness and clip). First built with Schroeder phases (π k(k − 1)/N, the lowest peak), which Chris heard as "springy, a muffled sound through a slinky" on low notes, worst on program 0 (32 partials), least on the electric grand (20): those phases sweep through each period, a chirp that nearly harmonic bass notes keep ringing. Now a fixed hash per partial number (crest at the bass's slope 7.2 dB, against 8.1 Schroeder and 13.3 aligned), the same phase for partial n in every bank, so the `phase_n` added for doubling banks went again.
+
+**Measuring correction.** The first slope readings took each partial's peak in the first 0.3 s, which on the GAK side was the hammer's knock (twice the fundamental's level) and on the Yamaha side the strike noise. `measure.py` now reads partials at 60-100 ms; the Yamaha's slopes are steeper than first reported (A2: −18.2 soft, −7.3 hard dB/oct).
+
+### Acoustic pianos (0-3): rebuilt
+
+| | Before | Now |
+| --- | --- | --- |
+| Program 0 against the Yamaha (keys up to D#5, all velocities): mean slope error | 5.4 dB/oct | 1.1 dB/oct |
+| Mean brightness (50 ms centroid) error, keys up to A6 | 0.56 octave | 0.34 octave (the top octave reads high: the recordings' treble is mostly noise and room) |
+| B | 0.0004 everywhere | the measured curve; reads back within the measurement's scatter |
+| Upper partials' early decay, A3–D#4 | −36 to −45 dB/s (against −10 to −19) | −14 to −17 |
+| Loudness across the keys at velocity 0.66 (A0–C8) | 14 LU spread | 0: within ±1.5 LU; 1–3: within ±2.5 |
+| C4 at velocity 0.66, programs 0–3 | (not matched) | −19.2, −20.7, −19.8, −20.4 LUFS |
+| Full-velocity peak, bass | (clipped after the first rebuild) | −2 to −5 dBFS |
+| CPU per voice | 0.8% | 1.1–1.25% (32 + 16 partials) |
+
+Model (`_piano` in `general_midi.gd`): two banks of partials (32 and 16, flat rolloff) with the measured `stretch_keys`, `tilt_keys` and per-key `tilt_velocity`, scattered start phases, 0.3 cent apart (more apart made the upper partials' beating read as a fast decay); a faint saw below C3, brought by velocity; the low-pass only for the ringing darkening and the mod wheel; `tune_keys` (−8 cents at A0 to +32 at C8); key levels fitted to the loudness map. Bright: +2.5 dB/oct from the middle up (not the bass); electric grand: B × 4, 20 + 10 partials, its own key-level fit; honky-tonk: the banks 13 cents apart. Demos: `out/gm_v2/pianos/` (and `pianos_before/`). In the demo phrase the old pianos read 3-4 LU louder and the old honky-tonk peaked past +6 dBFS.
+
+**The "springy" low notes, found by listening.** Scattered phases helped but didn't cure it. Rendering E1 with one suspect removed per file: aligned phases worst; no stretch, one string bank, or strings alone (no saw, hammer, effects) no better. So the partials themselves: all 32 following one smooth rule (one slope, one decay law, no gaps) sound like one rigid pulse, where the Yamaha's low partials are uneven (A1: 0, −13.6, −9, −7.8, −5.9, −14.7, −20, −16.7, −29 dB). Explicit lists for E1 with the hammer's strike-position notches (1/8.5) and a fixed ±4 dB level and ±40% decay irregularity: Chris picked both together as the nicest so far. Built: `strike_keys` (per note; only the notches above the first antinode, since the measured slope already holds the rise below it: applying all of it took the fundamental down 9-14 dB in the middle and top and the treble 13 LU down) and `level_jitter_db`, `decay_jitter` (at compile, a hash of the partial's number). The pianos strike at 1/8.5 in the bass to 1/16 at the top, jitter ±4 dB and ±40%; slope error against the Yamaha 1.47 dB/oct (the notches sit in the measured range). Then a brief buzz at the start of the low E1: the hammer knock (a 2.2 kHz click starting at once, broadband at any transposition) stood apart where the strings stop at 1.3 kHz; tracking the key closer didn't help (−41.7 against −41.2 dB above 1.5 kHz in the first 10 ms); the knock now falls 6 dB an octave under C4 (−49.4 dB, as without it). Chris: "these pianos are settled".
+
 Dropped from the earlier list: a two-stage decay per partial (the low partials already match; the upper ones need less `damping`, a setting). Sympathetic resonance with the pedal stays a later listening item: these samples have no pedal to measure.
 
 ## Prefix: done

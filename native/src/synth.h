@@ -241,7 +241,8 @@ struct SynthPatch {
 	std::vector<double> tune_kv;
 	// Partials set per note, per oscillator (AKPatch._compile_partials): B by key, slope by key
 	// (key, value ... sorted), how far velocity lifts the slope (dB/oct), and whether any is set.
-	std::vector<double> pstr[MAX_OSC], ptilt[MAX_OSC];
+	std::vector<double> pstr[MAX_OSC], ptilt[MAX_OSC], ptvk[MAX_OSC], pstk[MAX_OSC];
+	std::vector<double> pph[MAX_OSC];  // partials' start phases (phase_spread), per mode of the oscillator
 	double ptv[MAX_OSC] = {};
 	bool pnote[MAX_OSC] = {};
 	double tempo_bpm = 120.0;

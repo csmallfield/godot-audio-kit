@@ -82,6 +82,12 @@ ak::SynthPatch godot::synth_patch_from(const Dictionary &d) {
 		PackedFloat64Array pt = o.get("ptilt", PackedFloat64Array());
 		p.pstr[i].assign(ps.ptr(), ps.ptr() + ps.size());
 		p.ptilt[i].assign(pt.ptr(), pt.ptr() + pt.size());
+		PackedFloat64Array pv = o.get("ptvk", PackedFloat64Array());
+		p.ptvk[i].assign(pv.ptr(), pv.ptr() + pv.size());
+		PackedFloat64Array pk = o.get("pstk", PackedFloat64Array());
+		p.pstk[i].assign(pk.ptr(), pk.ptr() + pk.size());
+		PackedFloat64Array pp = o.get("pph", PackedFloat64Array());
+		p.pph[i].assign(pp.ptr(), pp.ptr() + pp.size());
 		p.ptv[i] = num(o, "ptv", 0.0);
 		p.pnote[i] = (bool)o.get("pnote", false);
 		x.gsrc = (int)num(o, "gsrc", 0);

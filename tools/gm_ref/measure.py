@@ -6,10 +6,11 @@
 
 For each note (one WAV, one key, one velocity) it finds:
 - the partials' frequencies and the inharmonicity B (least squares on f_n = n f0 sqrt(1 + B n^2));
-- each partial's level at the strike (relative to the strongest partial) and its decay, in two
+- each partial's peak and its level at 60-100 ms (past the hammer's knock), relative to the
+  strongest partial, and its decay, in two
   stages: early (0.05-0.5 s after its peak) and late (from 1.2 s to the end or the noise floor),
   in dB per second;
-- the strike's spectral slope (dB per octave over partials 1-16), the spectral centroid at 50 ms
+- the spectral slope just after the strike (dB per octave over partials 1-16, at 60-100 ms), the spectral centroid at 50 ms
   and 500 ms, the time the whole note takes to fall 20 and 40 dB;
 - the peak (dBFS) and loudness: the loudest 400 ms (momentary, BS.1770) and the first 1.5 s
   integrated (LUFS).
@@ -160,19 +161,23 @@ def measure(path, max_n):
         j = int(np.argmax(pdb[: int(0.3 * fr)]))
         tp = j / fr
         floor = np.max(pdb) - 60
-        parts.append({"n": n, "hz": round(f, 2), "peak_db": float(pdb[j]), "t_peak_s": round(tp, 3),
+        lv = float(20 * np.log10(np.mean(e[int(0.06 * fr): int(0.1 * fr)]) + 1e-12))
+        parts.append({"n": n, "hz": round(f, 2), "peak_db": float(pdb[j]), "level_db": lv, "t_peak_s": round(tp, 3),
                       "early_db_s": fit_rate(pdb, fr, tp + 0.05, tp + 0.5, floor),
                       "late_db_s": fit_rate(pdb, fr, 1.2, dur - 0.2, floor)})
     if parts:
         top = max(p["peak_db"] for p in parts)
+        topl = max(p["level_db"] for p in parts)
         for p in parts:
             p["peak_db"] = round(p["peak_db"] - top, 2)
+            p["level_db"] = round(p["level_db"] - topl, 2)
             for k in ("early_db_s", "late_db_s"):
                 if p[k] is not None:
                     p[k] = round(p[k], 2)
         low = [p for p in parts if p["n"] <= 16]
         if len(low) >= 4:
-            res["slope_db_oct"] = round(float(np.polyfit(np.log2([p["n"] for p in low]), [p["peak_db"] for p in low], 1)[0]), 2)
+            # The slope of the string's partials just after the strike (60-100 ms), past the hammer's knock.
+            res["slope_db_oct"] = round(float(np.polyfit(np.log2([p["n"] for p in low]), [p["level_db"] for p in low], 1)[0]), 2)
     res["partials"] = parts
     return res
 

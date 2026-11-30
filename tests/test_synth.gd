@@ -2887,7 +2887,9 @@ func test_partials_and_modal() -> String:
 
 ## Partials set per note: `stretch_keys` gives B by key (a piano's inharmonicity rises up the
 ## keyboard), `tilt_keys` and `tilt_velocity` tilt the levels in dB per octave (a harder hammer,
-## brighter); `tune_keys` stretches the tuning by key. Native and GDScript agree.
+## brighter); `strike_keys` notches the partials with a node at the strike point; `level_jitter_db`
+## and `decay_jitter` make them uneven; `phase_spread` spreads the start phases (a lower peak);
+## `tune_keys` stretches the tuning by key. Native and GDScript agree.
 func test_partials_per_note_and_tuning() -> String:
 	var p := AKPatch.new()
 	p.amp_env = {attack_s = 0.0, decay_s = 1.0, sustain = 1.0, release_s = 0.01}
@@ -2922,6 +2924,14 @@ func test_partials_per_note_and_tuning() -> String:
 	var bt := _held(p, 45, 0.4)
 	if absf(_mag(bt.l, a, z, 220.0) / _mag(bt.l, a, z, 110.0) - 0.5) > 0.03:
 		return "tilt_keys -6.02 at key 45 should halve the 2nd partial"
+	# tilt_velocity by key: 12.04 at key 45 (from 0 at key 33 to 24.08 at key 57): at velocity 0.5,
+	# -6.02 dB/oct, the 2nd partial halved.
+	p.oscillators = [{shape = "partials", partials = [1.0, 2.0], normalize = false, tilt_velocity = [[57, 24.0824], [33, 0.0]]}]
+	for gd in [false, true]:
+		var ev := AKSynth.events_for([{time_s = 0.0, note = 45, velocity = 0.5, length_s = 0.4}])
+		var b := AKSynth.render_events(p.compile(), ev, roundi(0.4 * SR), SR, gd or AKDsp.nat() == null)
+		if absf(_mag(b.l, a, z, 220.0) / _mag(b.l, a, z, 110.0) - 0.5) > 0.03:
+			return "tilt_velocity by key at velocity 0.5 should halve the 2nd partial at key 45 (gd %s)" % gd
 	# Tuning: +100 cents at key 72 plays C#5; +50 cents halfway (key 66).
 	var t := _tone(0.0)
 	t.oscillators = [{shape = "sine", level = 0.5}]
@@ -2934,10 +2944,46 @@ func test_partials_per_note_and_tuning() -> String:
 		var f := 440.0 * pow(2.0, (66.5 - 69.0) / 12.0)
 		if _mag(b.l, a, z, f) < 5.0 * _mag(b.l, a, z, 440.0 * pow(2.0, (66.0 - 69.0) / 12.0)):
 			return "tune_keys +50 cents at key 66 should sound at %.1f Hz (gd %s)" % [f, gd]
+	# strike_keys: struck at 1/4 at key 45, the 4th partial (a node there) falls to 0.03; the 1st and
+	# 2nd (up to the first antinode) keep their levels.
+	p.oscillators = [{shape = "partials", partials = [1.0, 2.0, 4.0], normalize = false, strike_keys = [[30, 0.25], [60, 0.25]]}]
+	for gd in [false, true]:
+		var bs := _held(p, 45, 0.4, gd)
+		var m1 := _mag(bs.l, a, z, 110.0)
+		if absf(_mag(bs.l, a, z, 220.0) / m1 - 1.0) > 0.03 or _mag(bs.l, a, z, 440.0) / m1 > 0.05:
+			return "strike at 1/4: the 2nd partial should stay, the 4th nearly vanish (gd %s)" % gd
+	# level_jitter_db: levels move within the bound and differ from each other; decay_jitter: decays too.
+	var q0 := AKPatch.new()
+	q0.oscillators = [{shape = "partials", partials = 8, rolloff = 0.0, normalize = false, decay_s = 2.0, level_jitter_db = 4.0, decay_jitter = 0.4}]
+	var md: PackedFloat64Array = q0.compile().modes
+	var lv := []
+	for k in 8:
+		lv.append(md[3 * k + 1])
+		if absf(linear_to_db(md[3 * k + 1])) > 4.001 or md[3 * k + 2] < 2.0 * 0.6 - 1e-9 or md[3 * k + 2] > 2.0 * 1.4 + 1e-9:
+			return "jitter out of bounds at partial %d: %.3f, %.3f s" % [k + 1, md[3 * k + 1], md[3 * k + 2]]
+	if lv.max() - lv.min() < 0.2:
+		return "level_jitter_db should make the partials' levels differ"
+	# phase_spread: 24 equal partials peak together at the strike; scattered phases bring the peak
+	# down by over 6 dB at the same level (the same partials, so the same RMS).
+	var q := AKPatch.new()
+	q.amp_env = {attack_s = 0.0, decay_s = 1.0, sustain = 1.0, release_s = 0.01}
+	q.velocity_sens = 0.0
+	q.filter = {type = "off"}
+	q.oscillators = [{shape = "partials", partials = 24, rolloff = 0.0}]
+	for gd in [false, true]:
+		var b0 := _held(q, 36, 0.3, gd)
+		q.oscillators = [{shape = "partials", partials = 24, rolloff = 0.0, phase_spread = 1.0}]
+		var b1 := _held(q, 36, 0.3, gd)
+		q.oscillators = [{shape = "partials", partials = 24, rolloff = 0.0}]
+		if absf(_rms_db(b0, 0.05, 0.25) - _rms_db(b1, 0.05, 0.25)) > 0.3:
+			return "phase_spread shouldn't change the level (gd %s)" % gd
+		if linear_to_db(b0.peak()) - linear_to_db(b1.peak()) < 6.0:
+			return "phase_spread 1 should take the peak down 6 dB or more: %.1f -> %.1f dB (gd %s)" % [linear_to_db(b0.peak()), linear_to_db(b1.peak()), gd]
 	# Parity: everything at once, poly with velocities, then mono retriggering.
 	p.oscillators = [{shape = "partials", partials = 16, rolloff = 0.8, decay_s = 2.0, damping = 0.6, level = 0.5,
-			stretch_keys = [[21, 0.00006], [60, 0.0004], [96, 0.006]], tilt_keys = [[21, -3.0], [96, -14.0]], tilt_velocity = 7.0},
-		{shape = "partials", partials = 8, stretch = 0.0003, level = 0.3}]
+			stretch_keys = [[21, 0.00006], [60, 0.0004], [96, 0.006]], tilt_keys = [[21, -3.0], [96, -14.0]], tilt_velocity = 7.0, phase_spread = 0.8,
+			strike_keys = [[21, 0.12], [96, 0.06]], level_jitter_db = 3.0, decay_jitter = 0.3},
+		{shape = "partials", partials = 8, stretch = 0.0003, level = 0.3, tilt_velocity = [[30, 4.0], [60, 12.0], [90, 1.0]]}]
 	p.tune_keys = [[21, -8.0], [60, 0.0], [108, 35.0]]
 	var notes := [{time_s = 0.0, note = 33, velocity = 0.3, length_s = 0.3}, {time_s = 0.1, note = 64, velocity = 0.9, length_s = 0.3},
 		{time_s = 0.25, note = 88, velocity = 0.6, length_s = 0.2}]

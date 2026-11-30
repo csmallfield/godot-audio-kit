@@ -1074,9 +1074,16 @@ void SynthVoice::sample_start(const SynthPatch &c) {
 		// Partials start at phase 0, full level; a modal bank is struck (or, resonating
 		// another oscillator, starts still).
 		const double z0 = c.osc[j].excite >= 0 ? 0.0 : 1.0;
+		const std::vector<double> &pph = c.pph[j];
 		for (int k = c.osc[j].pbase; k < c.osc[j].pbase + c.osc[j].pn; k++) {
-			mzr[k] = z0;
-			mzi[k] = 0.0;
+			const size_t i = (size_t)(k - c.osc[j].pbase);
+			if (i < pph.size()) {
+				mzr[k] = z0 * std::cos(pph[i]);
+				mzi[k] = z0 * std::sin(pph[i]);
+			} else {
+				mzr[k] = z0;
+				mzi[k] = 0.0;
+			}
 		}
 	}
 	partials_note(c);
@@ -1109,11 +1116,16 @@ void SynthVoice::partials_note(const SynthPatch &c) {
 			continue;
 		}
 		const double B = c.pstr[j].size() >= 2 ? key_lerp(c.pstr[j], target) : 0.0;
-		const double tilt = (c.ptilt[j].size() >= 2 ? key_lerp(c.ptilt[j], target) : 0.0) - c.ptv[j] * (1.0 - vel);
+		const double tv = c.ptvk[j].size() >= 2 ? key_lerp(c.ptvk[j], target) : c.ptv[j];
+		const double tilt = (c.ptilt[j].size() >= 2 ? key_lerp(c.ptilt[j], target) : 0.0) - tv * (1.0 - vel);
+		const double beta = c.pstk[j].size() >= 2 ? key_lerp(c.pstk[j], target) : 0.0;
 		for (int k = c.osc[j].pbase; k < c.osc[j].pbase + c.osc[j].pn; k++) {
 			const double r = c.mode_ratio[k];
 			vmr[k] = r * std::sqrt(1.0 + B * r * r);
 			vml[k] = c.mode_level[k] * (tilt != 0.0 ? std::pow(std::max(r, 1e-3), tilt / 6.020599913279624) : 1.0);
+			if (beta > 0.0 && r * beta > 0.5) {
+				vml[k] *= std::max(std::fabs(std::sin(PI * r * beta)), 0.03);
+			}
 		}
 		last_semi[j] = -1e9;
 	}

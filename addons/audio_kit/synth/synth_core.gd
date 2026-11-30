@@ -2435,9 +2435,14 @@ class _Voice:
 			# another oscillator, starts still).
 			var z0 := 0.0 if int(o.get("excite", -1)) >= 0 else 1.0
 			var pb := int(o.get("pbase", 0))
+			var pph: PackedFloat64Array = o.get("pph", PackedFloat64Array())
 			for k in range(pb, pb + int(o.get("pn", 0))):
-				mzr[k] = z0
-				mzi[k] = 0.0
+				if pph.size() > k - pb:
+					mzr[k] = z0 * cos(pph[k - pb])
+					mzi[k] = z0 * sin(pph[k - pb])
+				else:
+					mzr[k] = z0
+					mzi[k] = 0.0
 		partials_note(c)
 
 	## Partials set per note: each mode's ratio stretched by B at this key (r sqrt(1 + B r^2)) and
@@ -2455,12 +2460,20 @@ class _Voice:
 			var pstr: PackedFloat64Array = o.get("pstr", PackedFloat64Array())
 			var ptilt: PackedFloat64Array = o.get("ptilt", PackedFloat64Array())
 			var B := AKSynthCore.key_lerp(pstr, target) if pstr.size() >= 2 else 0.0
-			var tilt := (AKSynthCore.key_lerp(ptilt, target) if ptilt.size() >= 2 else 0.0) - float(o.get("ptv", 0.0)) * (1.0 - vel)
+			var ptvk: PackedFloat64Array = o.get("ptvk", PackedFloat64Array())
+			var tv := AKSynthCore.key_lerp(ptvk, target) if ptvk.size() >= 2 else float(o.get("ptv", 0.0))
+			var tilt := (AKSynthCore.key_lerp(ptilt, target) if ptilt.size() >= 2 else 0.0) - tv * (1.0 - vel)
+			var pstk: PackedFloat64Array = o.get("pstk", PackedFloat64Array())
+			var beta := AKSynthCore.key_lerp(pstk, target) if pstk.size() >= 2 else 0.0
 			var pb := int(o.get("pbase", 0))
 			for k in range(pb, pb + int(o.get("pn", 0))):
 				var r := modes[3 * k]
 				vmr[k] = r * sqrt(1.0 + B * r * r)
 				vml[k] = modes[3 * k + 1] * (pow(maxf(r, 1e-3), tilt / 6.020599913279624) if tilt != 0.0 else 1.0)
+				if beta > 0.0 and r * beta > 0.5:
+					# Struck at beta of the string's length: partials with a node there are hardly excited.
+					# Only the notches: below the first antinode the slope (measured) already holds the rise.
+					vml[k] *= maxf(absf(sin(PI * r * beta)), 0.03)
 			last_semi[j] = -1e9
 
 	## A sample layer's sound at frame position p (ak's sample_at): 4-point Catmull-Rom,

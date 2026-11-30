@@ -491,14 +491,21 @@ static func _compile_partials(o: Dictionary, c: Dictionary, modes: PackedFloat64
 	# Only when set, so the compiled form (and Flavor's fingerprints of it) stays as it was.
 	var pstr := _points(o.get("stretch_keys", []), false)
 	var ptilt := _points(o.get("tilt_keys", []), false)
-	var ptv := float(o.get("tilt_velocity", 0.0))
-	if pstr.size() >= 2 or ptilt.size() >= 2 or ptv != 0.0:
+	# tilt_velocity: a number, or [[key, dB/oct], ...] when it changes across the keyboard.
+	var tvv: Variant = o.get("tilt_velocity", 0.0)
+	var ptvk := _points(tvv, false) if tvv is Array else PackedFloat64Array()
+	var ptv := 0.0 if tvv is Array else float(tvv)
+	var pstk := _points(o.get("strike_keys", []), false)
+	if pstr.size() >= 2 or ptilt.size() >= 2 or ptv != 0.0 or ptvk.size() >= 2 or pstk.size() >= 2:
 		c.pnote = true
 		c.pstr = pstr
 		c.ptilt = ptilt
 		c.ptv = ptv
+		c.ptvk = ptvk
+		c.pstk = pstk
 	if pstr.size() >= 2:
 		stretch = 0.0
+	var spread := clampf(float(o.get("phase_spread", 0.0)), 0.0, 1.0)
 	var hardness := clampf(float(o.get("hardness", 1.0)), 0.0, 1.0)
 	c.excite = clampi(int(o.get("excite_from", 0)), 0, MAX_OSC) - 1 if modal else -1
 	var list := []   # [ratio, level, decay_s or -1 (from dec)]
@@ -525,6 +532,13 @@ static func _compile_partials(o: Dictionary, c: Dictionary, modes: PackedFloat64
 	if have + list.size() > MAX_MODES:
 		push_warning("AKPatch: more than %d partials in a patch; the rest are ignored" % MAX_MODES)
 		list.resize(maxi(0, MAX_MODES - have))
+	# Fixed irregularity, a hash of each partial's number (the same in every bank): a real string's
+	# partials don't follow one smooth rule, and when they do the note sounds like one rigid pulse.
+	var ljit := maxf(0.0, float(o.get("level_jitter_db", 0.0)))
+	var djit := clampf(float(o.get("decay_jitter", 0.0)), 0.0, 0.9)
+	if ljit > 0.0:
+		for k in list.size():
+			list[k][1] *= db_to_linear(ljit * (2.0 * _phash(k + 1, 3.1) - 1.0))
 	var norm := 0.0
 	for e: Array in list:
 		e[0] = maxf(0.0, e[0]) * sqrt(1.0 + stretch * e[0] * e[0])
@@ -534,13 +548,30 @@ static func _compile_partials(o: Dictionary, c: Dictionary, modes: PackedFloat64
 	var g := 1.0 / sqrt(norm) if bool(o.get("normalize", true)) and norm > 0.0 else 1.0
 	c.pbase = have
 	c.pn = list.size()
-	for e: Array in list:
+	if spread > 0.0 and int(c.excite) < 0:
+		# Start phases scattered (a fixed hash of each partial's number, the same in every bank): the
+		# partials don't all peak together at the strike, so the peak falls and the sound stays.
+		# Not Schroeder's phases (pi k (k - 1) / N): those sweep through each period, a chirp that
+		# low, nearly harmonic notes keep ringing ("springy").
+		var ph := PackedFloat64Array()
+		for k in list.size():
+			ph.append(spread * TAU * _phash(k + 1, 78.233))
+		c.pph = ph
+	for k in list.size():
+		var e: Array = list[k]
 		var d: float = e[2] if e[2] >= 0.0 else (dec * pow(maxf(e[0], 1e-3), -damping) if dec > 0.0 else 0.0)
+		if djit > 0.0 and d > 0.0:
+			d *= 1.0 + djit * (2.0 * _phash(k + 1, 7.7) - 1.0)
 		if c.excite >= 0 and d <= 0.0:
 			d = 1.0   # a resonator needs a decay
 		modes.append(e[0])
 		modes.append(e[1] * g)
 		modes.append(d)
+
+
+## A fixed number in [0, 1) for partial `k` (1-based) and a salt: start phases, jitter.
+static func _phash(k: int, salt: float) -> float:
+	return fposmod(sin(float(k) * 12.9898 + salt) * 43758.5453, 1.0)
 
 
 ## A `grains` oscillator: its source (`gsrc`, an engine shape; a sample source compiles its sound
