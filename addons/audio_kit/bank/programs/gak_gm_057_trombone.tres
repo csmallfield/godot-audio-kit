@@ -1,0 +1,121 @@
+[gd_resource type="Resource" script_class="AKPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_0b8t4"]
+
+[resource]
+resource_name = "gak_gm_057_trombone"
+script = ExtResource("1_0b8t4")
+category = "brass"
+oscillators = Array[Dictionary]([{
+&"level": 0.5,
+&"shape": "saw"
+}, {
+&"cents": 2.0,
+&"level": 0.2,
+&"shape": "pulse",
+&"width": 0.35
+}, {
+&"color": "pink",
+&"level": 0.02,
+&"shape": "noise"
+}])
+filter = {
+&"cutoff_hz": 520.0,
+&"q": 0.7,
+&"slope_db": 24.0,
+&"type": "lowpass"
+}
+amp_env = {
+&"attack_s": 0.05,
+&"decay_s": 0.3,
+&"release_s": 0.15,
+&"sustain": 0.85
+}
+env2 = {
+&"release_s": 0.2,
+&"stages": [{
+&"amount": 1.5,
+&"curve": "power",
+&"level": 1.0,
+&"time_s": 0.06
+}, {
+&"curve": "exp",
+&"level": 0.6,
+&"time_s": 0.25
+}],
+&"sustain": 1,
+&"time_velocity": 0.5
+}
+env3 = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.07,
+&"release_s": 0.05,
+&"sustain": 0.0
+}
+lfo1 = {
+&"delay_s": 0.45,
+&"rate_hz": 5.2,
+&"shape": "sine"
+}
+filter2 = {
+&"cutoff_hz": 700.0,
+&"gain_db": 4.0,
+&"q": 1.0,
+&"type": "bandshelf"
+}
+slop = {
+&"env_time": 0.1,
+&"pitch_cents": 3.0
+}
+drift = {
+&"cents": 3.0,
+&"rate_hz": 0.5
+}
+mods = Array[Dictionary]([{
+&"amount": 2.4,
+&"dest": "cutoff",
+&"source": "env2"
+}, {
+&"amount": 1.2,
+&"dest": "cutoff",
+&"source": "env2",
+&"via": "velocity"
+}, {
+&"amount": 0.6,
+&"dest": "cutoff",
+&"source": "key"
+}, {
+&"amount": 1.0,
+&"dest": "cutoff",
+&"source": "aftertouch"
+}, {
+&"amount": -0.7,
+&"dest": "pitch",
+&"source": "env3"
+}, {
+&"amount": 1.0,
+&"dest": "cutoff",
+&"source": "mod_wheel"
+}, {
+&"amount": 0.06,
+&"dest": "pitch",
+&"source": "lfo1"
+}])
+velocity_sens = 0.6
+gain_db = -7.4
+seed = 57
+effects = Array[Dictionary]([{
+&"high_db": -2.0,
+&"high_hz": 8000.0,
+&"low_db": -1.0,
+&"low_hz": 120.0,
+&"type": "eq"
+}, {
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.2,
+&"predelay_ms": 15.0,
+&"room": 0.75,
+&"type": "reverb"
+}])

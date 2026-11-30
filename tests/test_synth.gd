@@ -2883,3 +2883,66 @@ func test_partials_and_modal() -> String:
 		return err
 	p.mode = "poly"
 	return _parity(p, notes, 0.7, "partials and modal, poly")
+
+
+## Partials set per note: `stretch_keys` gives B by key (a piano's inharmonicity rises up the
+## keyboard), `tilt_keys` and `tilt_velocity` tilt the levels in dB per octave (a harder hammer,
+## brighter); `tune_keys` stretches the tuning by key. Native and GDScript agree.
+func test_partials_per_note_and_tuning() -> String:
+	var p := AKPatch.new()
+	p.amp_env = {attack_s = 0.0, decay_s = 1.0, sustain = 1.0, release_s = 0.01}
+	p.velocity_sens = 0.0
+	p.filter = {type = "off"}
+	var a := roundi(0.05 * SR)
+	var z := roundi(0.35 * SR)
+	# B from 0 at key 45 to 0.002 at key 69: 0.001 at key 57 (220 Hz), whose 6th partial moves to
+	# 6 sqrt(1.036); at key 45 the 6th stays harmonic.
+	p.oscillators = [{shape = "partials", partials = 6, stretch = 0.01, stretch_keys = [[69, 0.002], [45, 0.0]]}]
+	for gd in [false, true]:
+		var b := _held(p, 57, 0.4, gd)
+		var f6 := 220.0 * 6.0 * sqrt(1.036)
+		if _mag(b.l, a, z, f6) < 3.0 * _mag(b.l, a, z, 1320.0):
+			return "B 0.001 at key 57: the 6th partial should sit at %.1f Hz (gd %s)" % [f6, gd]
+		b = _held(p, 45, 0.4, gd)
+		if _mag(b.l, a, z, 660.0) < 3.0 * _mag(b.l, a, z, 660.0 * sqrt(1.0 + 0.01 * 36.0)):
+			return "B 0 at key 45: the 6th partial should stay at 660 Hz, the static stretch unused (gd %s)" % gd
+	# Tilt: velocity 1 leaves the levels; velocity 0.5 with tilt_velocity 6.02 tilts by -3.01 dB per
+	# octave, so the partial at ratio 4 falls to half against the fundamental.
+	p.oscillators = [{shape = "partials", partials = [1.0, 4.0], normalize = false, tilt_velocity = 6.0206}]
+	for gd in [false, true]:
+		for v: float in [1.0, 0.5]:
+			var ev := AKSynth.events_for([{time_s = 0.0, note = 45, velocity = v, length_s = 0.4}])
+			var b := AKSynth.render_events(p.compile(), ev, roundi(0.4 * SR), SR, gd or AKDsp.nat() == null)
+			var r := _mag(b.l, a, z, 440.0) / _mag(b.l, a, z, 110.0)
+			var want := 1.0 if v == 1.0 else 0.5
+			if absf(r - want) > 0.03:
+				return "tilt at velocity %.1f: the 4th partial at %.3f of the fundamental (want %.2f, gd %s)" % [v, r, want, gd]
+	# tilt_keys: -6.02 dB/oct at key 45 halves the 2nd partial.
+	p.oscillators = [{shape = "partials", partials = [1.0, 2.0], normalize = false, tilt_keys = [[45, -6.0206], [80, 0.0]]}]
+	var bt := _held(p, 45, 0.4)
+	if absf(_mag(bt.l, a, z, 220.0) / _mag(bt.l, a, z, 110.0) - 0.5) > 0.03:
+		return "tilt_keys -6.02 at key 45 should halve the 2nd partial"
+	# Tuning: +100 cents at key 72 plays C#5; +50 cents halfway (key 66).
+	var t := _tone(0.0)
+	t.oscillators = [{shape = "sine", level = 0.5}]
+	t.tune_keys = [[60, 0.0], [72, 100.0]]
+	for gd in [false, true]:
+		var b := _held(t, 72, 0.4, gd)
+		if _mag(b.l, a, z, 554.365) < 5.0 * _mag(b.l, a, z, 523.251):
+			return "tune_keys +100 cents at key 72 should sound at 554.4 Hz (gd %s)" % gd
+		b = _held(t, 66, 0.4, gd)
+		var f := 440.0 * pow(2.0, (66.5 - 69.0) / 12.0)
+		if _mag(b.l, a, z, f) < 5.0 * _mag(b.l, a, z, 440.0 * pow(2.0, (66.0 - 69.0) / 12.0)):
+			return "tune_keys +50 cents at key 66 should sound at %.1f Hz (gd %s)" % [f, gd]
+	# Parity: everything at once, poly with velocities, then mono retriggering.
+	p.oscillators = [{shape = "partials", partials = 16, rolloff = 0.8, decay_s = 2.0, damping = 0.6, level = 0.5,
+			stretch_keys = [[21, 0.00006], [60, 0.0004], [96, 0.006]], tilt_keys = [[21, -3.0], [96, -14.0]], tilt_velocity = 7.0},
+		{shape = "partials", partials = 8, stretch = 0.0003, level = 0.3}]
+	p.tune_keys = [[21, -8.0], [60, 0.0], [108, 35.0]]
+	var notes := [{time_s = 0.0, note = 33, velocity = 0.3, length_s = 0.3}, {time_s = 0.1, note = 64, velocity = 0.9, length_s = 0.3},
+		{time_s = 0.25, note = 88, velocity = 0.6, length_s = 0.2}]
+	var err := _parity(p, notes, 0.6, "partials per note, poly")
+	if err != "":
+		return err
+	p.mode = "mono"
+	return _parity(p, notes, 0.6, "partials per note, mono")

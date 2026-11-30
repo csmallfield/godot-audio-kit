@@ -144,6 +144,9 @@ A `partials` oscillator sums sine partials, each at its own `ratio` to the oscil
 | `damping` | 0 / the material's | Higher partials decay faster: decay_s × ratio^−damping (a partial's own `decay_s` wins) |
 | `rolloff` | 1 | The count form's level slope (1: a saw's 1/n; 2: a triangle-ish 1/n²; 0: all equal) |
 | `stretch` | 0 | Inharmonicity B: every ratio r becomes r √(1 + B r²), a stiff string's stretched partials (piano: 0.0001–0.001, low strings more) |
+| `stretch_keys` | none | B by key, set at each note: `[[key, B], ...]`, joined by straight lines, flat past the ends; replaces `stretch`. A grand piano measures about 0.00006 in the bass, 0.0005 around E4 and 0.008 at A6 (`tools/gm_ref`) |
+| `tilt_keys` | none | The levels tilted by key, set at each note: `[[key, dB per octave], ...]` (each partial's level × ratio^(tilt / 6.02); the fundamental unchanged). A piano's treble is nearly a pure fundamental (−10 to −20 dB/oct) |
+| `tilt_velocity` | 0 | How much darker a softer note is, in dB per octave at velocity 0 (tilt − `tilt_velocity` × (1 − velocity)): a harder hammer brings up the high partials instead of opening a filter |
 | `hardness` | 1 | Softer (lower) takes the high modes down (level × ratio^−2(1 − hardness)): a felt mallet against a hard one |
 | `normalize` | true | Scale the levels so their root-sum-square is 1 (a sine-level oscillator whatever the count) |
 | `excite_from` | 0 | modal only: resonate this oscillator (1-based; often a noise or a short burst at level 0) instead of striking at note-on. Each mode is a resonator of unity gain at its frequency; modes need a decay (1 s if none) |
@@ -418,6 +421,7 @@ Settings that size a buffer (`window_ms`, `echo_ms`, `predelay_ms`, `spread_ms`)
 | `velocity_sens` | 0: velocity doesn't change the level; 1: level follows velocity (default 0.5) |
 | `velocity_curve` | How velocity maps to level (0.25–4): 1 linear (at full sensitivity velocity 64 is 6 dB down), 2 squared (12 dB), below 1 gentler. Only the level: the matrix's `velocity` source stays linear |
 | `key_levels` | Level by key: `[[key, dB], ...]`, joined by straight lines in dB and flat past the ends (empty: the same on every key). For an instrument whose loudness doesn't follow a straight line across the keyboard; the matrix's `key → amp` is linear |
+| `tune_keys` | Tuning by key: `[[key, cents], ...]`, joined by straight lines and flat past the ends (empty: equal temperament). A piano's stretched octaves run from about −6 cents in the low bass to +25–40 at the top |
 | `gain_db`, `pan` | Output level and balance |
 | `band_limited_sync` | Smooth each hard-sync reset (a polyBLEP across the two samples around it) instead of jumping: sync sweeps alias far less. The synced oscillator resets where its master wrapped, a sample later than without. Off by default (older patches render as they did) |
 | `sinc_blep` | Smooth saw and pulse edges (morph's too) with a windowed-sinc BLEP, 8 samples each side, instead of the 2-sample polyBLEP. Flat to about 16 kHz at 48 kHz (1 dB down at 16-20 kHz), where the polyBLEP is 2.4 dB down at 12-16 kHz, and about 11 dB less aliasing (18 dB below 20 kHz). Saw and pulse oscillators cost about 10% more at C3 and nearly twice as much at C6. Off by default (older patches render as they did) |

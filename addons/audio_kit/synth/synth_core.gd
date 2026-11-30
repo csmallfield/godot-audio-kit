@@ -519,6 +519,7 @@ func set_patch(c: Dictionary) -> void:
 		for v in voices:
 			if v.last_semi.size() > 0:
 				v.last_semi.fill(-1e9)
+				v.partials_note(c)
 	_sample_inc.clear()
 	for sm: Dictionary in _samples:
 		_sample_inc.append(float(sm.rate) / (440.0 * pow(2.0, (float(sm.root) - 69.0) / 12.0)))
@@ -1053,6 +1054,18 @@ static func comb_ap_pick(per: float, n: int) -> int:
 static func comb_ap_coef(per: float, n: int) -> float:
 	var d := maxf(per - float(n), 0.1)
 	return (1.0 - d) / (1.0 + d)
+
+
+## A value by key: [key, value, ...] joined by straight lines, held flat past the ends.
+static func key_lerp(kl: PackedFloat64Array, key: float) -> float:
+	var n := kl.size() / 2
+	if key <= kl[0] or n == 1:
+		return kl[1]
+	for i in range(1, n):
+		if key < kl[2 * i]:
+			var t := (key - kl[2 * i - 2]) / (kl[2 * i] - kl[2 * i - 2])
+			return kl[2 * i - 1] + (kl[2 * i + 1] - kl[2 * i - 1]) * t
+	return kl[2 * n - 1]
 
 
 static func key_level(kl: PackedFloat64Array, key: float) -> float:
@@ -1984,6 +1997,9 @@ class _Voice:
 	var mcr := PackedFloat64Array()
 	var mci := PackedFloat64Array()
 	var mlv := PackedFloat64Array()
+	# Partials set per note (stretch_keys, tilt_keys, tilt_velocity): each mode's ratio and level.
+	var vmr := PackedFloat64Array()
+	var vml := PackedFloat64Array()
 	var last_semi := PackedFloat64Array()
 	var freq := PackedFloat64Array()
 	## Drift: its own random stream, and per oscillator where the wander comes from and goes to,
@@ -2072,6 +2088,8 @@ class _Voice:
 		mcr.resize(AKPatch.MAX_MODES)
 		mci.resize(AKPatch.MAX_MODES)
 		mlv.resize(AKPatch.MAX_MODES)
+		vmr.resize(AKPatch.MAX_MODES)
+		vml.resize(AKPatch.MAX_MODES)
 		last_semi.resize(MAX_OSC)
 		dfrom.resize(MAX_OSC)
 		dto.resize(MAX_OSC)
@@ -2420,6 +2438,30 @@ class _Voice:
 			for k in range(pb, pb + int(o.get("pn", 0))):
 				mzr[k] = z0
 				mzi[k] = 0.0
+		partials_note(c)
+
+	## Partials set per note: each mode's ratio stretched by B at this key (r sqrt(1 + B r^2)) and
+	## its level tilted by the slope at this key and velocity (r^(slope / 6.02): dB per octave,
+	## the fundamental unchanged). Runs at a note and a mono retrigger.
+	func partials_note(c: Dictionary) -> void:
+		var modes: PackedFloat64Array = c.get("modes", PackedFloat64Array())
+		if modes.is_empty():
+			return
+		var oscs: Array = c.osc
+		for j in oscs.size():
+			var o: Dictionary = oscs[j]
+			if not bool(o.get("pnote", false)):
+				continue
+			var pstr: PackedFloat64Array = o.get("pstr", PackedFloat64Array())
+			var ptilt: PackedFloat64Array = o.get("ptilt", PackedFloat64Array())
+			var B := AKSynthCore.key_lerp(pstr, target) if pstr.size() >= 2 else 0.0
+			var tilt := (AKSynthCore.key_lerp(ptilt, target) if ptilt.size() >= 2 else 0.0) - float(o.get("ptv", 0.0)) * (1.0 - vel)
+			var pb := int(o.get("pbase", 0))
+			for k in range(pb, pb + int(o.get("pn", 0))):
+				var r := modes[3 * k]
+				vmr[k] = r * sqrt(1.0 + B * r * r)
+				vml[k] = modes[3 * k + 1] * (pow(maxf(r, 1e-3), tilt / 6.020599913279624) if tilt != 0.0 else 1.0)
+			last_semi[j] = -1e9
 
 	## A sample layer's sound at frame position p (ak's sample_at): 4-point Catmull-Rom,
 	## silent outside the sound, the loop's start following its end.
@@ -2939,6 +2981,9 @@ class _Voice:
 		if core._fb_on:
 			o_fb = clampf(core._fb + m_fb, -1.0, 1.0)
 		var semi := cur + core.bend * float(c.bend_range) + m_pitch
+		var tkv: PackedFloat64Array = c.get("tune_kv", PackedFloat64Array())
+		if tkv.size() >= 2:
+			semi += AKSynthCore.key_lerp(tkv, cur) / 100.0
 		if slot >= 0:
 			semi += s_pitch
 			m_cut += s_cut
@@ -2992,12 +3037,13 @@ class _Voice:
 				else:
 					freq[j] = 440.0 * pow(2.0, (s - 69.0) / 12.0)
 				var pb := int(o.get("pbase", 0))
+				var pnote := bool(o.get("pnote", false))
 				for k in range(pb, pb + int(o.get("pn", 0))):
 					# Each mode turns by its share of the pitch, shrinking by its decay; silent at Nyquist.
-					var w := TAU * freq[j] * core._modes[3 * k] / core.sr
+					var w := TAU * freq[j] * (vmr[k] if pnote else core._modes[3 * k]) / core.sr
 					mcr[k] = core._mode_d[k] * cos(w)
 					mci[k] = core._mode_d[k] * sin(w)
-					mlv[k] = core._modes[3 * k + 1] if w < 0.98 * PI else 0.0
+					mlv[k] = (vml[k] if pnote else core._modes[3 * k + 1]) if w < 0.98 * PI else 0.0
 			var pb2 := int(o.get("pbase", 0))
 			for k in range(pb2, pb2 + int(o.get("pn", 0))):
 				if absf(mzr[k]) + absf(mzi[k]) < 1e-20:

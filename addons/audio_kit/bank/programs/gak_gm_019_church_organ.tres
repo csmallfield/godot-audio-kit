@@ -1,0 +1,103 @@
+[gd_resource type="Resource" script_class="AKPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_82b5b"]
+
+[resource]
+resource_name = "gak_gm_019_church_organ"
+script = ExtResource("1_82b5b")
+category = "organ"
+oscillators = Array[Dictionary]([{
+&"drift": 0.0,
+&"level": 0.16037991476072713,
+&"semitones": -12.0,
+&"shape": "triangle"
+}, {
+&"drift": 0.0,
+&"level": 0.17600000000000002,
+&"semitones": 0.0,
+&"shape": "saw"
+}, {
+&"drift": 0.0,
+&"level": 0.1245984580516083,
+&"semitones": 12.0,
+&"shape": "saw"
+}, {
+&"drift": 0.0,
+&"filter": "none",
+&"level": 0.0794781991883209,
+&"semitones": 24.0,
+&"shape": "sine"
+}, {
+&"drift": 0.0,
+&"filter": "none",
+&"level": 0.0562662560658146,
+&"semitones": 31.02,
+&"shape": "sine"
+}, {
+&"drift": 0.0,
+&"filter": "none",
+&"level": 0.0562662560658146,
+&"semitones": 36.0,
+&"shape": "sine"
+}, {
+&"cents": 4.0,
+&"level": 0.12,
+&"shape": "saw"
+}, {
+&"color": "pink",
+&"level": 0.25,
+&"level_env": 3,
+&"shape": "noise"
+}, {
+&"filter": "none",
+&"level": 0.1,
+&"level_env": 3,
+&"semitones": 12.0,
+&"shape": "sine"
+}])
+filter = {
+&"cutoff_hz": 2400.0,
+&"q": 0.6,
+&"type": "lowpass"
+}
+amp_env = {
+&"attack_s": 0.07,
+&"decay_s": 0.05,
+&"release_s": 0.35,
+&"sustain": 1.0
+}
+env2 = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.25,
+&"release_s": 0.05,
+&"sustain": 0.0
+}
+env3 = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.035,
+&"release_s": 0.01,
+&"sustain": 0.0
+}
+drift = {
+&"cents": 1.5,
+&"rate_hz": 0.3
+}
+mods = Array[Dictionary]([{
+&"amount": 0.9,
+&"dest": "cutoff",
+&"source": "key"
+}])
+polyphony = 16
+velocity_sens = 0.2
+gain_db = -4.7
+seed = 19
+effects = Array[Dictionary]([{
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.42,
+&"predelay_ms": 25.0,
+&"room": 0.94,
+&"type": "reverb"
+}])

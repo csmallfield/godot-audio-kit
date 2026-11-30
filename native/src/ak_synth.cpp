@@ -78,6 +78,12 @@ ak::SynthPatch godot::synth_patch_from(const Dictionary &d) {
 		x.pbase = std::clamp((int)num(o, "pbase", 0), 0, ak::SynthPatch::MAX_MODES);
 		x.pn = std::clamp((int)num(o, "pn", 0), 0, ak::SynthPatch::MAX_MODES - x.pbase);
 		x.excite = (int)num(o, "excite", -1);
+		PackedFloat64Array ps = o.get("pstr", PackedFloat64Array());
+		PackedFloat64Array pt = o.get("ptilt", PackedFloat64Array());
+		p.pstr[i].assign(ps.ptr(), ps.ptr() + ps.size());
+		p.ptilt[i].assign(pt.ptr(), pt.ptr() + pt.size());
+		p.ptv[i] = num(o, "ptv", 0.0);
+		p.pnote[i] = (bool)o.get("pnote", false);
 		x.gsrc = (int)num(o, "gsrc", 0);
 		x.genv = std::clamp((int)num(o, "genv", 0), 0, 2);
 		x.gdens = std::clamp(num(o, "gdens", 20.0), 0.1, 1000.0);
@@ -354,6 +360,8 @@ ak::SynthPatch godot::synth_patch_from(const Dictionary &d) {
 	p.vel_curve = num(d, "vel_curve", 1.0);
 	PackedFloat64Array kl = d.get("key_lv", PackedFloat64Array());
 	p.key_lv.assign(kl.ptr(), kl.ptr() + kl.size());
+	PackedFloat64Array tk = d.get("tune_kv", PackedFloat64Array());
+	p.tune_kv.assign(tk.ptr(), tk.ptr() + tk.size());
 	p.gain = num(d, "gain", 1.0);
 	p.pan = num(d, "pan", 0.0);
 	p.seed = (int64_t)d.get("seed", 0);

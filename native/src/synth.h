@@ -237,6 +237,13 @@ struct SynthPatch {
 	double glide_s = 0.0, bend_range = 2.0, vel_sens = 0.5, vel_curve = 1.0, gain = 1.0, pan = 0.0;
 	// Level by key: key, gain, key, gain ... (sorted), straight lines in dB.
 	std::vector<double> key_lv;
+	// Tuning by key: key, cents, key, cents ... (sorted), straight lines (tune_keys).
+	std::vector<double> tune_kv;
+	// Partials set per note, per oscillator (AKPatch._compile_partials): B by key, slope by key
+	// (key, value ... sorted), how far velocity lifts the slope (dB/oct), and whether any is set.
+	std::vector<double> pstr[MAX_OSC], ptilt[MAX_OSC];
+	double ptv[MAX_OSC] = {};
+	bool pnote[MAX_OSC] = {};
 	double tempo_bpm = 120.0;
 	// The arpeggiator (AKPatch._compile_arp).
 	struct Arp {
@@ -470,6 +477,8 @@ struct SynthVoice {
 	// and its level now (0 above Nyquist).
 	double mzr[SynthPatch::MAX_MODES] = {}, mzi[SynthPatch::MAX_MODES] = {};
 	double mcr[SynthPatch::MAX_MODES] = {}, mci[SynthPatch::MAX_MODES] = {}, mlv[SynthPatch::MAX_MODES] = {};
+	// Partials set per note: each mode's ratio and level (SynthVoice::partials_note).
+	double vmr[SynthPatch::MAX_MODES] = {}, vml[SynthPatch::MAX_MODES] = {};
 	// Grains: the voice's bank (owner oscillator or -1, phase or read position, increment, age and
 	// length in samples, left and right gains), each oscillator's countdown to its next grain and
 	// the grains' own random stream.
@@ -527,6 +536,7 @@ struct SynthVoice {
 	void start(SynthEngine &e, double note, double vel, double from_note);
 	void retrigger(bool from_zero = false);
 	void sample_start(const SynthPatch &c);
+	void partials_note(const SynthPatch &c);
 	double grains_tick(const SynthEngine &e, int j, double &r);
 	void release();
 	void kill();

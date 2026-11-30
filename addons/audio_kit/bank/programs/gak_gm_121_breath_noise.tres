@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="AKPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_b8gw1"]
+
+[resource]
+resource_name = "gak_gm_121_breath_noise"
+script = ExtResource("1_b8gw1")
+category = "fx"
+oscillators = Array[Dictionary]([{
+&"color": "pink",
+&"level": 0.7,
+&"shape": "noise"
+}])
+filter = {
+&"formant_q": 0.6,
+&"formant_set": "tenor",
+&"type": "formant",
+&"vowel": 0.2
+}
+amp_env = {
+&"attack_s": 0.15,
+&"decay_s": 0.5,
+&"release_s": 0.4,
+&"sustain": 0.7
+}
+lfo2 = {
+&"rate_hz": 3.0,
+&"shape": "smooth"
+}
+filter2 = {
+&"cutoff_hz": 300.0,
+&"q": 0.6,
+&"type": "highpass"
+}
+mods = Array[Dictionary]([{
+&"amount": 0.5,
+&"dest": "cutoff",
+&"source": "key"
+}, {
+&"amount": 0.15,
+&"dest": "amp",
+&"source": "lfo2"
+}, {
+&"amount": 0.7,
+&"dest": "vowel",
+&"source": "mod_wheel"
+}])
+key_levels = [[24, 7.0], [48, 1.0], [60, 0.0], [72, -2.0], [108, -1.0]]
+gain_db = 6.3
+seed = 121
+effects = Array[Dictionary]([{
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.12,
+&"predelay_ms": 15.0,
+&"room": 0.4,
+&"type": "reverb"
+}])

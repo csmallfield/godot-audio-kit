@@ -1,0 +1,131 @@
+[gd_resource type="Resource" script_class="AKPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_6mlf6"]
+
+[resource]
+resource_name = "gak_gm_052_choir_aahs"
+script = ExtResource("1_6mlf6")
+category = "voice"
+oscillators = Array[Dictionary]([{
+&"filter": "1",
+&"key_scaling": {
+&"break_key": 60,
+&"left_curve": "lin",
+&"left_db_oct": 0.0,
+&"right_curve": "lin",
+&"right_db_oct": -9.0
+},
+&"level": 0.45,
+&"shape": "saw",
+&"stack": 3,
+&"stack_cents": 14.0,
+&"width": 0.3
+}, {
+&"filter": "2",
+&"key_scaling": {
+&"break_key": 60,
+&"left_curve": "lin",
+&"left_db_oct": -9.0,
+&"right_curve": "lin",
+&"right_db_oct": 0.0
+},
+&"level": 0.45,
+&"shape": "saw",
+&"stack": 3,
+&"stack_cents": 14.0,
+&"width": 0.3
+}, {
+&"color": "pink",
+&"level": 0.025,
+&"shape": "noise"
+}])
+unison = 2
+detune_cents = 10.0
+spread = 0.8
+filter = {
+&"formant_q": 1.0,
+&"formant_set": "tenor",
+&"formant_shift": 0.0,
+&"type": "formant",
+&"vowel": 0.0
+}
+amp_env = {
+&"attack_s": 0.3,
+&"decay_s": 0.6,
+&"release_s": 0.5,
+&"sustain": 0.9
+}
+lfo1 = {
+&"delay_s": 0.4,
+&"rate_hz": 5.0,
+&"shape": "sine"
+}
+lfo2 = {
+&"free": true,
+&"rate_hz": 0.25,
+&"shape": "smooth"
+}
+filter2 = {
+&"formant_q": 1.0,
+&"formant_set": "soprano",
+&"formant_shift": 0.0,
+&"type": "formant",
+&"vowel": 0.0
+}
+filter_routing = "parallel"
+slop = {
+&"env_time": 0.15,
+&"level_db": 1.0,
+&"pitch_cents": 6.0
+}
+drift = {
+&"cents": 5.0,
+&"rate_hz": 0.4
+}
+mods = Array[Dictionary]([{
+&"amount": 0.06,
+&"dest": "vowel",
+&"source": "lfo2"
+}, {
+&"amount": 0.06,
+&"dest": "vowel2",
+&"source": "lfo2"
+}, {
+&"amount": 0.5,
+&"dest": "vowel",
+&"source": "mod_wheel"
+}, {
+&"amount": 0.5,
+&"dest": "vowel2",
+&"source": "mod_wheel"
+}, {
+&"amount": 0.1,
+&"dest": "pitch",
+&"source": "lfo1"
+}])
+polyphony = 16
+velocity_sens = 0.4
+key_levels = [[36, 3.0], [60, 0.0], [84, 6.0], [108, 10.0]]
+gain_db = 12.9
+seed = 52
+effects = Array[Dictionary]([{
+&"fast_depth": 0.2,
+&"fast_hz": 5.5,
+&"mix": 0.35,
+&"slow_depth": 0.5,
+&"slow_hz": 0.5,
+&"type": "ensemble"
+}, {
+&"high_db": 0.0,
+&"high_hz": 7000.0,
+&"low_db": -2.0,
+&"low_hz": 140.0,
+&"type": "eq"
+}, {
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.32,
+&"predelay_ms": 25.0,
+&"room": 0.88,
+&"type": "reverb"
+}])

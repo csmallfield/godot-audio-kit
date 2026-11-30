@@ -1,0 +1,143 @@
+[gd_resource type="Resource" script_class="AKPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_fhl3o"]
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="2_rkcqy"]
+
+[sub_resource type="Resource" id="Resource_xgbuu"]
+script = ExtResource("1_fhl3o")
+voice = &"click"
+params = {
+&"body": 0.5,
+&"body_hz": 0.0,
+&"decay_s": 0.003,
+&"freq_hz": 2500.0,
+&"mode": "band",
+&"q": 1.0
+}
+
+[resource]
+resource_name = "gak_gm_107_koto"
+script = ExtResource("2_rkcqy")
+category = "pluck"
+oscillators = Array[Dictionary]([{
+&"drift": 0.0,
+&"level": 0.8,
+&"level_env": 3,
+&"shape": "triangle"
+}, {
+&"level": 0.05,
+&"level_env": 3,
+&"shape": "noise"
+}, {
+&"drift": 0.0,
+&"filter": "none",
+&"level": 0.12,
+&"sample": SubResource("Resource_xgbuu"),
+&"shape": "sample",
+&"track": 0.3,
+&"velocity_sens": 0.9
+}])
+filter = {
+&"cutoff_hz": 6000.0,
+&"q": 0.6,
+&"type": "lowpass"
+}
+amp_env = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 5.0,
+&"release_s": 0.6,
+&"sustain": 0.0
+}
+env2 = {
+&"attack_s": 0.18,
+&"decay_s": 0.6,
+&"release_s": 0.2,
+&"sustain": 0.0
+}
+env3 = {
+&"stages": [{
+&"amount": -1.5,
+&"curve": "power",
+&"level": 0.0,
+&"time_s": 0.003057753315751252
+}],
+&"start": 1.0,
+&"sustain": -1,
+&"time_key": 1.0,
+&"time_key_center": 60
+}
+envelopes = Array[Dictionary]([{
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.02,
+&"release_s": 0.02,
+&"sustain": 0.0,
+&"trigger": "release"
+}, {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.8,
+&"release_s": 0.1,
+&"sustain": 0.3
+}])
+lfo1 = {
+&"delay_s": 0.0,
+&"rate_hz": 5.5,
+&"shape": "sine"
+}
+comb = {
+&"damp_hz": 3800.0,
+&"damp_track": 0.6,
+&"feedback": 0.998,
+&"interp": "allpass",
+&"semitones": 0.0
+}
+mods = Array[Dictionary]([{
+&"amount": 1.0,
+&"dest": "comb.damp",
+&"source": "velocity"
+}, {
+&"amount": 0.4,
+&"dest": "cutoff",
+&"source": "key"
+}, {
+&"amount": 0.0,
+&"dest": "pitch",
+&"source": "lfo1"
+}, {
+&"amount": 0.35,
+&"dest": "pitch",
+&"source": "lfo1",
+&"via": "mod_wheel"
+}, {
+&"amount": 0.15,
+&"dest": "pitch",
+&"source": "env2"
+}])
+polyphony = 12
+velocity_sens = 0.7
+gain_db = 1.7999999999999998
+seed = 107
+effects = Array[Dictionary]([{
+&"freq1_hz": 160.0,
+&"freq2_hz": 420.0,
+&"freq3_hz": 1300.0,
+&"mix": 0.3,
+&"q1": 3.0,
+&"q2": 2.5,
+&"q3": 2.0,
+&"type": "resonator"
+}, {
+&"mid_db": 2.0,
+&"mid_hz": 2000.0,
+&"mid_q": 0.9,
+&"type": "eq"
+}, {
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.22,
+&"predelay_ms": 15.0,
+&"room": 0.7,
+&"type": "reverb"
+}])

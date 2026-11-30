@@ -1,0 +1,126 @@
+[gd_resource type="Resource" script_class="AKPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_c0oik"]
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="2_usgxy"]
+
+[sub_resource type="Resource" id="Resource_ifx24"]
+script = ExtResource("1_c0oik")
+voice = &"click"
+params = {
+&"decay_s": 0.003,
+&"freq_hz": 1800.0,
+&"mode": "band",
+&"q": 1.2
+}
+
+[resource]
+resource_name = "gak_gm_011_vibraphone"
+script = ExtResource("2_usgxy")
+category = "bell"
+oscillators = Array[Dictionary]([{
+&"damping": 0.9,
+&"decay_s": 3.5,
+&"drift": 0.0,
+&"hardness": 0.8,
+&"level": 0.75,
+&"modes": [{
+&"level": 1.0,
+&"ratio": 1.0
+}, {
+&"level": 0.18,
+&"ratio": 4.0
+}, {
+&"level": 0.05,
+&"ratio": 10.0
+}],
+&"semitones": 0.0,
+&"shape": "modal"
+}, {
+&"damping": 0.9,
+&"decay_s": 1.75,
+&"drift": 0.0,
+&"level": 0.3,
+&"modes": [{
+&"level": 1.0,
+&"ratio": 4.0
+}, {
+&"level": 0.6,
+&"ratio": 10.0
+}],
+&"semitones": 0.0,
+&"shape": "modal",
+&"velocity_sens": 1.0
+}, {
+&"drift": 0.0,
+&"filter": "none",
+&"level": 0.05,
+&"sample": SubResource("Resource_ifx24"),
+&"shape": "sample",
+&"track": 0.4,
+&"velocity_sens": 0.8
+}])
+filter = {
+&"cutoff_hz": 3000.0,
+&"q": 0.6,
+&"type": "lowpass"
+}
+amp_env = {
+&"release_s": 0.35,
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.001
+}, {
+&"curve": "exp",
+&"level": 0.0,
+&"time_s": 14.0
+}],
+&"time_key": 0.5,
+&"time_key_center": 72
+}
+lfo2 = {
+&"free": true,
+&"rate_hz": 4.5,
+&"shape": "sine"
+}
+mods = Array[Dictionary]([{
+&"amount": 1.5,
+&"dest": "cutoff",
+&"source": "velocity"
+}, {
+&"amount": 0.5,
+&"dest": "cutoff",
+&"source": "key"
+}, {
+&"amount": 0.3,
+&"dest": "amp",
+&"source": "lfo2"
+}, {
+&"amount": 0.8,
+&"dest": "lfo2.rate",
+&"source": "mod_wheel"
+}, {
+&"amount": 0.25,
+&"dest": "amp",
+&"source": "lfo2",
+&"via": "mod_wheel"
+}])
+polyphony = 16
+velocity_sens = 0.7
+key_levels = [[36, 2.0], [72, 0.0], [108, -3.0]]
+gain_db = -7.5
+seed = 11
+effects = Array[Dictionary]([{
+&"delay_ms": 2.0,
+&"depth_ms": 0.3,
+&"mix": 0.15,
+&"rate_hz": 4.5,
+&"type": "chorus",
+&"voices": 1
+}, {
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.22,
+&"predelay_ms": 12.0,
+&"room": 0.6,
+&"type": "reverb"
+}])

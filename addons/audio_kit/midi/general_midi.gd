@@ -182,7 +182,7 @@ static func drum_recipe(note: int) -> AKRecipe:
 			r = _drum_rcp(&"click", {mode = &"band", freq_hz = 2500.0, q = 3.0, decay_s = 0.02})
 	r.gain_db = float(DRUM_TRIM_DB.get(note, -12.0))
 	r.pan = float(DRUM_PAN.get(note, 0.0))
-	r.resource_name = "gm_drum_" + drum_slug(note)
+	r.resource_name = "gak_gm_drum_" + drum_slug(note)
 	return r
 
 
@@ -271,7 +271,7 @@ static func _slug(name: String) -> String:
 
 ## Where the bank keeps a program's patch.
 static func program_path(program: int) -> String:
-	return BANK_DIR + "programs/%03d_%s.tres" % [program, program_slug(program)]
+	return BANK_DIR + "programs/gak_gm_%03d_%s.tres" % [program, program_slug(program)]
 
 
 ## The patch for a GM program (0-127), levelled and named.
@@ -279,7 +279,7 @@ static func program_patch(program: int) -> AKPatch:
 	program = clampi(program, 0, 127)
 	var p := _program(program)
 	p.gain_db += float(PROGRAM_TRIM_DB.get(program, 0.0)) + float(BALANCE_DB.get(program, 0.0))
-	p.resource_name = "gm_%03d_%s" % [program, program_slug(program)]
+	p.resource_name = "gak_gm_%03d_%s" % [program, program_slug(program)]
 	p.seed = program
 	return p
 

@@ -1,0 +1,132 @@
+[gd_resource type="Resource" script_class="AKPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_qmchm"]
+
+[resource]
+resource_name = "gak_gm_075_pan_flute"
+script = ExtResource("1_qmchm")
+category = "woodwind"
+oscillators = Array[Dictionary]([{
+&"filter": "none",
+&"level": 0.55,
+&"semitones": 0.0,
+&"shape": "sine"
+}, {
+&"filter": "none",
+&"level": 0.04,
+&"semitones": 0.0,
+&"shape": "triangle"
+}, {
+&"filter": "none",
+&"level": 0.04,
+&"semitones": 12.0,
+&"shape": "sine",
+&"velocity_sens": 1.0
+}, {
+&"color": "pink",
+&"level": 0.065,
+&"shape": "noise"
+}, {
+&"level": 0.4,
+&"level_env": 3,
+&"shape": "noise",
+&"velocity_sens": 0.8
+}, {
+&"drift": 0.0,
+&"filter": "none",
+&"level": 0.12,
+&"level_env": 3,
+&"semitones": 19.0,
+&"shape": "sine"
+}])
+filter = {
+&"cutoff_hz": 4000.0,
+&"q": 0.7,
+&"type": "lowpass"
+}
+amp_env = {
+&"attack_s": 0.03,
+&"decay_s": 0.3,
+&"release_s": 0.12,
+&"sustain": 0.9
+}
+env2 = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.08,
+&"release_s": 0.05,
+&"sustain": 0.0
+}
+env3 = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.05,
+&"release_s": 0.03,
+&"sustain": 0.0
+}
+lfo1 = {
+&"delay_s": 0.4,
+&"rate_hz": 5.0,
+&"shape": "sine"
+}
+comb = {
+&"damp_hz": 2500.0,
+&"damp_track": 1.0,
+&"feedback": 0.95,
+&"semitones": 0.0
+}
+drift = {
+&"cents": 2.0,
+&"rate_hz": 0.4
+}
+mods = Array[Dictionary]([{
+&"amount": 0.7,
+&"dest": "cutoff",
+&"source": "key"
+}, {
+&"amount": 0.8,
+&"dest": "cutoff",
+&"source": "velocity"
+}, {
+&"amount": 0.1,
+&"dest": "osc3.level",
+&"source": "aftertouch"
+}, {
+&"amount": 0.3,
+&"dest": "pitch",
+&"source": "env2"
+}, {
+&"amount": 0.03,
+&"dest": "pitch",
+&"source": "lfo1"
+}, {
+&"amount": 0.25,
+&"dest": "pitch",
+&"source": "lfo1",
+&"via": "mod_wheel"
+}, {
+&"amount": 0.06,
+&"dest": "amp",
+&"source": "lfo1"
+}, {
+&"amount": 0.12,
+&"dest": "amp",
+&"source": "lfo1",
+&"via": "mod_wheel"
+}])
+gain_db = -4.7
+seed = 75
+effects = Array[Dictionary]([{
+&"high_db": 0.0,
+&"high_hz": 7000.0,
+&"low_db": -1.0,
+&"low_hz": 150.0,
+&"type": "eq"
+}, {
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.25,
+&"predelay_ms": 15.0,
+&"room": 0.75,
+&"type": "reverb"
+}])

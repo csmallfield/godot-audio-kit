@@ -401,6 +401,7 @@ void SynthEngine::set_patch(const SynthPatch &patch) {
 			for (int j = 0; j < SynthPatch::MAX_OSC; j++) {
 				v.last_semi[j] = -1e9;
 			}
+			v.partials_note(p);
 		}
 	}
 	bypass = false;
@@ -1077,6 +1078,44 @@ void SynthVoice::sample_start(const SynthPatch &c) {
 			mzr[k] = z0;
 			mzi[k] = 0.0;
 		}
+	}
+	partials_note(c);
+}
+
+// A value by key: key, value ... joined by straight lines, held flat past the ends
+// (AKSynthCore.key_lerp).
+static double key_lerp(const std::vector<double> &kl, double key) {
+	const size_t n = kl.size() / 2;
+	if (key <= kl[0] || n == 1) {
+		return kl[1];
+	}
+	for (size_t i = 1; i < n; i++) {
+		if (key < kl[2 * i]) {
+			const double t = (key - kl[2 * i - 2]) / (kl[2 * i] - kl[2 * i - 2]);
+			return kl[2 * i - 1] + (kl[2 * i + 1] - kl[2 * i - 1]) * t;
+		}
+	}
+	return kl[2 * n - 1];
+}
+
+// Partials set per note (as _Voice.partials_note): each mode's ratio stretched by B at this key
+// and its level tilted by the slope at this key and velocity (dB per octave of ratio).
+void SynthVoice::partials_note(const SynthPatch &c) {
+	if (c.n_modes == 0) {
+		return;
+	}
+	for (int j = 0; j < c.n_osc; j++) {
+		if (!c.pnote[j]) {
+			continue;
+		}
+		const double B = c.pstr[j].size() >= 2 ? key_lerp(c.pstr[j], target) : 0.0;
+		const double tilt = (c.ptilt[j].size() >= 2 ? key_lerp(c.ptilt[j], target) : 0.0) - c.ptv[j] * (1.0 - vel);
+		for (int k = c.osc[j].pbase; k < c.osc[j].pbase + c.osc[j].pn; k++) {
+			const double r = c.mode_ratio[k];
+			vmr[k] = r * std::sqrt(1.0 + B * r * r);
+			vml[k] = c.mode_level[k] * (tilt != 0.0 ? std::pow(std::max(r, 1e-3), tilt / 6.020599913279624) : 1.0);
+		}
+		last_semi[j] = -1e9;
 	}
 }
 
@@ -2496,6 +2535,9 @@ void SynthVoice::control(SynthEngine &e, double e0, double e1, double e2) {
 		o_fb = clampd(c.fb + m_fb, -1.0, 1.0);
 	}
 	double semi = cur + e.bend * c.bend_range + m_pitch;
+	if (c.tune_kv.size() >= 2) {
+		semi += key_lerp(c.tune_kv, cur) / 100.0;
+	}
 	if (slot >= 0) {
 		semi += s_pitch;
 		m_cut += s_cut;
@@ -2549,12 +2591,13 @@ void SynthVoice::control(SynthEngine &e, double e0, double e1, double e2) {
 			} else {
 				freq[j] = 440.0 * std::pow(2.0, (s - 69.0) / 12.0);
 			}
+			const bool pnote = c.pnote[j];
 			for (int k = o.pbase; k < o.pbase + o.pn; k++) {
 				// Each mode turns by its share of the pitch, shrinking by its decay; silent at Nyquist.
-				const double w = TAU * freq[j] * c.mode_ratio[k] / e.sr;
+				const double w = TAU * freq[j] * (pnote ? vmr[k] : c.mode_ratio[k]) / e.sr;
 				mcr[k] = e.mode_d[k] * std::cos(w);
 				mci[k] = e.mode_d[k] * std::sin(w);
-				mlv[k] = w < 0.98 * PI ? c.mode_level[k] : 0.0;
+				mlv[k] = w < 0.98 * PI ? (pnote ? vml[k] : c.mode_level[k]) : 0.0;
 			}
 		}
 		for (int k = o.pbase; k < o.pbase + o.pn; k++) {

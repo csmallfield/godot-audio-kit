@@ -1,0 +1,82 @@
+[gd_resource type="Resource" script_class="AKPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_5fqvo"]
+
+[resource]
+resource_name = "gak_gm_017_percussive_organ"
+script = ExtResource("1_5fqvo")
+category = "organ"
+oscillators = Array[Dictionary]([{
+&"drift": 0.0,
+&"level": 0.32,
+&"semitones": -12.0,
+&"shape": "sine"
+}, {
+&"drift": 0.0,
+&"level": 0.32,
+&"semitones": 0.0,
+&"shape": "sine"
+}, {
+&"drift": 0.0,
+&"level": 0.08038036580830657,
+&"semitones": 12.0,
+&"shape": "sine"
+}, {
+&"drift": 0.0,
+&"level": 0.17600000000000002,
+&"level_env": 2,
+&"semitones": 19.02,
+&"shape": "sine"
+}, {
+&"level": 0.15,
+&"level_env": 3,
+&"shape": "noise"
+}])
+filter = {
+&"cutoff_hz": 7500.0,
+&"q": 0.6,
+&"type": "lowpass"
+}
+amp_env = {
+&"attack_s": 0.004,
+&"decay_s": 0.05,
+&"release_s": 0.04,
+&"sustain": 1.0
+}
+env2 = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.22,
+&"release_s": 0.05,
+&"sustain": 0.0
+}
+env3 = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.007,
+&"release_s": 0.01,
+&"sustain": 0.0
+}
+mods = Array[Dictionary]([{
+&"amount": 1.0,
+&"dest": "fx1.speed",
+&"source": "mod_wheel"
+}])
+polyphony = 16
+velocity_sens = 0.2
+gain_db = -8.1
+seed = 17
+effects = Array[Dictionary]([{
+&"accel_s": 0.6,
+&"drive": 0.1,
+&"mix": 1.0,
+&"speed": 0.0,
+&"type": "rotary"
+}, {
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.1,
+&"predelay_ms": 10.0,
+&"room": 0.55,
+&"type": "reverb"
+}])

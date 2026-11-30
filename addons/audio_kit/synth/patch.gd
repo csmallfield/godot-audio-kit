@@ -371,6 +371,10 @@ static func editor_author() -> String:
 ## Level by key: [[key, dB], ...] in key order, joined by straight lines in
 ## dB and held flat past the ends. Empty: the same level on every key.
 @export var key_levels: Array = []
+## Tuning by key: [[key, cents], ...] in key order, joined by straight lines and
+## held flat past the ends: a piano's stretched octaves (flat in the bass, sharp
+## in the treble). Empty: equal temperament.
+@export var tune_keys: Array = []
 @export var gain_db := 0.0
 @export_range(-1.0, 1.0) var pan := 0.0
 ## Seeds noise, unison phases and the random source; same seed, same sound.
@@ -405,6 +409,8 @@ func describe() -> Dictionary:
 		d.velocity_curve = velocity_curve
 	if not key_levels.is_empty():
 		d.key_levels = key_levels
+	if not tune_keys.is_empty():
+		d.tune_keys = tune_keys
 	if not envelopes.is_empty():
 		d.envelopes = envelopes
 	if nyquist_clamp:
@@ -480,6 +486,19 @@ static func _compile_partials(o: Dictionary, c: Dictionary, modes: PackedFloat64
 	var damping := float(o.get("damping", mat.get("damping", 0.0)))
 	var rolloff := float(o.get("rolloff", 1.0))
 	var stretch := maxf(0.0, float(o.get("stretch", 0.0)))
+	# Per note: B by key (the ratios stay unstretched here and stretch at each note), the spectral
+	# slope by key and how far velocity lifts it.
+	# Only when set, so the compiled form (and Flavor's fingerprints of it) stays as it was.
+	var pstr := _points(o.get("stretch_keys", []), false)
+	var ptilt := _points(o.get("tilt_keys", []), false)
+	var ptv := float(o.get("tilt_velocity", 0.0))
+	if pstr.size() >= 2 or ptilt.size() >= 2 or ptv != 0.0:
+		c.pnote = true
+		c.pstr = pstr
+		c.ptilt = ptilt
+		c.ptv = ptv
+	if pstr.size() >= 2:
+		stretch = 0.0
 	var hardness := clampf(float(o.get("hardness", 1.0)), 0.0, 1.0)
 	c.excite = clampi(int(o.get("excite_from", 0)), 0, MAX_OSC) - 1 if modal else -1
 	var list := []   # [ratio, level, decay_s or -1 (from dec)]
@@ -776,6 +795,8 @@ func compile() -> Dictionary:
 		macros = _macros(),
 		n_lfo = out_lfo.size()}
 	_compile_filter_extras(out)
+	if not tune_keys.is_empty():
+		out.tune_kv = _points(tune_keys, false)
 	_compile_voice_extras(out)
 	return out
 
@@ -1178,13 +1199,20 @@ static func _compile_stages(e: Dictionary) -> Dictionary:
 
 ## key_levels as [key, gain, key, gain, ...] (linear gains), sorted by key.
 func _key_levels() -> PackedFloat64Array:
+	return _points(key_levels, true)
+
+
+## Points [[key, value], ...] as [key, value, key, value, ...] sorted by key; `db` turns
+## the values from dB into gains.
+static func _points(arr: Variant, db: bool) -> PackedFloat64Array:
 	var pts := []
-	for kv: Variant in key_levels:
-		if kv is Array and kv.size() >= 2:
-			pts.append([float(kv[0]), float(kv[1])])
+	if arr is Array:
+		for kv: Variant in arr:
+			if kv is Array and kv.size() >= 2:
+				pts.append([float(kv[0]), float(kv[1])])
 	pts.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var out := PackedFloat64Array()
 	for kv: Array in pts:
 		out.append(kv[0])
-		out.append(db_to_linear(kv[1]))
+		out.append(db_to_linear(kv[1]) if db else kv[1])
 	return out

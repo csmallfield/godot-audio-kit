@@ -1,0 +1,73 @@
+[gd_resource type="Resource" script_class="AKPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_3nqxv"]
+
+[resource]
+resource_name = "gak_gm_118_synth_drum"
+script = ExtResource("1_3nqxv")
+category = "perc"
+oscillators = Array[Dictionary]([{
+&"level": 0.7,
+&"semitones": -12.0,
+&"shape": "triangle"
+}, {
+&"level": 0.25,
+&"level_env": 3,
+&"shape": "noise"
+}])
+filter = {
+&"cutoff_hz": 3000.0,
+&"q": 1.0,
+&"type": "lowpass"
+}
+amp_env = {
+&"attack_s": 0.001,
+&"curve": "exp",
+&"decay_s": 0.6,
+&"release_s": 0.3,
+&"sustain": 0.0
+}
+env2 = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.25,
+&"release_s": 0.2,
+&"sustain": 0.0
+}
+env3 = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.06,
+&"release_s": 0.05,
+&"sustain": 0.0
+}
+mods = Array[Dictionary]([{
+&"amount": 18.0,
+&"dest": "pitch",
+&"source": "env2"
+}, {
+&"amount": 1.5,
+&"dest": "cutoff",
+&"source": "env2"
+}, {
+&"amount": 1.5,
+&"dest": "q",
+&"source": "mod_wheel"
+}])
+polyphony = 12
+velocity_sens = 0.7
+gain_db = -1.5
+seed = 118
+effects = Array[Dictionary]([{
+&"mix": 0.2,
+&"rate_hz": 0.5,
+&"stages": 4,
+&"type": "phaser"
+}, {
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.15,
+&"predelay_ms": 15.0,
+&"room": 0.55,
+&"type": "reverb"
+}])

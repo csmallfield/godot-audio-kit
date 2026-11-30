@@ -1,0 +1,116 @@
+[gd_resource type="Resource" script_class="AKPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_xubvg"]
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="2_ow0vn"]
+
+[sub_resource type="Resource" id="Resource_os8no"]
+script = ExtResource("1_xubvg")
+voice = &"click"
+params = {
+&"body": 0.3,
+&"body_hz": 250.0,
+&"decay_s": 0.003,
+&"freq_hz": 2800.0,
+&"mode": "band",
+&"q": 1.0
+}
+
+[resource]
+resource_name = "gak_gm_015_dulcimer"
+script = ExtResource("2_ow0vn")
+category = "pluck"
+oscillators = Array[Dictionary]([{
+&"level": 0.5,
+&"level_env": 3,
+&"shape": "noise"
+}, {
+&"drift": 0.0,
+&"level": 0.6,
+&"level_env": 3,
+&"shape": "triangle"
+}, {
+&"cents": 7.0,
+&"damping": 0.9,
+&"decay_s": 3.0,
+&"drift": 0.0,
+&"filter": "none",
+&"hardness": 0.8,
+&"level": 0.12,
+&"partials": 12,
+&"rolloff": 1.0,
+&"shape": "partials",
+&"stretch": 0.0003,
+&"velocity_sens": 0.5
+}, {
+&"drift": 0.0,
+&"filter": "none",
+&"level": 0.08,
+&"sample": SubResource("Resource_os8no"),
+&"shape": "sample",
+&"track": 0.4,
+&"velocity_sens": 0.8
+}])
+filter = {
+&"cutoff_hz": 6000.0,
+&"q": 0.6,
+&"type": "lowpass"
+}
+amp_env = {
+&"attack_s": 0.0,
+&"decay_s": 0.1,
+&"release_s": 1.2,
+&"sustain": 1.0
+}
+env3 = {
+&"stages": [{
+&"curve": "exp",
+&"level": 0.0,
+&"time_s": 0.003
+}],
+&"start": 1.0,
+&"sustain": -1,
+&"time_key": 0.8,
+&"time_key_center": 60
+}
+comb = {
+&"damp_hz": 4500.0,
+&"damp_track": 0.8,
+&"feedback": 0.9975,
+&"interp": "allpass",
+&"semitones": 0.0
+}
+mods = Array[Dictionary]([{
+&"amount": 0.8,
+&"dest": "comb.damp",
+&"source": "velocity"
+}, {
+&"amount": -1.5,
+&"dest": "comb.damp",
+&"source": "mod_wheel"
+}])
+polyphony = 16
+velocity_sens = 0.7
+key_levels = [[24, -1.0], [60, 0.0], [84, 3.5], [108, 6.0]]
+gain_db = 5.2
+seed = 15
+effects = Array[Dictionary]([{
+&"delay_ms": 6.0,
+&"depth_ms": 1.2,
+&"mix": 0.2,
+&"rate_hz": 0.4,
+&"type": "chorus"
+}, {
+&"low_db": -2.0,
+&"low_hz": 150.0,
+&"mid_db": 2.0,
+&"mid_hz": 2500.0,
+&"mid_q": 0.8,
+&"type": "eq"
+}, {
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.22,
+&"predelay_ms": 12.0,
+&"room": 0.6,
+&"type": "reverb"
+}])

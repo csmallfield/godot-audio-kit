@@ -62,7 +62,7 @@ The reader handles formats 0, 1 and 2, running status, note-on with velocity 0 a
 
 `addons/audio_kit/bank/gm_bank.tres` (`AKBank`) has an original patch for each of the 128 General MIDI programs and a recipe for each GM drum note (`docs/plans/gm-bank.md` has the designs and measurements). Each family has a sound model in `AKGeneralMidi` (`addons/audio_kit/midi/general_midi.gd`), and each program is a variant of it; `tools/make_bank.gd` writes them:
 
-- `bank/programs/<nnn>_<name>.tres`: the programs, listed in the bank's `programs` (its `families` name each family's first program);
+- `bank/programs/gak_gm_<nnn>_<name>.tres`: the programs, listed in the bank's `programs` (its `families` name each family's first program);
 - `bank/drums/<note>_<name>.tres`: a recipe per drum note 35–81 (`bank/drums/percussion.tres` for the notes around them), listed in the bank's `drums`.
 
 `AKGeneralMidi.program_patch(n)` builds a program's patch from code and `bank.patch_for(n)` loads it from the bank; `AKGeneralMidi.drum_recipe(note)` and `bank.drum_for(note)` do the same for drums. Every sound is original and synthesised: no samples, no third-party patches.
