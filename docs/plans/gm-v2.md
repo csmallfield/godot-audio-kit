@@ -212,6 +212,88 @@ The string version measures further from the recordings' centroids than the addi
 
 The rebuilt programs sat about 5 LU under the rest of the bank (test_bank_balance: the harpsichord 7.2 LU under the median), so each family fixed would have sounded quieter than the ones not yet fixed. Every program outside 0-7 is now brought to the loudness the rebuilt pianos reach in their role phrase (the test's phrase: a held four-note chord for pads, strings, organs, brass and effects, a melody for the rest): −16.3 LUFS, the basses 1.8 LU under, as the earlier by-ear pass left them. The whole bank now sits within −18.7 to −15.5 LUFS in that phrase (was −22 to −8.6), median −16.3. Gain goes in before the distortion on the overdriven programs, so their peaks don't follow `BALANCE_DB`; for those (and the new Rhodes) the difference moved into `PROGRAM_TRIM_DB` (same total gain). Families still get their own per-key fitting when they're rebuilt.
 
+
+## 2. Chromatic percussion (programs 8-15)
+
+### Research: who does it best, and why
+
+The most praised are physical models: **Pianoteq**'s chromatic percussion (two vibraphones, marimba, xylophone, celesta, glockenspiel, modelled bar by bar with resonators) and **AAS Chromaphone** (a material control morphs marimba into vibraphone). The case for them: a mallet's hardness changes the *spectrum* continuously with velocity, where sample libraries switch between a few layers. Among sampled sets, Vienna's Vital Mallets, Sonokinetic Mallets and Handcrafted Mallets lead. Struck bars and tubes are modal (a few inharmonic modes, each its own decay), which is how `_mallet` is built.
+
+### Local library and references (measured only)
+
+| Reference | What | Program |
+| --- | --- | --- |
+| VSCO 2 CE (CC0, `D:/12_library/gak/reference/vsco2ce`) | glockenspiel 6 notes, marimba 10, xylophone 8; one dynamic; named an octave below concert pitch | 9, 12, 13 |
+| University of Iowa MIS (free for any use, `.../reference/iowa_mis`) | vibraphone (sustain) and xylophone (hard rubber), pp, mf, ff, chromatic, anechoic, input level fixed (level against velocity is real); split into notes and named by measured pitch (`split2.py`) | 11, 13 |
+| Open Samples: Tubular Bells Wide (18 notes), Music Box Brass Bells (6) | | 14, 10 |
+| none found | celesta, dulcimer | 8, 15 |
+
+### Measurements against the current programs (strongest modes: ratio to the fundamental, level, decay)
+
+- **Marimba (12)**: modes 1 : 4.0 : 10.1 (ours 1 : 3.92, the 10th mostly missing); a bright attack (centroid at 20 ms 1.0-2.2 kHz; ours 185 Hz at F2, 0.9 kHz at C5); the fundamental's decay grows fast up the keyboard (2 dB/s at F2 to 90 at C7; to −40 dB 3.3 s at F2, 0.44 s at C7; ours 2.5 s and 1.0 s).
+- **Xylophone (13)**: 1 : 3.0 : 6.7-7; very short at the top (to −40 dB 0.15 s at C8, ours 0.34); ours twice as bright at the top (c20 9.6 against 3.5 kHz at G7). Ours plays an octave above the key.
+- **Glockenspiel (9)**: 1 : 3.0 : 5.7 : 9.0 (ours the free bar's 2.76 : 5.40 : 8.9); the upper modes die fast (35-170 dB/s; ours 16-27), so ours stays bright (c300 5.4-10.6 kHz against 2.4-6). Ours plays an octave above the key.
+- **Vibraphone (11)**: nearly a pure fundamental, the 4x mode at −18 to −38 dB (ours −6 to −16), the 10x only at ff and briefly; mf to ff is about +10 LU (ours pp to ff +6). (The pp notes split badly: to redo.)
+- **Tubular bells (14)**: modes 1.24, 2.0, 2.92, 4.0, 5.2, 6.5, 7.9 of the strike note (ours 1.21, 2.0, 2.99, 4.17, 5.56, 7.16: spread too wide at the top); ours darker (c20 0.8-2.1 kHz against about 2.2 flat).
+- **Music box (10)**: dense comb-like tine modes (2.6, 4.75, 7.4, 10.6, 14.2 × the lowest); ours the cantilever's 1 : 6.27 : 17.5; the recording decays faster (to −40 dB 0.7-1.7 s, ours about 2).
+
+### Marimba (12): rebuilt
+
+`_marimba`: modal banks at the measured ratios 1 : 4.0 : 10.1 (were 1 : 3.92 : 9.24). The fundamental and a quiet 4th sustain on a stages amp envelope that shortens up the keyboard (`time_key` 0.95); a strike bank of the 4th and 10th modes (short decays) brought by velocity and falling 14 dB an octave above G3; and a second strike bank for the low register's top modes near 20x and 38x, gone by the middle (−30 dB/oct above A2). The fixed-frequency tube resonator effect is gone (it didn't follow the note).
+
+| Hard notes | F2 | C3 | G3 | F4 | C5 | B5 | C7 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Centroid at 20 ms, recording / old / now (Hz) | 1419 / 185 / 949 | 1492 / 273 / 1066 | 1397 / 370 / 1138 | 943 / 627 / 1049 | 1321 / 884 / 1032 | 1265 / 1642 / 1335 | 2154 / 3486 / 2428 |
+| To −40 dB, recording / old / now (s) | 3.3 / 2.5 / 4.7 | 4.0 / 2.3 / 4.2 | 3.1 / 2.1 / 3.0 | 2.2 / 1.8 / 1.9 | 1.3 / 1.6 / 1.4 | 0.67 / 1.3 / 0.74 | 0.44 / 1.0 / 0.36 |
+
+Key levels fitted to the mean of the maps at velocity 0.66 and 1, the bass held under −3.6 dBFS at full velocity (the lowest notes read low, as elsewhere).
+
+### Xylophone (13): rebuilt
+
+`_xylophone`, on the marimba's plan: still an octave above the key. Modal banks at the measured 1 : 3.0 : 6.8 (were 1 : 3 : 6.1 : 9.8). The fundamental and a quiet 3rd sustain on a stages envelope that shortens fast up the keyboard (`time_key` 1.2); a strike bank (the 3rd, 6.8x and a faint 11.4x, short decays) brought by velocity and falling 18 dB an octave above the played E4. The two references disagree on length: VSCO's far microphone carries the room, Iowa's anechoic notes stop dead (0.03 s to −40 dB at C8), so the target sits between them, with a smaller, shorter reverb than before (mix 0.12, room 0.45). Velocity sensitivity 1.0 (was 0.7): Iowa's player spans 15-20 dB from pp to ff, ours spanned 6.
+
+| Hard notes (sounding) | G4 | C5 | G5 | C6 | G6 | C7 | C8 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Centroid at 20 ms, VSCO / Iowa / old / now (Hz) | 2973 / 860 / 828 / 1102 | 2595 / 927 / 1076 / 1437 | 2544 / 918 / 1636 / 1789 | 2349 / 1118 / 2192 / 1816 | 3120 / 1761 / 3217 / 2094 | 2748 / 2156 / 4166 / 2584 | 4447 / 1967 / 6451 / 5093 |
+| To −40 dB, VSCO / Iowa / old / now (s) | 1.26 / 0.84 / 1.06 / 1.09 | 1.4 / 0.66 / 1.02 / 0.79 | 1.08 / 0.32 / 0.85 / 0.48 | 0.78 / 0.29 / 0.85 / 0.44 | 0.45 / 0.14 / 0.63 / 0.31 | 0.39 / 0.04 / 0.69 / 0.15 | 0.15 / 0.03 / 0.54 / 0.03 |
+
+Key levels fitted flat (mean of the 0.66 and 1 maps), the top two held under −3 dBFS at full velocity (they read a little low). The role phrase sits at −15.9 LUFS, the marimba's at −16.1. Demos: `out/gm_v2/xylophone/` (and `xylophone_before/`).
+
+### Vibraphone (11): rebuilt
+
+Iowa's pp notes re-split (`splitpp.py`): the pp files are mostly hiss with the notes 15 dB over it, so the onsets are found per key on a narrow band at the note's pitch. `_vibraphone`, on the marimba's plan: the fundamental (3-7 dB/s, as measured) and a quiet 4th on a long stages envelope; a strike bank of the 4th brought by velocity; a second strike bank of the 10th, a flash as loud as the fundamental in the low register at full velocity, falling 30 dB an octave above G3. The motor stays (GM's habit, Iowa's is off): a gentler tremolo (0.2, was 0.3), the mod wheel faster and deeper.
+
+| Loud notes | F3 | C4 | F4 | F5 | F6 |
+| --- | --- | --- | --- | --- | --- |
+| 4th, recording / old / now (dB) | −18 / −11 / −16 | −20 / −7 / −12 | −18 / −7 / −13 | −22 / −5 / −13 | under −40 / −11 / −21 |
+| 10th, recording / old / now (dB) | 0 / −16 / −7 | −13 / −14 / −16 | −30 / −17 / −33 | none / −16 / none | none / −20 / none |
+| Centroid at 20 ms, recording / old / now (Hz) | 1509 / 524 / 1028 | 1137 / 782 / 850 | 804 / 971 / 682 | 1063 / 2070 / 1066 | 1449 / 3763 / 1797 |
+
+Iowa's pp to ff spans about 30 dB (20 pp to mf, 10 mf to ff); ours 12 (velocity sensitivity 1.0, the bank's linear velocity). Key levels fitted flat, the low notes' 10th held under −3.9 dBFS. Role phrase −16.3 LUFS. Demos: `out/gm_v2/vibraphone/` (and `vibraphone_before/`).
+
+### Glockenspiel (9) and celesta (8): rebuilt
+
+`_steel_bars`, on the marimba's plan, both an octave above the key. Steel bars tuned 1 : 3.0 : 5.7 : 9.0 (the glockenspiel was the free bar's 2.76 : 5.40 : 8.93 : 13.3); the fundamental and a quiet 3rd on a stages envelope shortening up the keyboard; a strike bank (3rd, 5.7x, 9th) brought by velocity, falling above the played G#5; a 2.72x bank for the top notes only (VSCO's C7-C8 keep just that). A modal mode's `decay_s` is a time constant (about 8.7 dB), not a time to −60 dB: the old 0.5-1.3 s strike decays gave 16-27 dB/s where the bars measure 40-170.
+
+| Glockenspiel, hard (sounding) | G5 | C6 | G6 | C7 | G7 | C8 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Centroid at 20 ms, VSCO / old / now (Hz) | 4664 / 3160 / 2974 | 5142 / 4265 / 3946 | 5421 / 5864 / 5756 | 6308 / 6633 / 6994 | 5891 / 7667 / 7853 | 6795 / 7069 / 6800 |
+| Centroid at 300 ms, VSCO / old / now (Hz) | 3296 / 2812 / 1596 | 2443 / 3497 / 2013 | 2675 / 5446 / 3075 | 3926 / 5729 / 3340 | 3885 / 6925 / 4174 | 6004 / 5955 / 4925 |
+| To −40 dB, VSCO / old / now (s) | 3.8 / 3.7 / long | 4.2 / 3.5 / 3.9 | 2.5 / 2.8 / 2.7 | 2.3 / 2.7 / 2.4 | 2.4 / 2.3 / 1.9 | 1.1 / 2.1 / 1.6 |
+
+The celesta (no reference): the same bars under felt hammers (hardness 0.6, the strike bank a fifth as loud, faster), over the wooden box (resonator), dampers (release 0.45 s, t60 3.5 s at C5), so mostly fundamental. Key levels fitted flat for both; role phrases −16.4 and −16.3 LUFS. Demos: `out/gm_v2/steel_bars/` (and `steel_bars_before/`).
+
+### Tubular bells (14): rebuilt; music box (10): shortened; dulcimer (15): unchanged
+
+`_tubular`: the measured modes against the strike note, 0.65, 1.24, 2.0, 2.92, 4.0 ringing long (were 0.222 ... 7.16, the upper ones spread too wide), and a strike bank of 5.2, 6.5, 7.9, 9.4, 11.2 dying at 30-65 dB/s (were all a few dB/s), brought by velocity and falling 14 dB an octave above C4, so the brightness stays near flat up the range as recorded (the low-pass no longer tracks the key).
+
+| Tubular bells, hard | C4 | E4 | A4 | C5 | F5 |
+| --- | --- | --- | --- | --- | --- |
+| Centroid at 20 ms, recording / old / now (Hz) | 2099 / 810 / 1607 | 2736 / 1005 / 1825 | 2309 / 1337 / 2070 | 2234 / 1560 / 2240 | 2395 / 2084 / 2481 |
+| To −40 dB, recording / now (s); the old rang past 4 s | 7.2 / 4.4 | 4.5 / 4.8 | 4.5 / 4.8 | 3.0 / 4.6 | 4.4 / 4.3 |
+
+Music box: the Open Samples "Music Box Brass Bells" turned out to be bells (energy 20-36x over the named pitch), not a comb, so only its length is used: the tines' modes now decay with a 0.4 s time constant and a 2.2 s envelope (were 1.4 and 4), to −40 dB in about 1 s (the recording 0.7-1.7, ours was 2-3). The dulcimer has no reference and stays as it is (a string loop). Key levels fitted flat; role phrases −16.3 LUFS. Demos: `out/gm_v2/bells/` (and `bells_before/`).
+
 ## Prefix: done
 
 Files `addons/audio_kit/bank/programs/gak_gm_<nnn>_<name>.tres`, resource names `gak_gm_<nnn>_<name>` (drum recipes `gak_gm_drum_<name>`).

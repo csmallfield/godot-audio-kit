@@ -10,7 +10,7 @@ params = {
 &"decay_s": 0.003,
 &"freq_hz": 2500.0,
 &"mode": "band",
-&"q": 1.2
+&"q": 1.0
 }
 
 [resource]
@@ -18,73 +18,76 @@ resource_name = "gak_gm_014_tubular_bells"
 script = ExtResource("2_y6f4s")
 category = "bell"
 oscillators = Array[Dictionary]([{
-&"damping": 0.45,
-&"decay_s": 7.0,
 &"drift": 0.0,
 &"hardness": 0.8,
-&"level": 0.75,
-&"modes": [{
-&"level": 0.15,
-&"ratio": 0.222
-}, {
-&"level": 0.35,
-&"ratio": 0.617
-}, {
 &"level": 0.6,
-&"ratio": 1.21
+&"modes": [{
+&"decay_s": 60.0,
+&"level": 0.15,
+&"ratio": 0.65
 }, {
-&"level": 1.0,
+&"decay_s": 60.0,
+&"level": 0.35,
+&"ratio": 1.24
+}, {
+&"decay_s": 60.0,
+&"level": 0.55,
 &"ratio": 2.0
 }, {
-&"level": 0.8,
-&"ratio": 2.99
+&"decay_s": 8.0,
+&"level": 1.0,
+&"ratio": 2.92
 }, {
-&"level": 0.6,
-&"ratio": 4.17
-}, {
-&"level": 0.35,
-&"ratio": 5.56
-}, {
-&"level": 0.2,
-&"ratio": 7.16
+&"decay_s": 4.0,
+&"level": 0.5,
+&"ratio": 4.0
 }],
-&"semitones": 0.0,
 &"shape": "modal"
 }, {
-&"damping": 0.45,
-&"decay_s": 3.5,
 &"drift": 0.0,
-&"level": 0.3,
+&"hardness": 0.8,
+&"key_scaling": {
+&"break_key": 60,
+&"left_curve": "lin",
+&"left_db_oct": 0.0,
+&"right_curve": "lin",
+&"right_db_oct": -14.0
+},
+&"level": 2.2,
 &"modes": [{
+&"decay_s": 0.4,
 &"level": 1.0,
-&"ratio": 2.99
+&"ratio": 5.2
 }, {
-&"level": 1.0,
-&"ratio": 4.17
+&"decay_s": 0.27999999999999997,
+&"level": 0.9,
+&"ratio": 6.5
 }, {
+&"decay_s": 0.18,
+&"level": 0.9,
+&"ratio": 7.9
+}, {
+&"decay_s": 0.18,
 &"level": 0.8,
-&"ratio": 5.56
+&"ratio": 9.4
 }, {
-&"level": 0.6,
-&"ratio": 7.16
-}, {
-&"level": 0.4,
-&"ratio": 8.95
+&"decay_s": 0.144,
+&"level": 0.7,
+&"ratio": 11.2
 }],
-&"semitones": 0.0,
 &"shape": "modal",
 &"velocity_sens": 1.0
 }, {
 &"drift": 0.0,
 &"filter": "none",
-&"level": 0.12,
+&"level": 0.08,
 &"sample": SubResource("Resource_vh6xo"),
 &"shape": "sample",
 &"track": 0.4,
-&"velocity_sens": 0.8
+&"velocity_sens": 1.0
 }])
 filter = {
-&"cutoff_hz": 7000.0,
+&"cutoff_hz": 9000.0,
 &"q": 0.6,
 &"type": "lowpass"
 }
@@ -94,30 +97,29 @@ amp_env = {
 &"level": 1.0,
 &"time_s": 0.001
 }, {
-&"curve": "exp",
-&"level": 0.0,
-&"time_s": 30.0
+&"amount": -6.9,
+&"curve": "power",
+&"level": 0.001,
+&"time_s": 10.0
 }],
-&"time_key": 0.5,
-&"time_key_center": 72
+&"sustain": 1,
+&"time_key": 0.35,
+&"time_key_center": 60,
+&"time_key_stages": [1]
 }
 mods = Array[Dictionary]([{
 &"amount": 1.5,
 &"dest": "cutoff",
 &"source": "velocity"
 }, {
-&"amount": 0.5,
-&"dest": "cutoff",
-&"source": "key"
-}, {
 &"amount": -1.5,
 &"dest": "cutoff",
 &"source": "mod_wheel"
 }])
 polyphony = 16
-velocity_sens = 0.7
-key_levels = [[36, 2.0], [72, 0.0], [108, -3.0]]
-gain_db = -18.8
+velocity_sens = 1.0
+key_levels = [[36, 1.6], [41, 2.3], [48, 0.8], [53, 0.9], [60, 0.0], [65, 4.0], [72, 6.0], [77, 6.6], [84, 5.3], [89, 5.5], [96, 5.4], [103, 6.2], [108, 6.9]]
+gain_db = -19.4
 seed = 14
 effects = Array[Dictionary]([{
 &"damp": 0.5,

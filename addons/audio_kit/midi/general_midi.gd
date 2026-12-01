@@ -220,8 +220,8 @@ static func _tom(hz: float, decay_s: float, floor := false) -> AKRecipe:
 
 ## Levels so one C4 note (velocity 1, held 1.5 s) of each program patch peaks near -6 dBFS
 ## (measured by tools/measure_levels.gd; BALANCE_DB is added on top).
-const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: 1.9, 5: -5.8, 6: -5.2, 7: -7.5, 8: -8.2, 9: -11.8,
-	10: -8.1, 11: -7.5, 12: -8.2, 13: -8.1, 14: -13.9, 15: 2.7, 16: -3.3, 17: -5.1, 18: -11.4, 19: -2.2,
+const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: 1.9, 5: -5.8, 6: -5.2, 7: -7.5, 8: -5.7, 9: -14.2,
+	10: -7.9, 11: -8.5, 12: -10.5, 13: -7.6, 14: -18.7, 15: 2.7, 16: -3.3, 17: -5.1, 18: -11.4, 19: -2.2,
 	20: -11.7, 21: -13.3, 22: -9.5, 23: -13.4, 24: 0.0, 25: -1.6, 26: -1.3, 27: -0.7, 28: -4.0, 29: -8.6,
 	30: -9.3, 31: -3.1, 32: 1.4, 33: -0.8, 34: -2.1, 35: -0.2, 36: -4.2, 37: -4.4, 38: -5.2, 39: -12.3,
 	40: -4.4, 41: -4.5, 42: -2.1, 43: -1.6, 44: -9.6, 45: -0.6, 46: -2.5, 47: -9.0, 48: -6.0, 49: -3.7,
@@ -242,8 +242,8 @@ const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: 1.9, 5: -5.8, 6: -5
 ## for the rest; tests/test_midi.gd test_bank_balance): -16.3 LUFS, the basses 1.8 LU under (as the
 ## earlier by-ear pass left them against the keys in tests/midi/groove_meter_pedal.mid; loudness
 ## weighting under-reads bass). Families get their own per-key fitting as they are rebuilt.
-const BALANCE_DB := {0: -0.8, 2: 1.2, 3: 2.2, 4: 3.4, 5: -4.5, 6: -2.1, 7: 3.0, 8: -3.9, 9: -4.4,
-	10: -4.8, 11: -4.5, 12: -2.6, 13: -0.7, 14: -4.9, 15: -1.5, 16: -8.9, 17: -9.4, 18: -6.9, 19: -7.8,
+const BALANCE_DB := {0: -0.8, 2: 1.2, 3: 2.2, 4: 3.4, 5: -4.5, 6: -2.1, 7: 3.0, 8: -6.4, 9: -3.2,
+	10: -2.0, 11: -1.8, 12: -2.6, 13: 0.6, 14: -0.7, 15: -1.5, 16: -8.9, 17: -9.4, 18: -6.9, 19: -7.8,
 	20: -9.2, 21: -8.6, 22: -12.2, 23: -7.7, 24: -1.3, 25: 1.8, 26: 0.3, 27: 0.7, 28: 6.3, 29: -4.0,
 	30: -2.9, 31: -7.0, 32: -3.8, 33: -0.4, 34: -0.3, 35: -2.0, 36: 2.1, 37: -3.7, 38: -1.9, 39: -0.3,
 	40: -4.7, 41: -5.3, 42: -8.2, 43: -7.5, 44: 0.2, 45: 3.2, 46: -2.2, 47: -2.6, 48: -2.4, 49: -3.9,
@@ -1302,29 +1302,22 @@ const _CLAV := {fb = 0.991, fb_key = 0.006, damp_hz = 2200.0, damp_track = 0.6, 
 static func _mallet(program: int) -> AKPatch:
 	var o: Dictionary
 	match program:
-		8:   # celesta: tuned steel bars over wooden resonator boxes: mostly fundamental, a soft felt hammer
-			o = {modes = [[1.0, 1.0], [4.0, 0.22], [9.9, 0.06]], high = [[4.0, 1.0], [9.9, 0.5], [17.3, 0.3]], decay = 1.6, damping = 0.9, semis = 12.0,
-				click = [3000.0, 0.05], cutoff = 3500.0, T = 4.0, room = 0.2, box = true, release = 0.5}
-		9:   # glockenspiel: bare steel bars, untuned overtones (a free bar), hard brass mallets
-			o = {material = "bar", decay = 2.6, damping = 0.55, semis = 12.0, hardness = 0.9, high = [[2.756, 1.0], [5.404, 0.8], [8.933, 0.5], [13.34, 0.3]],
-				click = [6000.0, 0.12], cutoff = 9000.0, T = 6.0, room = 0.22, release = 2.5}
+		8:   # celesta: the glockenspiel's bars, felt hammers (see _steel_bars)
+			return _steel_bars(_CELESTA)
+		9:   # glockenspiel: measured (see _steel_bars)
+			return _steel_bars(_GLOCK)
 		10:  # music box: plucked steel comb tines (a cantilever's modes), a tick of the mechanism
-			o = {modes = [[1.0, 1.0], [6.267, 0.3], [17.55, 0.12]], high = [[6.267, 1.0], [17.55, 0.5], [34.39, 0.25]], decay = 1.4, damping = 0.7, semis = 12.0,
-				click = [5000.0, 0.08], cutoff = 7000.0, T = 4.0, room = 0.26, wobble = true, release = 2.0}
-		11:  # vibraphone: aluminium bars tuned 1:4:10, soft yarn mallets, the motor's tremolo, a damper
-			o = {modes = [[1.0, 1.0], [4.0, 0.18], [10.0, 0.05]], high = [[4.0, 1.0], [10.0, 0.6]], decay = 3.5, damping = 0.9, semis = 0.0,
-				click = [1800.0, 0.05], cutoff = 3000.0, T = 14.0, room = 0.22, trem = true, release = 0.35}
-		12:  # marimba: rosewood bars tuned 1:4:10 over tube resonators, soft mallets, short high notes
-			o = {modes = [[1.0, 1.0], [3.92, 0.2], [9.24, 0.06]], high = [[3.92, 1.0], [9.24, 0.6], [16.2, 0.3]], decay = 0.9, damping = 1.3, semis = 0.0,
-				click = [1200.0, 0.12], cutoff = 2500.0, T = 3.0, room = 0.14, tube = true, release = 1.0}
-		13:  # xylophone: harder wood, tuned to the twelfth (1:3), hard mallets, dry and short, an octave up
-			o = {modes = [[1.0, 1.0], [3.0, 0.4], [6.1, 0.15], [9.8, 0.08]], high = [[3.0, 1.0], [6.1, 0.7], [9.8, 0.5], [14.2, 0.3]], decay = 0.45, damping = 1.0, semis = 12.0,
-				click = [3500.0, 0.2], cutoff = 6000.0, T = 1.6, room = 0.14, release = 0.6}
-		14:  # tubular bells: a tube's modes (as (2n+1)^2), placed so modes 4-6 (about 2:3:4) give the key
-			# as their virtual pitch, the strike note an octave under mode 4; long, metallic
-			o = {modes = [[0.222, 0.15], [0.617, 0.35], [1.21, 0.6], [2.0, 1.0], [2.99, 0.8], [4.17, 0.6], [5.56, 0.35], [7.16, 0.2]],
-				high = [[2.99, 1.0], [4.17, 1.0], [5.56, 0.8], [7.16, 0.6], [8.95, 0.4]], decay = 7.0, damping = 0.45, semis = 0.0,
-				click = [2500.0, 0.12], cutoff = 7000.0, T = 30.0, room = 0.3, release = 4.0}
+			o = {modes = [[1.0, 1.0], [6.267, 0.3], [17.55, 0.12]], high = [[6.267, 1.0], [17.55, 0.5], [34.39, 0.25]], decay = 0.4, damping = 0.7, semis = 12.0,
+				click = [5000.0, 0.08], cutoff = 7000.0, T = 2.2, room = 0.26, wobble = true, release = 2.0,
+				kl = [[36, 0.8], [41, 0.9], [48, 0.2], [53, -0.1], [60, 0.7], [65, 1.4], [72, 0.9], [77, -0.5], [84, -1.0], [89, -1.4], [96, -0.4], [103, 0.0], [108, 0.5]]}
+		11:  # vibraphone: measured (see _vibraphone)
+			return _vibraphone()
+		12:  # marimba: measured (see _marimba)
+			return _marimba()
+		13:  # xylophone: measured (see _xylophone)
+			return _xylophone()
+		14:  # tubular bells: measured (see _tubular)
+			return _tubular()
 		15:  # dulcimer: hammered courses of wire strings (a comb), the courses' beating (a detuned bank)
 			return _dulcimer()
 	var main := {shape = "modal", level = 0.75, drift = 0.0, decay_s = float(o.decay), damping = float(o.damping), semitones = float(o.semis),
@@ -1364,10 +1357,193 @@ static func _mallet(program: int) -> AKPatch:
 	fx.append(_rev(float(o.room), 0.6, 12.0))
 	p.effects = fx
 	p.velocity_sens = 0.7
-	p.key_levels = [[36, 2.0], [72, 0.0], [108, -3.0]]
+	p.key_levels = o.get("kl", [[36, 2.0], [72, 0.0], [108, -3.0]])
 	p.polyphony = 16
 	p.category = "bell"
 	return p
+
+
+## Tubular bells, measured on Open Samples' Tubular Bells Wide (18 notes C4-F5; measured only, see
+## docs/plans/gm-v2.md). A tube's modes, placed against the strike note (the key, a virtual pitch, no mode
+## there): 0.65, 1.24, 2.0, 2.92, 4.0 ringing long (a few dB/s), 5.2, 6.5, 7.9, 9.4, 11.2 the strike's
+## brightness, dying at 15-80 dB/s. The 2.92 or 6.5 the loudest at the strike.
+static func _tubular() -> AKPatch:
+	var c: Dictionary = _TUB
+	var oscs := [{shape = "modal", level = 0.6, drift = 0.0, hardness = 0.8,
+			modes = _modes([[0.65, 0.15, 60.0], [1.24, 0.35, 60.0], [2.0, 0.55, 60.0], [2.92, 1.0, 8.0], [4.0, 0.5, 4.0]])},
+		# The strike's upper modes, brought by velocity.
+		{shape = "modal", level = float(c.hi), velocity_sens = 1.0, drift = 0.0, hardness = 0.8,
+			modes = _modes([[5.2, 1.0, float(c.d5)], [6.5, 0.9, float(c.d5) * 0.7], [7.9, 0.9, float(c.d8)], [9.4, 0.8, float(c.d8)], [11.2, 0.7, float(c.d8) * 0.8]]),
+			key_scaling = {break_key = 60, left_db_oct = 0.0, right_db_oct = float(c.hi_key_db), left_curve = "lin", right_curve = "lin"}},
+		_layer(_rcp(&"click", {mode = "band", freq_hz = 2500.0, q = 1.0, decay_s = 0.003}), float(c.click), 0.4, {velocity_sens = 1.0})]
+	var p := _new(oscs, {type = "lowpass", cutoff_hz = float(c.cutoff), q = 0.6},
+		{stages = [{time_s = 0.001, level = 1.0}, {time_s = float(c.t60), level = 0.001, curve = "power", amount = -6.9}],
+			sustain = 1, release_s = float(c.release), time_key = float(c.time_key), time_key_center = 60, time_key_stages = [1]})
+	p.mods = [{source = "velocity", dest = "cutoff", amount = 1.5},
+		{source = "mod_wheel", dest = "cutoff", amount = -1.5}]
+	p.effects = [_rev(0.3, 0.6, 12.0)]
+	p.velocity_sens = 1.0
+	p.key_levels = c.kl
+	p.polyphony = 16
+	p.category = "bell"
+	return p
+
+
+const _TUB := {hi = 2.2, hi_key_db = -14.0, d5 = 0.4, d8 = 0.18, click = 0.08, cutoff = 9000.0, t60 = 10.0, time_key = 0.35, release = 4.0,
+	kl = [[36, 1.6], [41, 2.3], [48, 0.8], [53, 0.9], [60, 0.0], [65, 4.0], [72, 6.0], [77, 6.6], [84, 5.3], [89, 5.5], [96, 5.4], [103, 6.2], [108, 6.9]]}
+
+
+## Glockenspiel, measured on VSCO 2 CE's (6 notes G5-C8, one dynamic; measured only, see
+## docs/plans/gm-v2.md), and the celesta built from it. Steel bars tuned 1 : 3.0 : 5.7 : 9.0, played an
+## octave above the key. The glockenspiel's strike: the upper modes as loud as the fundamental, dying
+## fast (40-170 dB/s against the fundamental's 5-30); the top notes keep only a 2.7x. The celesta: the
+## same bars struck by felt hammers over wooden boxes, so a softer strike, mostly fundamental, shorter.
+static func _steel_bars(c: Dictionary) -> AKPatch:
+	var oscs := [{shape = "modal", level = 0.75, drift = 0.0, hardness = float(c.hard), semitones = 12.0,
+			modes = _modes([[1.0, 1.0, 60.0], [3.0, float(c.m3), float(c.d3)]])},
+		# The strike's upper modes: velocity and the key's height decide how much.
+		{shape = "modal", level = float(c.hi), velocity_sens = 1.0, drift = 0.0, hardness = float(c.hard), semitones = 12.0,
+			modes = _modes([[3.0, float(c.a3), float(c.d3s)], [5.7, float(c.a57), float(c.d57)], [9.0, float(c.a9), float(c.d9)]]),
+			key_scaling = {break_key = int(c.hi_key), left_db_oct = 0.0, right_db_oct = float(c.hi_key_db), left_curve = "lin", right_curve = "lin"}},
+		# The top notes' one overtone, near 2.7x.
+		{shape = "modal", level = float(c.top), velocity_sens = 1.0, drift = 0.0, hardness = float(c.hard), semitones = 12.0,
+			modes = _modes([[2.72, 1.0, float(c.d57)]]),
+			key_scaling = {break_key = int(c.hi_key), left_db_oct = -24.0, right_db_oct = 0.0, left_curve = "lin", right_curve = "lin"}},
+		_layer(_rcp(&"click", {mode = "band", freq_hz = float(c.click_hz), q = 1.0, decay_s = 0.002}), float(c.click), 0.4, {velocity_sens = 1.0})]
+	var p := _new(oscs, {type = "lowpass", cutoff_hz = float(c.cutoff), q = 0.6},
+		{stages = [{time_s = 0.001, level = 1.0}, {time_s = float(c.t60), level = 0.001, curve = "power", amount = -6.9}],
+			sustain = 1, release_s = float(c.release), time_key = float(c.time_key), time_key_center = 72, time_key_stages = [1]})
+	p.mods = [{source = "velocity", dest = "cutoff", amount = 1.5}, {source = "key", dest = "cutoff", amount = 0.3},
+		{source = "mod_wheel", dest = "cutoff", amount = -1.5}]
+	var fx: Array[Dictionary] = []
+	if c.has("box"):
+		fx.append({type = "resonator", freq1_hz = 600.0, freq2_hz = 1500.0, freq3_hz = 3200.0, q1 = 1.5, q2 = 1.5, q3 = 1.5, mix = 0.12})
+	fx.append(_rev(float(c.room), 0.6, 12.0))
+	p.effects = fx
+	p.velocity_sens = 1.0
+	p.key_levels = c.kl
+	p.polyphony = 16
+	p.category = "bell"
+	return p
+
+
+const _GLOCK := {hard = 0.9, m3 = 0.05, d3 = 1.0, d3s = 0.2, hi = 1.6, a3 = 0.6, a57 = 1.0, d57 = 0.1, a9 = 0.3, d9 = 0.15, hi_key = 80, hi_key_db = -8.0, top = 0.3,
+	click_hz = 6000.0, click = 0.1, cutoff = 9000.0, t60 = 7.0, time_key = 0.8, release = 2.5, room = 0.2,
+	kl = [[36, 1.4], [41, 1.3], [48, 0.7], [53, 0.3], [60, 0.0], [65, 0.5], [72, -0.5], [77, -0.8], [84, -0.1], [89, 1.0], [96, 2.2], [103, 4.0], [108, 5.3]]}
+const _CELESTA := {hard = 0.6, m3 = 0.03, d3 = 0.6, d3s = 0.12, hi = 0.35, a3 = 0.5, a57 = 0.6, d57 = 0.07, a9 = 0.15, d9 = 0.1, hi_key = 72, hi_key_db = -8.0, top = 0.1,
+	click_hz = 2500.0, click = 0.04, cutoff = 4500.0, t60 = 3.5, time_key = 0.6, release = 0.45, room = 0.2, box = true,
+	kl = [[36, 0.8], [41, 1.0], [48, 0.5], [53, 0.4], [60, 0.0], [65, 1.5], [72, 0.5], [77, -0.8], [84, -1.0], [89, -0.9], [96, 0.0], [103, 2.0], [108, 3.0]]}
+
+
+## Vibraphone, measured on Iowa's (F3-F6, pp mf ff, pedal down, motor off, anechoic; measured only, see
+## docs/plans/gm-v2.md). Aluminium bars tuned 1 : 4 : 10. Nearly a pure fundamental ringing long (3-7 dB/s);
+## the 4th at -12 to -25 dB at ff, -18 to -38 at mf, gone at pp; the 10th as loud as the fundamental at
+## the strike in the low register at ff, gone in a tenth of a second, -13 dB at C4, gone above F4. The
+## motor is GM's habit: a gentle tremolo, the mod wheel faster and deeper.
+static func _vibraphone() -> AKPatch:
+	var c: Dictionary = _VIBE
+	var oscs := [{shape = "modal", level = 0.75, drift = 0.0, hardness = 0.7,
+			modes = _modes([[1.0, 1.0, 60.0], [4.0, float(c.m4), float(c.m4_s)]])},
+		# The strike's 4th: velocity decides how much.
+		{shape = "modal", level = float(c.hi4), velocity_sens = 1.0, drift = 0.0, hardness = 0.7,
+			modes = _modes([[4.0, 1.0, float(c.m4_s) * 0.5]]),
+			key_scaling = {break_key = 72, left_db_oct = 0.0, right_db_oct = -4.0, left_curve = "lin", right_curve = "lin"}},
+		# The low register's 10th, a flash at the strike, gone by the middle.
+		{shape = "modal", level = float(c.m10), velocity_sens = 1.0, drift = 0.0, hardness = 0.7,
+			modes = _modes([[10.0, 1.0, float(c.m10_s)]]),
+			key_scaling = {break_key = int(c.m10_key), left_db_oct = 0.0, right_db_oct = -30.0, left_curve = "lin", right_curve = "lin"}},
+		_layer(_rcp(&"click", {mode = "band", freq_hz = float(c.click_hz), q = 1.0, decay_s = 0.004}), float(c.click), 0.4, {velocity_sens = 1.0})]
+	var p := _new(oscs, {type = "lowpass", cutoff_hz = float(c.cutoff), q = 0.6},
+		{stages = [{time_s = 0.001, level = 1.0}, {time_s = float(c.t60), level = 0.001, curve = "power", amount = -6.9}],
+			sustain = 1, release_s = float(c.release), time_key = float(c.time_key), time_key_center = 60, time_key_stages = [1]})
+	p.mods = [{source = "velocity", dest = "cutoff", amount = 1.5}, {source = "key", dest = "cutoff", amount = float(c.cut_key)}]
+	# The motor: a free tremolo; the mod wheel runs it faster and deeper.
+	p.lfo2 = {shape = "sine", rate_hz = 4.5, free = true}
+	p.mods.append({source = "lfo2", dest = "amp", amount = float(c.trem)})
+	p.mods.append({source = "mod_wheel", dest = "lfo2.rate", amount = 0.8})
+	p.mods.append({source = "lfo2", via = "mod_wheel", dest = "amp", amount = 0.25})
+	p.effects = [{type = "chorus", rate_hz = 4.5, depth_ms = 0.3, delay_ms = 2.0, voices = 1, mix = 0.12}, _rev(0.2, 0.6, 12.0)]
+	p.velocity_sens = float(c.amp_vs)
+	p.key_levels = c.kl
+	p.polyphony = 16
+	p.category = "bell"
+	return p
+
+
+const _VIBE := {m4 = 0.02, m4_s = 3.0, hi4 = 0.15, m10 = 3.0, m10_s = 0.04, m10_key = 55, click_hz = 1800.0, click = 0.05,
+	cutoff = 3500.0, cut_key = 0.2, t60 = 16.0, time_key = 0.3, release = 0.35, amp_vs = 1.0, trem = 0.2,
+	kl = [[36, -1.6], [41, -3.0], [48, -3.7], [53, -4.0], [60, 0.0], [65, -0.9], [72, -1.3], [77, 1.8], [84, -0.9], [89, -3.0], [96, -3.2], [103, -3.8], [108, -3.5]]}
+
+
+## Marimba, measured on VSCO 2 CE's (10 notes F2-C7, loud; measured only, see docs/plans/gm-v2.md).
+## Rosewood bars tuned 1 : 4.0 : 10.1 over tube resonators. The strike: the 10th mode about as loud
+## as the fundamental in the low register, with modes near 20x (as loud) and 38x (-13 dB): the bright
+## "tock", gone in a tenth of a second, fading
+## up the keyboard (-28 dB at B3, gone above F4); the 4th at -11 to -21 dB in the middle, gone above
+## G5. The fundamental's decay grows fast up the keyboard (8 dB/s at C3, 28 at C5, 89 at C7). A
+## softer mallet brings up less of the upper modes and the knock.
+static func _marimba() -> AKPatch:
+	var c: Dictionary = _MARIMBA
+	var oscs := [{shape = "modal", level = 0.75, drift = 0.0, hardness = 0.8,
+			modes = _modes([[1.0, 1.0, 60.0], [4.0, float(c.m4), float(c.m4_s)]])},
+		# The strike's upper modes: velocity and the key's height decide how much.
+		{shape = "modal", level = float(c.hi), velocity_sens = 1.0, drift = 0.0, hardness = 0.8,
+			modes = _modes([[4.0, float(c.hi4), float(c.m4_s)], [10.1, 1.0, float(c.m10_s)]]),
+			key_scaling = {break_key = int(c.hi_key), left_db_oct = 0.0, right_db_oct = float(c.hi_key_db), left_curve = "lin", right_curve = "lin"}},
+		# The low register's top modes (near 20x and 38x), gone by the middle.
+		{shape = "modal", level = float(c.hi) * float(c.m20), velocity_sens = 1.0, drift = 0.0, hardness = 0.8,
+			modes = _modes([[20.2, 1.0, 0.07], [38.0, 0.25, 0.06]]),
+			key_scaling = {break_key = 45, left_db_oct = 0.0, right_db_oct = -30.0, left_curve = "lin", right_curve = "lin"}},
+		_layer(_rcp(&"click", {mode = "band", freq_hz = float(c.click_hz), q = 1.0, decay_s = 0.003}), float(c.click), 0.4, {velocity_sens = 1.0})]
+	var p := _new(oscs, {type = "lowpass", cutoff_hz = float(c.cutoff), q = 0.6},
+		{stages = [{time_s = 0.001, level = 1.0}, {time_s = float(c.t60), level = 0.001, curve = "power", amount = -6.9}],
+			sustain = 1, release_s = float(c.release), time_key = float(c.time_key), time_key_center = 60, time_key_stages = [1]})
+	p.mods = [{source = "velocity", dest = "cutoff", amount = 1.5}, {source = "key", dest = "cutoff", amount = 0.5},
+		{source = "mod_wheel", dest = "cutoff", amount = -1.5}]
+	p.effects = [_rev(0.14, 0.6, 12.0)]
+	p.velocity_sens = float(c.amp_vs)
+	p.key_levels = c.kl
+	p.polyphony = 16
+	p.category = "bell"
+	return p
+
+
+const _MARIMBA := {m4 = 0.08, m4_s = 0.25, hi = 1.6, hi4 = 0.1, m20 = 1.0, m10_s = 0.08, hi_key = 55, hi_key_db = -14.0, click_hz = 1500.0, click = 0.15,
+	cutoff = 6000.0, t60 = 4.0, time_key = 0.95, release = 0.6, amp_vs = 0.6,
+	# Fitted to the mean of the loudness maps at velocity 0.66 and 1, the bass held under -3 dBFS.
+	kl = [[21, -1.5], [24, -1.5], [28, -1.5], [31, -1.5], [36, -1.5], [40, -1.7], [43, -1.9], [48, -0.7], [55, -1.2], [60, 0.7], [67, 2.8], [72, 3.5], [84, 5.5], [96, 5.8], [108, 7.9]]}
+
+
+## Xylophone, measured on VSCO 2 CE's (8 notes G4-C8, loud, a far microphone) and Iowa's (F4-C8, pp
+## mf ff, anechoic; measured only, see docs/plans/gm-v2.md). Rosewood bars tuned 1 : 3.0 : 6.7-7, played
+## an octave above the key. The strike: the 3rd at -12 to -33 dB and the 7th at -9 to -29 dB below C6,
+## both gone in a few tenths of a second; above C6 the fundamental alone. The fundamental dies much
+## faster than a marimba's and faster still up the keyboard (about 40 dB/s at G4, 100 at C6, 300+ at C8).
+static func _xylophone() -> AKPatch:
+	var c: Dictionary = _XYLO
+	var oscs := [{shape = "modal", level = 0.75, drift = 0.0, hardness = 0.9, semitones = 12.0,
+			modes = _modes([[1.0, 1.0, 60.0], [3.0, float(c.m3), float(c.m3_s)]])},
+		# The strike's upper modes: velocity and the key's height decide how much.
+		{shape = "modal", level = float(c.hi), velocity_sens = 1.0, drift = 0.0, hardness = 0.9, semitones = 12.0,
+			modes = _modes([[3.0, float(c.hi3), float(c.m3_s)], [6.8, 1.0, float(c.m7_s)], [11.4, float(c.m11), float(c.m7_s) * 0.6]]),
+			key_scaling = {break_key = int(c.hi_key), left_db_oct = 0.0, right_db_oct = float(c.hi_key_db), left_curve = "lin", right_curve = "lin"}},
+		_layer(_rcp(&"click", {mode = "band", freq_hz = float(c.click_hz), q = 1.0, decay_s = 0.002}), float(c.click), 0.4, {velocity_sens = 1.0})]
+	var p := _new(oscs, {type = "lowpass", cutoff_hz = float(c.cutoff), q = 0.6},
+		{stages = [{time_s = 0.001, level = 1.0}, {time_s = float(c.t60), level = 0.001, curve = "power", amount = -6.9}],
+			sustain = 1, release_s = float(c.release), time_key = float(c.time_key), time_key_center = 60, time_key_stages = [1]})
+	p.mods = [{source = "velocity", dest = "cutoff", amount = 1.5}, {source = "key", dest = "cutoff", amount = float(c.cut_key)},
+		{source = "mod_wheel", dest = "cutoff", amount = -1.5}]
+	p.effects = [_rev(float(c.room), 0.45, 10.0)]
+	p.velocity_sens = float(c.amp_vs)
+	p.key_levels = c.kl
+	p.polyphony = 16
+	p.category = "bell"
+	return p
+
+
+const _XYLO := {m3 = 0.1, m3_s = 0.15, hi = 0.5, hi3 = 0.5, m7_s = 0.1, m11 = 0.3, hi_key = 64, hi_key_db = -18.0, click_hz = 3000.0, click = 0.15,
+	cutoff = 5000.0, cut_key = 0.3, t60 = 1.2, time_key = 1.2, release = 0.3, amp_vs = 1.0, room = 0.12,
+	kl = [[36, -3.2], [41, -3.0], [48, -2.1], [53, -1.7], [60, 0.0], [65, 1.2], [72, 3.9], [77, 4.5], [84, 5.2], [89, 6.1], [96, 7.9], [103, 8.9], [108, 8.5]]}
 
 
 ## [[ratio, level], ...] (or [ratio, level, decay_s]) as a modal oscillator's modes.
