@@ -221,8 +221,8 @@ static func _tom(hz: float, decay_s: float, floor := false) -> AKRecipe:
 ## Levels so one C4 note (velocity 1, held 1.5 s) of each program patch peaks near -6 dBFS
 ## (measured by tools/measure_levels.gd; BALANCE_DB is added on top).
 const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: 1.9, 5: -5.8, 6: -5.2, 7: -7.5, 8: -5.7, 9: -14.2,
-	10: -7.9, 11: -8.5, 12: -10.5, 13: -7.6, 14: -18.7, 15: 2.7, 16: -3.3, 17: -5.1, 18: -11.4, 19: -2.2,
-	20: -11.7, 21: -13.3, 22: -9.5, 23: -13.4, 24: 0.0, 25: -1.6, 26: -1.3, 27: -0.7, 28: -4.0, 29: -8.6,
+	10: -7.9, 11: -8.5, 12: -10.5, 13: -7.6, 14: -18.7, 15: 2.7, 16: -3.4, 17: -4.2, 18: -10.8, 19: -14.3,
+	20: -14.0, 21: -11.5, 22: -14.6, 23: -15.1, 24: 0.0, 25: -1.6, 26: -1.3, 27: -0.7, 28: -4.0, 29: -8.6,
 	30: -9.3, 31: -3.1, 32: 1.4, 33: -0.8, 34: -2.1, 35: -0.2, 36: -4.2, 37: -4.4, 38: -5.2, 39: -12.3,
 	40: -4.4, 41: -4.5, 42: -2.1, 43: -1.6, 44: -9.6, 45: -0.6, 46: -2.5, 47: -9.0, 48: -6.0, 49: -3.7,
 	50: -7.4, 51: -5.1, 52: 9.9, 53: 8.3, 54: 4.4, 55: -6.8, 56: -5.5, 57: -6.4, 58: -4.7, 59: 10.0,
@@ -243,8 +243,8 @@ const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: 1.9, 5: -5.8, 6: -5
 ## earlier by-ear pass left them against the keys in tests/midi/groove_meter_pedal.mid; loudness
 ## weighting under-reads bass). Families get their own per-key fitting as they are rebuilt.
 const BALANCE_DB := {0: -0.8, 2: 1.2, 3: 2.2, 4: 3.4, 5: -4.5, 6: -2.1, 7: 3.0, 8: -6.4, 9: -3.2,
-	10: -2.0, 11: -1.8, 12: -2.6, 13: 0.6, 14: -0.7, 15: -1.5, 16: -8.9, 17: -9.4, 18: -6.9, 19: -7.8,
-	20: -9.2, 21: -8.6, 22: -12.2, 23: -7.7, 24: -1.3, 25: 1.8, 26: 0.3, 27: 0.7, 28: 6.3, 29: -4.0,
+	10: -2.0, 11: -1.8, 12: -2.6, 13: 0.6, 14: -0.7, 15: -1.5, 16: -8.3, 17: -7.5, 18: -8.6, 19: -7.4,
+	20: -6.5, 21: -5.8, 22: -8.8, 23: -8.1, 24: -1.3, 25: 1.8, 26: 0.3, 27: 0.7, 28: 6.3, 29: -4.0,
 	30: -2.9, 31: -7.0, 32: -3.8, 33: -0.4, 34: -0.3, 35: -2.0, 36: 2.1, 37: -3.7, 38: -1.9, 39: -0.3,
 	40: -4.7, 41: -5.3, 42: -8.2, 43: -7.5, 44: 0.2, 45: 3.2, 46: -2.2, 47: -2.6, 48: -2.4, 49: -3.9,
 	50: -0.1, 51: -2.9, 52: -2.3, 53: -8.0, 54: -2.4, 55: 1.5, 56: -7.2, 57: -6.3, 58: -8.9, 59: -14.2,
@@ -317,14 +317,14 @@ static func _program(program: int) -> AKPatch:
 			kl = [[21, 4.0], [24, 4.0], [28, 3.9], [31, 2.8], [36, 3.0], [40, 0.8], [43, -1.4], [48, -0.2], [55, -0.8], [60, 0.0], [67, -1.4], [72, 0.1],
 				[84, -1.2], [96, -3.2], [108, -3.8]]})
 		# ---- organs (family 2): tonewheels and pipes, then free reeds
-		16: return _organ({bars = [8, 8, 8, 0, 0, 0, 0, 0, 0], click = 0.12, vib = 0.35, rotary = 0.0, drive = 0.15, reverb = 0.12})
-		17: return _organ({bars = [8, 0, 8, 4, 0, 0, 0, 0, 0], perc = 0.55, perc_semis = 19.02, perc_decay = 0.22, click = 0.15, vib = 0.0, rotary = 0.0, drive = 0.1, reverb = 0.1})
-		18: return _organ({bars = [8, 8, 8, 8, 0, 0, 0, 0, 6], click = 0.2, vib = 0.0, rotary = 1.0, drive = 0.4, reverb = 0.08, sat_db = 7.0})
-		19: return _organ({pipe = true, bars = [6, 0, 8, 7, 0, 5, 0, 4, 4], click = 0.0, chiff = 0.25, vib = 0.0, rotary = -1.0, attack_s = 0.07, release_s = 0.35, reverb = 0.42, room = 0.94})
-		20: return _reed({ranks = [[0.0, 0.0, 0.7], [12.0, 3.0, 0.3]], width = 0.42, cutoff_hz = 1500.0, body_hz = 900.0, body_db = 4.0, breath = 0.025, trem = [4.5, 0.05], attack_s = 0.07, release_s = 0.12, reverb = 0.16})
-		21: return _reed({ranks = [[0.0, -14.0, 0.45], [0.0, 0.0, 0.5], [0.0, 15.0, 0.45]], width = 0.3, cutoff_hz = 3000.0, body_hz = 1300.0, body_db = 5.0, breath = 0.015, trem = [5.5, 0.04], attack_s = 0.025, release_s = 0.08, reverb = 0.1})
-		22: return _reed({ranks = [[0.0, 0.0, 0.8]], width = 0.36, cutoff_hz = 2600.0, body_hz = 1100.0, body_db = 7.0, breath = 0.05, trem = [5.0, 0.0], vib = [5.4, 0.18, 0.35], scoop = -0.7, wah = true, attack_s = 0.03, release_s = 0.06, reverb = 0.12})
-		23: return _reed({ranks = [[0.0, 0.0, 0.6], [-12.0, 3.0, 0.45]], width = 0.25, cutoff_hz = 2000.0, body_hz = 750.0, body_db = 6.0, breath = 0.02, trem = [6.0, 0.0], attack_s = 0.035, release_s = 0.07, reverb = 0.12, nasal = true})
+		16: return _tonewheel({bars = [8, 8, 8, 0, 0, 0, 0, 0, 0], click = 0.1, vib = 0.35, rotary = 0.0, drive = 0.15, reverb = 0.12, kl = [[36, -0.7], [41, -1.0], [48, -0.7], [53, 0.0], [60, 0.0], [65, -1.9], [72, -1.8], [77, -3.1], [84, -4.6], [89, -4.5], [96, -4.8]]})
+		17: return _tonewheel({bars = [8, 0, 8, 4, 0, 0, 0, 0, 0], perc = 0.8, perc_semis = 19.0, perc_decay = 0.25, click = 0.12, vib = 0.0, rotary = 0.0, drive = 0.1, reverb = 0.1, kl = [[36, 3.1], [41, 2.0], [48, 1.0], [53, 0.4], [60, 0.0], [65, -0.4], [72, -0.9], [77, -1.4], [84, -2.0], [89, -2.7], [96, -4.3]]})
+		18: return _tonewheel({bars = [8, 8, 8, 8, 0, 0, 0, 0, 6], click = 0.15, vib = 0.0, rotary = 1.0, drive = 0.4, reverb = 0.08, sat_db = 7.0, kl = [[36, 2.4], [41, 1.6], [48, 1.0], [53, 0.5], [60, 0.0], [65, -0.7], [72, -1.3], [77, -1.6], [84, -2.1], [89, -2.1], [96, -4.2]]})
+		19: return _pipe_organ()
+		20: return _free_reed({ranks = [[0.0, 0.0, 0.6], [0.0, 4.0, 0.35], [12.0, 1.0, 0.25]], slope = 1.1, formant_hz = 1200.0, formant_db = 6.0, cutoff = 5000.0, click = 0.015, catch_s = 0.03, attack = 0.07, release = 0.12, trem = [4.5, 0.04], room = 0.16, kl = [[36, 2.3], [41, 1.5], [48, 0.9], [53, 0.5], [60, 0.0], [65, -1.2], [72, -2.2], [77, -2.7], [84, -2.7], [89, -3.2], [96, -0.1]]})
+		21: return _accordion()
+		22: return _harmonica()
+		23: return _free_reed({ranks = [[0.0, 0.0, 0.6], [12.0, 2.0, 0.35]], slope = 0.9, formant_hz = 1500.0, formant_db = 8.0, cutoff = 7000.0, click = 0.03, catch_s = 0.02, attack = 0.035, release = 0.07, room = 0.12, kl = [[36, 2.5], [41, 1.8], [48, 1.3], [53, 0.7], [60, 0.0], [65, -0.9], [72, -2.0], [77, -2.7], [84, -2.5], [89, -3.2], [96, -1.4]]})
 		# ---- synth bass (family 4)
 		38: return _synth_bass({wave = "saw", sub = 0.45, cutoff_hz = 260.0, res = 0.35, env = 3.2, decay_s = 0.2, poles = 4.0, drive = 1.8})
 		39: return _synth_bass({wave = "pulse", sub = 0.35, cutoff_hz = 160.0, res = 0.78, env = 3.8, decay_s = 0.32, poles = 2.0, drive = 2.4, sat = true})
@@ -366,120 +366,321 @@ static func _vibrato(p: AKPatch, rate_hz: float, depth: float, delay_s: float, w
 		p.mods.append({source = "lfo1", via = "mod_wheel", dest = "pitch", amount = wheel})
 
 
-## Hammond-style drawbar footages as semitones: 16', 5 1/3', 8', 4', 2 2/3', 2', 1 3/5', 1 1/3', 1'.
-const DRAWBAR_SEMIS := [-12.0, 7.02, 0.0, 12.0, 19.02, 24.0, 27.86, 31.02, 36.0]
+## A tonewheel organ's drawbars as semitones: 16', 5 1/3', 8', 4', 2 2/3', 2', 1 3/5', 1 1/3', 1'.
+## The mutations come from other keys' wheels, so they are tempered intervals (a fifth of 7
+## semitones, a third of 28), not the pure 1.5x and 5x.
+const TONEWHEEL_SEMIS := [-12.0, 7.0, 0.0, 12.0, 19.0, 24.0, 28.0, 31.0, 36.0]
+## The highest wheel (F#8, 5.9 kHz) and the lowest (C1): a drawbar that would go past them folds
+## back an octave.
+const TONEWHEEL_TOP := 102
+const TONEWHEEL_BOTTOM := 24
 
 
-## Organ model: drawbars (0-8, about 3 dB a step) of sine tonewheels, or pipe ranks with `pipe`
-## (a principal and octave as filtered saws, flutes as triangles, mixture ranks as sines, a chiff);
-## a fading percussion harmonic, a key click, the scanner's vibrato-chorus, a rotary speaker (slow,
-## the mod wheel to fast; -1 none) and tube drive.
-static func _organ(o: Dictionary) -> AKPatch:
-	var pipe := bool(o.get("pipe", false))
+## Tonewheel organ (drawbar 16, percussive 17, rock 18), built from how the instrument works (no
+## free recording to measure; see docs/plans/gm-v2.md). Nine sine drawbars (0-8, 3 dB a step) at
+## tempered footages, each folding back an octave where it would pass the top wheel (the 1' from G4
+## up, the 2' from G5) and the 16' doubling the 8' below C2; the key contacts' click at the key-down
+## (a noise burst, different every note) and a smaller one at the key-up; the percussion (the 2nd or
+## 3rd harmonic, decaying; switching it on drops the drawbars 3 dB, as the Hammond's normal-volume
+## percussion does); the scanner vibrato-chorus; a two-rotor Leslie (slow, the mod wheel to fast) with
+## its amp's drive. No velocity: the keys are switches. `o`: bars, perc, perc_semis (19 or 12),
+## perc_decay, click, vib, rotary (0 slow, 1 fast), drive, sat_db, reverb.
+static func _tonewheel(o: Dictionary) -> AKPatch:
 	var oscs := []
 	var bars: Array = o.bars
+	var perc := float(o.get("perc", 0.0))
+	var bar_gain := 0.3 * (db_to_linear(-3.0) if perc > 0.0 else 1.0)
 	for i in 9:
 		var b := int(bars[i])
-		if b <= 0:
-			continue
-		var lv := 0.32 * db_to_linear(3.0 * (b - 8))
-		var d := {shape = "sine", semitones = DRAWBAR_SEMIS[i], level = lv, drift = 0.0}
-		if pipe:
-			# Principals (8', 4') as saws through the key-tracked low-pass, the 16' as a stopped flute
-			# (triangle), the mixture above as sines: brighter ranks speak with more edge.
-			if i == 2 or i == 3:
-				d.shape = "saw"
-				d.level = lv * 0.55
-			elif i == 0:
-				d.shape = "triangle"
-			else:
-				d.filter = "none"
-				d.level = lv * 0.7
-		oscs.append(d)
-	if pipe:
-		# A celeste rank a few cents sharp on the 8', the pipes' chorus.
-		oscs.append({shape = "saw", cents = 4.0, level = 0.12})
-	var perc := float(o.get("perc", 0.0))
+		if b > 0:
+			_tonewheel_bar(oscs, float(TONEWHEEL_SEMIS[i]), bar_gain * db_to_linear(3.0 * (b - 8)), 0)
 	if perc > 0.0:
-		oscs.append({shape = "sine", semitones = float(o.get("perc_semis", 19.02)), level = 0.32 * perc, level_env = 2, drift = 0.0})
-	var click := float(o.get("click", 0.0))
-	if click > 0.0:
-		oscs.append({shape = "noise", level = click, level_env = 3})
-	var chiff := float(o.get("chiff", 0.0))
-	if chiff > 0.0:
-		oscs.append({shape = "noise", color = "pink", level = chiff, level_env = 3})
-		oscs.append({shape = "sine", semitones = 12.0, level = chiff * 0.4, level_env = 3, filter = "none"})
-	var p := _new(oscs, {type = "lowpass", cutoff_hz = 2400.0 if pipe else 7500.0, q = 0.6},
-		{attack_s = float(o.get("attack_s", 0.004)), decay_s = 0.05, sustain = 1.0, release_s = float(o.get("release_s", 0.04))})
+		_tonewheel_bar(oscs, float(o.get("perc_semis", 19.0)), 0.3 * perc, 2)
+	var click := float(o.get("click", 0.1))
+	oscs.append({shape = "noise", level = click, level_env = 3})
+	oscs.append({shape = "noise", level = click * 0.5, level_env = 4})
+	var p := _new(oscs, {type = "lowpass", cutoff_hz = 8000.0, q = 0.5},
+		{attack_s = 0.002, decay_s = 0.05, sustain = 1.0, release_s = 0.012})
 	p.env2 = {attack_s = 0.0, decay_s = float(o.get("perc_decay", 0.25)), sustain = 0.0, release_s = 0.05, curve = "exp"}
-	p.env3 = {attack_s = 0.0, decay_s = 0.035 if pipe else 0.007, sustain = 0.0, release_s = 0.01, curve = "exp"}
-	if pipe:
-		p.mods.append({source = "key", dest = "cutoff", amount = 0.9})
-		p.drift = {cents = 1.5, rate_hz = 0.3}
-	p.velocity_sens = 0.2
+	p.env3 = {attack_s = 0.0, decay_s = 0.006, sustain = 0.0, release_s = 0.01, curve = "exp"}
+	p.envelopes = [_keyup(0.005)]
+	p.velocity_sens = 0.0
 	p.polyphony = 16
 	var fx: Array[Dictionary] = []
-	var sat := float(o.get("sat_db", 0.0))
 	var vib := float(o.get("vib", 0.0))
 	if vib > 0.0:
-		# The scanner vibrato-chorus: a fast, shallow chorus mixed with the dry.
-		fx.append({type = "chorus", rate_hz = 6.8, depth_ms = 0.6, delay_ms = 1.5, voices = 1, mix = vib})
-	var rot := float(o.get("rotary", -1.0))
-	if rot >= 0.0:
-		fx.append({type = "rotary", speed = rot, drive = float(o.get("drive", 0.0)), accel_s = 0.6, mix = 1.0})
-		# The mod wheel flips the rotor: slow to fast, or (set fast) fast to slow.
-		p.mods.append({source = "mod_wheel", dest = "fx%d.speed" % fx.size(), amount = 1.0 if rot < 0.5 else -1.0})
-	elif float(o.get("drive", 0.0)) > 0.0:
-		fx.append({type = "saturate", drive_db = 8.0 * float(o.drive), tone_hz = 6000.0, mix = 0.4})
+		# The scanner vibrato-chorus: a fast, shallow vibrato mixed with the dry.
+		fx.append({type = "chorus", rate_hz = 6.86, depth_ms = 0.6, delay_ms = 1.5, voices = 1, mix = vib})
+	var rot := float(o.get("rotary", 0.0))
+	fx.append({type = "rotary", speed = rot, drive = float(o.get("drive", 0.0)), accel_s = 0.8, mix = 1.0})
+	# The mod wheel flips the rotors: slow to fast, or (set fast) fast to slow.
+	p.mods.append({source = "mod_wheel", dest = "fx%d.speed" % fx.size(), amount = 1.0 if rot < 0.5 else -1.0})
+	var sat := float(o.get("sat_db", 0.0))
 	if sat > 0.0:
 		fx.append({type = "saturate", drive_db = sat, tone_hz = 5000.0, asymmetry = 0.15, mix = 0.5, output_db = -sat * 0.6})
-	fx.append(_rev(float(o.get("reverb", 0.1)), float(o.get("room", 0.55)), 25.0 if pipe else 10.0))
+	fx.append(_rev(float(o.get("reverb", 0.1)), 0.55, 10.0))
 	p.effects = fx
+	p.key_levels = o.get("kl", [[36, 0.0], [108, 0.0]])
 	p.category = "organ"
 	return p
 
 
-## Free-reed model (reed organ, accordion, harmonica, bandoneon): reed ranks as narrow pulses
-## ([semitones, cents, level], detuned ranks beat: an accordion's musette), a key-tracked low-pass
-## brighter when blown harder (velocity, the mod wheel as bellows pressure), a body resonance, breath,
-## bellows tremolo, a scoop into the note, vibrato; `wah` cups the hands (the mod wheel moves a formant).
-static func _reed(o: Dictionary) -> AKPatch:
-	var oscs := []
-	for r: Array in o.ranks:
-		oscs.append({shape = "pulse", width = float(o.get("width", 0.35)), semitones = float(r[0]), cents = float(r[1]), level = float(r[2])})
-	if bool(o.get("nasal", false)):
-		oscs.append({shape = "saw", level = 0.2, cents = -2.0})
-	var br := float(o.get("breath", 0.0))
-	if br > 0.0:
-		oscs.append({shape = "noise", color = "pink", level = br})
-	var p := _new(oscs, {type = "lowpass", cutoff_hz = float(o.cutoff_hz), q = 0.8},
-		{attack_s = float(o.get("attack_s", 0.03)), decay_s = 0.1, sustain = 1.0, release_s = float(o.get("release_s", 0.08))})
-	if bool(o.get("wah", false)):
-		p.filter2 = {type = "formant", vowel = 0.75, formant_set = "alto", formant_shift = 0.0, formant_q = 0.8}
-		p.filter_routing = "parallel"
-		for d: Dictionary in oscs:
-			d.filter = "both"
-		p.mods.append({source = "mod_wheel", dest = "vowel2", amount = -0.75})
-	else:
-		p.filter2 = {type = "bandshelf", cutoff_hz = float(o.get("body_hz", 1000.0)), q = 1.2, gain_db = float(o.get("body_db", 4.0))}
-	p.mods.append_array([{source = "key", dest = "cutoff", amount = 0.45},
-		{source = "key", via = "key", dest = "cutoff", amount = 0.08}, {source = "velocity", dest = "cutoff", amount = 0.8},
-		{source = "mod_wheel", dest = "cutoff", amount = 0.7}])
-	var vib: Array = o.get("vib", [])
-	if not vib.is_empty():
-		_vibrato(p, float(vib[0]), float(vib[1]), float(vib[2]), 0.0)
-	var trem: Array = o.get("trem", [5.0, 0.0])
-	if float(trem[1]) > 0.0:
-		p.lfo2 = {shape = "sine", rate_hz = float(trem[0]), free = true}
-		p.mods.append({source = "lfo2", dest = "amp", amount = float(trem[1])})
-	var scoop := float(o.get("scoop", 0.0))
-	if scoop != 0.0:
-		p.env3 = {attack_s = 0.0, decay_s = 0.08, sustain = 0.0, release_s = 0.05, curve = "exp"}
-		p.mods.append({source = "env3", dest = "pitch", amount = scoop})
+## One drawbar (or the percussion, on `env`) as sines: the footage where it fits under the highest
+## wheel (or, the 16', over the lowest), and its octave-folded copy past that end, switched by hard
+## key scaling (600 dB an octave: 50 dB a semitone).
+static func _tonewheel_bar(oscs: Array, semis: float, level: float, env: int) -> void:
+	var base := {shape = "sine", level = level, drift = 0.0}
+	if env > 0:
+		base.level_env = env
+	var top := TONEWHEEL_TOP - int(semis)       # the last key this footage fits
+	# The first key it fits: only the 16' runs out at the bottom of a manual's range (the others
+	# would fold only below C1).
+	var bottom := TONEWHEEL_BOTTOM - int(semis) if semis < 0.0 else 0
+	var d := base.duplicate()
+	d.semitones = semis
+	if top < 108 or bottom > 0:
+		d.key_scaling = {break_key = top if top < 108 else bottom, left_db_oct = -600.0 if top >= 108 else 0.0,
+			right_db_oct = -600.0 if top < 108 else 0.0, left_curve = "lin", right_curve = "lin"}
+	oscs.append(d)
+	if top < 108:
+		var f := base.duplicate()
+		f.semitones = semis - 12.0
+		f.key_scaling = {break_key = top + 1, left_db_oct = -600.0, right_db_oct = 0.0, left_curve = "lin", right_curve = "lin"}
+		oscs.append(f)
+	if bottom > 0:
+		var f := base.duplicate()
+		f.semitones = semis + 12.0
+		f.key_scaling = {break_key = bottom - 1, left_db_oct = 0.0, right_db_oct = -600.0, left_curve = "lin", right_curve = "lin"}
+		oscs.append(f)
+
+
+## Church organ, measured on VCSL's pipe organ ("Man3 Open", 18 notes A1-C6, loud; measured only,
+## see docs/plans/gm-v2.md): a principal chorus (8', 4', 2 2/3', 2' and a mixture), so the 4' and 2'
+## harmonics as strong as the 8' fundamental, the 3rd and 6th close behind, the 9th and 11th nearly
+## absent. The mixture keeps the bass bright (its upper harmonics within 10 dB) and breaks back at
+## the top (nothing past the 6th from C5). The pipes' speech: a chiff of noise and an overblown
+## octave in the first 40 ms, a 50 ms rise; the ranks a few cents apart, beating; a big room.
+static func _pipe_organ() -> AKPatch:
+	var c: Dictionary = _PIPE
+	var ranks := []
+	for h: Array in c.harmonics:
+		ranks.append({ratio = float(h[0]), level = db_to_linear(float(h[1]))})
+	var bank := {shape = "partials", partials = ranks, level = 0.5, drift = 0.0, phase_spread = 1.0, normalize = false}
+	var mix := []
+	for h: Array in c.mixture:
+		mix.append({ratio = float(h[0]), level = db_to_linear(float(h[1]))})
+	var celeste := bank.duplicate(true)
+	celeste.cents = float(c.beat_cents)
+	celeste.level = 0.5 * float(c.beat)
+	var oscs := [bank, celeste,
+		# The mixture's high ranks: as strong as the chorus in the bass, breaking back up the keyboard.
+		{shape = "partials", partials = mix, level = 0.5, drift = 0.0, phase_spread = 1.0, normalize = false, cents = -1.5,
+			key_scaling = {break_key = 60, left_db_oct = float(c.mix_low_db_oct), right_db_oct = float(c.mix_high_db_oct), left_curve = "lin", right_curve = "lin"}},
+		# The 8' fundamental: weak in the bass in the recording, a little under the 4' in the middle.
+		{shape = "sine", level = 0.5 * db_to_linear(float(c.h1_db)), drift = 0.0,
+			key_scaling = {break_key = 60, left_db_oct = float(c.h1_low_db_oct), right_db_oct = 0.0, left_curve = "lin", right_curve = "lin"}},
+		# The chiff: wind noise and the pipe's octave overblowing as it speaks.
+		{shape = "noise", color = "pink", level = float(c.chiff), level_env = 3,
+			key_scaling = {break_key = 60, left_db_oct = 0.0, right_db_oct = -12.0, left_curve = "lin", right_curve = "lin"}},
+		{shape = "sine", semitones = 12.0, level = float(c.chiff) * 0.6, level_env = 3, drift = 0.0}]
+	var p := _new(oscs, {type = "lowpass", cutoff_hz = float(c.cutoff), q = 0.5},
+		{attack_s = float(c.attack), decay_s = 0.1, sustain = 1.0, release_s = float(c.release)})
+	p.env3 = {attack_s = 0.005, decay_s = float(c.chiff_s), sustain = 0.0, release_s = 0.02, curve = "exp"}
+	p.mods = [{source = "key", dest = "cutoff", amount = 0.2}]
+	p.drift = {cents = 1.0, rate_hz = 0.25}
+	p.velocity_sens = 0.0
+	p.polyphony = 16
+	p.effects = [_rev(float(c.room_mix), 0.94, 25.0)]
+	p.key_levels = c.kl
+	p.category = "organ"
+	return p
+
+
+const _PIPE := {
+	# The middle register's chorus (dB from the strongest, the 4' at 2x), the fundamental apart.
+	harmonics = [[2.0, 0.0], [3.0, -9.0], [4.0, -1.0], [5.0, -18.0], [6.0, -8.0], [7.0, -17.0], [8.0, -10.0], [9.0, -40.0],
+		[10.0, -24.0], [11.0, -50.0]],
+	# The mixture (dB at C4): the 12th, 16th, 24th and 32nd, with the bass's 7th to 10th.
+	mixture = [[7.0, -20.0], [8.0, -16.0], [9.0, -22.0], [10.0, -22.0], [12.0, -9.0], [16.0, -7.0], [24.0, -16.0], [32.0, -22.0]],
+	mix_low_db_oct = 7.0, mix_high_db_oct = -8.0,
+	h1_db = -8.0, h1_low_db_oct = -10.0, beat = 0.6, beat_cents = 4.0, chiff = 0.12, chiff_s = 0.04,
+	cutoff = 7000.0, attack = 0.12, release = 0.08, room_mix = 0.35,
+	kl = [[36, -4.9], [41, -2.4], [48, -2.0], [53, -0.2], [60, 0.0], [65, 0.9], [72, -0.1], [77, 0.0], [84, -1.1], [89, 0.3], [96, 0.7]]}
+
+
+## Harmonica, measured on VCSL's Hohner Special 20 in C (9 notes C4-C7, normal; measured only, see
+## docs/plans/gm-v2.md; named an octave low). A brass reed chopping the air in a comb channel: a source
+## of harmonics falling about 6 dB an octave out past the 48th, shaped by a fixed resonance (the
+## channel and the player's mouth) around 2-5 kHz, so each note's strong harmonics are the ones that
+## land there (C4's 9th-16th, C5's 4th-10th). The harmonics' phases scattered (no pulse at each
+## period); a breath at the onset and under the note; the reed speaks flat and dark and settles in
+## about 120 ms (12-20 cents low at the start); the breath swells by a dB or so. The mod wheel is the
+## hands' tremolo (cupped hands opening and closing, about 5 Hz, a little darker).
+static func _harmonica() -> AKPatch:
+	var c: Dictionary = _HARMONICA
+	var lo := []
+	var hi := []
+	for n in range(1, 65):
+		(lo if n <= 32 else hi).append({ratio = float(n), level = pow(float(n), -float(c.slope))})
+	var bank := {shape = "partials", partials = lo, level = 0.6, drift = 0.0, level_jitter_db = float(c.jitter_db), phase_spread = 1.0,
+		normalize = false, tilt_velocity = float(c.tilt_vel)}
+	var bank2 := bank.duplicate(true)
+	bank2.partials = hi
+	var oscs := [bank, bank2,
+		# Breath: a burst as the reed starts, a little under the note while it sounds.
+		{shape = "noise", color = "pink", level = float(c.breath_on), level_env = 3},
+		{shape = "noise", color = "pink", level = float(c.breath)}]
+	# The reed takes a moment to start swinging, then catches all at once.
+	var p := _new(oscs, {type = "lowpass", cutoff_hz = float(c.cutoff), q = 0.5},
+		{stages = [{time_s = float(c.catch_s), level = 0.06}, {time_s = float(c.attack), level = 1.0}], sustain = 1, release_s = float(c.release)})
+	# The channel and mouth resonance, at a fixed frequency.
+	p.filter2 = {type = "bandshelf", cutoff_hz = float(c.formant_hz), q = float(c.formant_q), gain_db = float(c.formant_db)}
+	p.filter_routing = "series"
+	p.env3 = {attack_s = 0.01, decay_s = 0.09, sustain = 0.0, release_s = 0.05, curve = "exp"}
+	# The reed speaking: it starts flat and dark and settles in about 120 ms.
+	p.env2 = {attack_s = 0.0, decay_s = float(c.settle_s), sustain = 0.0, release_s = 0.05, curve = "exp"}
+	p.envelopes = [{attack_s = 0.0, decay_s = float(c.scoop_s), sustain = 0.0, release_s = 0.05, curve = "exp"}]
+	# The breath never holds quite still: a slow random swell.
+	p.lfo1 = {shape = "smooth", rate_hz = 3.0, free = true}
+	p.lfo2 = {shape = "sine", rate_hz = 5.0, free = true}
+	p.mods = [{source = "velocity", dest = "cutoff", amount = 0.6}, {source = "key", dest = "cutoff", amount = -0.5},
+		{source = "env4", dest = "pitch", amount = float(c.scoop)},
+		{source = "env2", dest = "cutoff", amount = float(c.dark)},
+		{source = "lfo1", dest = "amp", amount = float(c.wobble)},
+		{source = "lfo2", via = "mod_wheel", dest = "amp", amount = 0.45},
+		{source = "lfo2", via = "mod_wheel", dest = "cutoff", amount = 0.4},
+		{source = "lfo2", via = "mod_wheel", dest = "pitch", amount = 0.06}]
 	p.drift = {cents = 2.0, rate_hz = 0.4}
 	p.velocity_sens = 0.45
+	p.polyphony = 8
+	p.effects = [_rev(float(c.room), 0.5)]
+	p.key_levels = c.kl
+	p.category = "organ"
+	return p
+
+
+const _HARMONICA := {formant_hz = 5000.0, formant_q = 0.9, formant_db = 10.0, slope = 0.75, jitter_db = 3.0, tilt_vel = 3.0,
+	breath_on = 0.15, breath = 0.02, cutoff = 16000.0, catch_s = 0.05, attack = 0.07, release = 0.12, room = 0.12,
+	settle_s = 0.07, scoop_s = 0.1, scoop = -0.35, dark = -4.0, wobble = 0.25,
+	kl = [[36, 4.2], [41, 2.8], [48, 1.6], [53, 0.8], [60, 0.0], [65, -0.6], [72, -0.8], [77, -0.5], [84, -0.5], [89, -0.5], [96, -1.5]]}
+
+
+## Accordion, measured on LeQuest's Giulietti "violin register" (10 notes G3-E6; CC BY-NC, measured
+## only, see docs/plans/gm-v2.md; named an octave low, as accordion parts are written). Two reeds a note,
+## one in tune and one sharp: 22-30 cents apart in the bass, 15-20 in the middle, 9-13 at the top, so they
+## beat at 4-8 Hz all along the keyboard, at nearly equal level (a 3-14 dB swell). Each reed's sound is
+## odd-heavy: the 2nd harmonic 14-27 dB down while the 3rd and 5th sit within 10 dB of the fundamental,
+## the even ones well under the odd ones; past about 6 kHz it falls away fast (the top notes keep little
+## over their 7th). The bellows: a 90-500 ms rise (slower in the bass), harder with velocity (louder,
+## brighter). Here the pair is centred on the pitch (the recording sits 20 cents sharp of A440).
+static func _accordion() -> AKPatch:
+	var c: Dictionary = _ACCORDION
+	var hs := []
+	for n in range(2, 34):
+		var db := -float(c.slope_db_oct) * log(float(n)) / log(2.0) + (float(c.even_db) if n % 2 == 0 else 0.0)
+		hs.append({ratio = float(n), level = db_to_linear(db)})
+	var half := float(c.detune_c) * 0.5
+	var reed := {shape = "partials", partials = hs, level = 0.5, drift = 0.0, level_jitter_db = 2.0, phase_spread = 1.0, normalize = false}
+	var a := reed.duplicate(true)
+	a.cents = -half
+	# The sharp reed: a little quieter and darker than its partner, as two real reeds differ (so the
+	# beat swells and dips without ever pinching to nothing).
+	var b := reed.duplicate(true)
+	b.cents = half
+	b.level = 0.5 * float(c.reed2)
+	# and not quite harmonic against it: each pair of harmonics beats on its own clock, so the swell is ragged.
+	b.stretch = float(c.reed2_stretch)
+	for e: Dictionary in b.partials:
+		e.level = float(e.level) * pow(float(e.ratio), -0.4)
+	# The fundamental apart: weaker in the bass, where the box can't carry it.
+	var fund := {shape = "sine", level = 0.5, drift = 0.0,
+		key_scaling = {break_key = 72, left_db_oct = float(c.fund_low_db_oct), right_db_oct = 0.0, left_curve = "lin", right_curve = "lin"}}
+	var fa := fund.duplicate(true)
+	fa.cents = -half
+	var fb := fund.duplicate(true)
+	fb.cents = half
+	fb.level = 0.5 * float(c.reed2)
+	var oscs := [a, b, fa, fb,
+		{shape = "noise", level = float(c.click), level_env = 3},
+		{shape = "noise", color = "pink", level = float(c.air)}]
+	var p := _new(oscs, {type = "lowpass", cutoff_hz = float(c.cutoff), q = 0.7},
+		{stages = [{time_s = float(c.catch_s), level = 0.1}, {time_s = float(c.attack), level = 1.0}], sustain = 1,
+			release_s = float(c.release), time_key = float(c.attack_key), time_key_center = 72, time_key_stages = [0, 1]})
+	# A second low-pass in series: the reed block's top falls away fast.
+	p.filter2 = {type = "lowpass", cutoff_hz = float(c.cutoff), q = 0.7}
+	p.filter_routing = "series"
+	p.env3 = {attack_s = 0.0, decay_s = 0.008, sustain = 0.0, release_s = 0.01, curve = "exp"}
+	p.env2 = {attack_s = 0.0, decay_s = 0.06, sustain = 0.0, release_s = 0.05, curve = "exp"}
+	p.lfo1 = {shape = "smooth", rate_hz = 2.0, free = true}
+	p.lfo2 = {shape = "sine", rate_hz = 5.5, free = true}
+	p.mods = [{source = "velocity", dest = "cutoff", amount = 0.5}, {source = "velocity", dest = "cutoff2", amount = 0.5},
+		# The reeds come closer up the keyboard: the beat stays at 4-8 Hz.
+		{source = "key", dest = "osc1.pitch", amount = float(c.detune_key_c) * 0.005},
+		{source = "key", dest = "osc2.pitch", amount = -float(c.detune_key_c) * 0.005},
+		{source = "key", dest = "osc3.pitch", amount = float(c.detune_key_c) * 0.005},
+		{source = "key", dest = "osc4.pitch", amount = -float(c.detune_key_c) * 0.005},
+		{source = "env2", dest = "cutoff", amount = -2.0},
+		{source = "lfo1", dest = "amp", amount = 0.12},
+		{source = "lfo2", via = "mod_wheel", dest = "amp", amount = 0.5}]
+	p.drift = {cents = 1.0, rate_hz = 0.3}
+	p.velocity_sens = 0.45
 	p.polyphony = 12
-	p.effects = [{type = "eq", low_db = -2.0, low_hz = 150.0, high_db = -2.0, high_hz = 7000.0}, _rev(float(o.get("reverb", 0.12)), 0.5)]
+	p.effects = [_rev(float(c.room), 0.5)]
+	p.key_levels = c.kl
+	p.category = "organ"
+	return p
+
+
+const _ACCORDION := {slope_db_oct = 3.5, even_db = -13.0, fund_low_db_oct = -4.0, reed2 = 0.7, reed2_stretch = 0.00004, detune_c = 28.0, detune_key_c = 7.0, cutoff = 4200.0,
+	click = 0.03, air = 0.006, catch_s = 0.03, attack = 0.1, attack_key = 0.5, release = 0.08, room = 0.1,
+	kl = [[36, 1.3], [41, 0.9], [48, 0.3], [53, 0.0], [60, 0.0], [65, 0.1], [72, -0.5], [77, -0.6], [84, -0.4], [89, -0.5], [96, -0.9]]}
+
+
+## Free-reed instruments without a harmonica's mouth (reed organ 20, accordion 21, bandoneon 23), built
+## on what the harmonica measured (see _harmonica) and what worked for the organs: each rank of reeds a
+## source of harmonics falling `slope` (a power of the harmonic number), scattered in phase, through
+## the reed block's resonance (`formant_hz`, `formant_db`; a tone chamber darkens it); the ranks a few
+## cents apart beat against each other (an accordion's musette, a harmonium's celeste); the valve's
+## click at the key-down; each reed catches after a moment, a little flat, and settles; the bellows
+## press harder with velocity (louder, brighter) and never hold quite still; the mod wheel is bellows
+## shake (a tremolo). `o`: ranks ([semitones, cents, level]), slope, formant_hz, formant_q, formant_db,
+## cutoff, click, catch_s, attack, release, trem (Hz, depth: a fixed tremolo, 0 none), room, kl.
+static func _free_reed(o: Dictionary) -> AKPatch:
+	var ranks: Array = o.ranks
+	var n_h := mini(32, 64 / ranks.size())   # the patch holds 64 partials in all
+	var hs := []
+	for n in range(1, n_h + 1):
+		hs.append({ratio = float(n), level = pow(float(n), -float(o.slope))})
+	var oscs := []
+	for r: Array in ranks:
+		oscs.append({shape = "partials", partials = hs, semitones = float(r[0]), cents = float(r[1]), level = float(r[2]), drift = 0.0,
+			level_jitter_db = 3.0, phase_spread = 1.0, normalize = false})
+	# The valve opening: a short knock of noise. The air: a little hiss under the note.
+	oscs.append({shape = "noise", level = float(o.get("click", 0.03)), level_env = 3})
+	oscs.append({shape = "noise", color = "pink", level = float(o.get("air", 0.008))})
+	var p := _new(oscs, {type = "lowpass", cutoff_hz = float(o.cutoff), q = 0.5},
+		{stages = [{time_s = float(o.get("catch_s", 0.02)), level = 0.08}, {time_s = float(o.get("attack", 0.04)), level = 1.0}],
+			sustain = 1, release_s = float(o.get("release", 0.08))})
+	p.filter2 = {type = "bandshelf", cutoff_hz = float(o.formant_hz), q = float(o.get("formant_q", 0.7)), gain_db = float(o.formant_db)}
+	p.filter_routing = "series"
+	p.env2 = {attack_s = 0.0, decay_s = 0.05, sustain = 0.0, release_s = 0.05, curve = "exp"}
+	p.env3 = {attack_s = 0.0, decay_s = 0.008, sustain = 0.0, release_s = 0.01, curve = "exp"}
+	p.envelopes = [{attack_s = 0.0, decay_s = 0.06, sustain = 0.0, release_s = 0.05, curve = "exp"}]
+	p.lfo1 = {shape = "smooth", rate_hz = 2.5, free = true}
+	p.lfo2 = {shape = "sine", rate_hz = 5.5, free = true}
+	p.mods = [{source = "velocity", dest = "cutoff", amount = 0.8}, {source = "key", dest = "cutoff", amount = -0.3},
+		{source = "env2", dest = "cutoff", amount = -2.5}, {source = "env4", dest = "pitch", amount = -0.12},
+		{source = "lfo1", dest = "amp", amount = 0.15},
+		{source = "lfo2", via = "mod_wheel", dest = "amp", amount = 0.5}]
+	var trem: Array = o.get("trem", [5.0, 0.0])
+	if float(trem[1]) > 0.0:
+		p.lfos = [{shape = "sine", rate_hz = float(trem[0]), free = true}]
+		p.mods.append({source = "lfo3", dest = "amp", amount = float(trem[1])})
+	p.drift = {cents = 1.5, rate_hz = 0.3}
+	p.velocity_sens = 0.45
+	p.polyphony = 12
+	p.effects = [_rev(float(o.get("room", 0.12)), 0.5)]
+	p.key_levels = o.get("kl", [[36, 0.0], [108, 0.0]])
 	p.category = "organ"
 	return p
 

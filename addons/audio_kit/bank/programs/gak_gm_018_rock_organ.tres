@@ -8,43 +8,142 @@ script = ExtResource("1_350tr")
 category = "organ"
 oscillators = Array[Dictionary]([{
 &"drift": 0.0,
-&"level": 0.32,
+&"key_scaling": {
+&"break_key": 36,
+&"left_curve": "lin",
+&"left_db_oct": -600.0,
+&"right_curve": "lin",
+&"right_db_oct": 0.0
+},
+&"level": 0.3,
 &"semitones": -12.0,
 &"shape": "sine"
 }, {
 &"drift": 0.0,
-&"level": 0.32,
-&"semitones": 7.02,
-&"shape": "sine"
-}, {
-&"drift": 0.0,
-&"level": 0.32,
+&"key_scaling": {
+&"break_key": 35,
+&"left_curve": "lin",
+&"left_db_oct": 0.0,
+&"right_curve": "lin",
+&"right_db_oct": -600.0
+},
+&"level": 0.3,
 &"semitones": 0.0,
 &"shape": "sine"
 }, {
 &"drift": 0.0,
-&"level": 0.32,
+&"key_scaling": {
+&"break_key": 95,
+&"left_curve": "lin",
+&"left_db_oct": 0.0,
+&"right_curve": "lin",
+&"right_db_oct": -600.0
+},
+&"level": 0.3,
+&"semitones": 7.0,
+&"shape": "sine"
+}, {
+&"drift": 0.0,
+&"key_scaling": {
+&"break_key": 96,
+&"left_curve": "lin",
+&"left_db_oct": -600.0,
+&"right_curve": "lin",
+&"right_db_oct": 0.0
+},
+&"level": 0.3,
+&"semitones": -5.0,
+&"shape": "sine"
+}, {
+&"drift": 0.0,
+&"key_scaling": {
+&"break_key": 102,
+&"left_curve": "lin",
+&"left_db_oct": 0.0,
+&"right_curve": "lin",
+&"right_db_oct": -600.0
+},
+&"level": 0.3,
+&"semitones": 0.0,
+&"shape": "sine"
+}, {
+&"drift": 0.0,
+&"key_scaling": {
+&"break_key": 103,
+&"left_curve": "lin",
+&"left_db_oct": -600.0,
+&"right_curve": "lin",
+&"right_db_oct": 0.0
+},
+&"level": 0.3,
+&"semitones": -12.0,
+&"shape": "sine"
+}, {
+&"drift": 0.0,
+&"key_scaling": {
+&"break_key": 90,
+&"left_curve": "lin",
+&"left_db_oct": 0.0,
+&"right_curve": "lin",
+&"right_db_oct": -600.0
+},
+&"level": 0.3,
 &"semitones": 12.0,
 &"shape": "sine"
 }, {
 &"drift": 0.0,
-&"level": 0.16037991476072713,
+&"key_scaling": {
+&"break_key": 91,
+&"left_curve": "lin",
+&"left_db_oct": -600.0,
+&"right_curve": "lin",
+&"right_db_oct": 0.0
+},
+&"level": 0.3,
+&"semitones": 0.0,
+&"shape": "sine"
+}, {
+&"drift": 0.0,
+&"key_scaling": {
+&"break_key": 66,
+&"left_curve": "lin",
+&"left_db_oct": 0.0,
+&"right_curve": "lin",
+&"right_db_oct": -600.0
+},
+&"level": 0.15035617008818167,
 &"semitones": 36.0,
 &"shape": "sine"
 }, {
-&"level": 0.2,
+&"drift": 0.0,
+&"key_scaling": {
+&"break_key": 67,
+&"left_curve": "lin",
+&"left_db_oct": -600.0,
+&"right_curve": "lin",
+&"right_db_oct": 0.0
+},
+&"level": 0.15035617008818167,
+&"semitones": 24.0,
+&"shape": "sine"
+}, {
+&"level": 0.15,
 &"level_env": 3,
+&"shape": "noise"
+}, {
+&"level": 0.075,
+&"level_env": 4,
 &"shape": "noise"
 }])
 filter = {
-&"cutoff_hz": 7500.0,
-&"q": 0.6,
+&"cutoff_hz": 8000.0,
+&"q": 0.5,
 &"type": "lowpass"
 }
 amp_env = {
-&"attack_s": 0.004,
+&"attack_s": 0.002,
 &"decay_s": 0.05,
-&"release_s": 0.04,
+&"release_s": 0.012,
 &"sustain": 1.0
 }
 env2 = {
@@ -57,21 +156,30 @@ env2 = {
 env3 = {
 &"attack_s": 0.0,
 &"curve": "exp",
-&"decay_s": 0.007,
+&"decay_s": 0.006,
 &"release_s": 0.01,
 &"sustain": 0.0
 }
+envelopes = Array[Dictionary]([{
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.005,
+&"release_s": 0.005,
+&"sustain": 0.0,
+&"trigger": "release"
+}])
 mods = Array[Dictionary]([{
 &"amount": -1.0,
 &"dest": "fx1.speed",
 &"source": "mod_wheel"
 }])
 polyphony = 16
-velocity_sens = 0.2
-gain_db = -18.3
+velocity_sens = 0.0
+key_levels = [[36, 2.4], [41, 1.6], [48, 1.0], [53, 0.5], [60, 0.0], [65, -0.7], [72, -1.3], [77, -1.6], [84, -2.1], [89, -2.1], [96, -4.2]]
+gain_db = -19.4
 seed = 18
 effects = Array[Dictionary]([{
-&"accel_s": 0.6,
+&"accel_s": 0.8,
 &"drive": 0.4,
 &"mix": 1.0,
 &"speed": 1.0,

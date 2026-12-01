@@ -294,6 +294,94 @@ The celesta (no reference): the same bars under felt hammers (hardness 0.6, the 
 
 Music box: the Open Samples "Music Box Brass Bells" turned out to be bells (energy 20-36x over the named pitch), not a comb, so only its length is used: the tines' modes now decay with a 0.4 s time constant and a 2.2 s envelope (were 1.4 and 4), to −40 dB in about 1 s (the recording 0.7-1.7, ours was 2-3). The dulcimer has no reference and stays as it is (a string loop). Key levels fitted flat; role phrases −16.3 LUFS. Demos: `out/gm_v2/bells/` (and `bells_before/`).
 
+## 3. Organs (16-23)
+
+### Research and references
+
+The leading drawbar organs are models, not sample sets (Nord C2D and Electro, GSi VB3, NI Vintage Organs, Hammond's own SK line), because a tonewheel organ is simple to describe exactly and its character is in mechanics a sample can't follow: nine sine drawbars per key at fixed footages, the mutations borrowed from other keys' wheels (so tempered), foldback at the ends of the wheel set (91 wheels, C1 to F#8), the key contacts' click (each drawbar's contact closing at its own moment, different every note, and again at the key-up), percussion that fires only on detached notes, the scanner vibrato-chorus, and a Leslie whose horn and drum speed up at their own rates. No permissively licensed Hammond recording turned up (HamOrg Lite's page is gone and its manual forbids reuse), so 16-18 are built from that description.
+
+| Reference | What | Program |
+| --- | --- | --- |
+| VSCO Community Sample Library (CC0, `D:/12_library/gak/reference/vcsl`) | pipe organ, "Man3 Open", 21 notes A1-C6, loud; named an octave below concert pitch (the "open" registration then reads as a principal chorus with a quiet 16') | 19 |
+| same | Hohner Special 20 harmonica in C, normal sustains, 9 notes C3-C6 | 22 |
+| none found | reed organ, accordion, bandoneon (Pianobook's sets restrict reuse) | 20, 21, 23 |
+
+### Tonewheel organs (16-18): rebuilt
+
+`_tonewheel` replaces `_organ` for 16-18 (the church organ keeps the old pipe code until its own rebuild):
+- Mutations at tempered intervals (`TONEWHEEL_SEMIS`: the 5 1/3' at 7 semitones, the 1 3/5' at 28; were the pure 7.02 and 27.86).
+- Foldback: each drawbar past the top wheel (F#8) drops an octave (the 1' from G4 up, the 1 1/3' from F4, the 2' from G5, the 2 2/3' from C6); the 16' doubles the 8' below C2. Done with an octave-down copy of the drawbar and 600 dB/oct key scaling either side of the fold (one fold per drawbar: the 1' would fold again above G5).
+- The contacts: a 6 ms noise burst at the key-down (random, so no two clicks alike) and half that at the key-up; a 2 ms attack, 12 ms release (were 4 and 40 ms, no key-up click).
+- Percussion (17): the 2 2/3' at 0.8, decaying 0.25 s; switching it on drops the drawbars 3 dB, as the Hammond's normal-volume percussion does. Not single-trigger: the synth has no poly "only when no key is held" envelope, so it fires on every note.
+- No velocity (was 0.2): the keys are switches.
+- Key levels fitted flat (pure sines read quieter in the bass); role chords −16.1 to −16.5 LUFS.
+
+The fold copies cost CPU: a voice of 18 is 1.7% of a core (was 0.8).
+
+Demos: `out/gm_v2/organs/` (and `organs_before/`).
+
+### Church organ (19): rebuilt
+
+VCSL's pipe organ, read at its named pitch: the spectrum is a principal chorus (8', 4', 2 2/3', 2', a mixture: the 2nd, 3rd, 4th, 6th, 8th, 12th and 16th harmonics strong, the 9th and 11th nearly absent), where reading it an octave up would need a 16' with a quint. Its bass fundamentals sit 25-50 dB under the 4' (the recording; kept, softened). `_pipe_organ` replaces the old pipe branch of `_organ` (removed, with `DRAWBAR_SEMIS`): a partials bank at the measured chorus, the same bank 4 cents off (the ranks beating), the mixture's high ranks (7th-10th, 12th, 16th, 24th, 32nd) in a bank rising 7 dB/oct below C4 and falling 8 above, the fundamental apart (falling 10 dB/oct below C4), the chiff (pink noise and the overblown octave, 40 ms, less up the keyboard), a 120 ms rise, a big room.
+
+| Median by register | A1-B2 | C3-B3 | C4-B4 | C5-C6 |
+| --- | --- | --- | --- | --- |
+| Harmonics 1-8 (dB), recording | −49 −6 −18 0 −12 −4 −9 −6 | −24 0 −20 −8 −17 −14 −20 −10 | −8 0 −9 −1 −18 −8 −17 −10 | −11 0 −14 −4 −22 −10 −44 −11 |
+| Harmonics 1-8 (dB), now | −29 −10 −13 −6 −22 −14 −13 −10 | −16 0 −10 0 −19 −8 −14 −10 | −8 0 −9 −2 −18 −7 −18 −10 | −7 0 −8 −2 −19 −9 −18 −12 |
+| Centroid, recording / now (Hz) | 1382 / 1125 | 1754 / 1246 | 2286 / 1748 | 3390 / 2907 |
+| Onset noise over steady, recording / now (dB) | +4 / +1 | +14 / +5 | +21 / +12 | +13 / +16 |
+| Amplitude movement, recording / now (dB) | 4.0 / 0.7 | 6.0 / 3.4 | 6.2 / 4.4 | 6.5 / 4.1 |
+
+Still darker than the recording (whose room noise lifts its centroid), and the top keeps its 7th (the recording's breaks away). Key levels fitted flat; role chord −16.3 LUFS. Demo and A/B in `out/gm_v2/organs/`.
+
+### Harmonica (22) and free reeds (20, 21, 23): rebuilt twice
+
+VCSL's Special 20 sounds an octave above its file names (C4-C7, the instrument's range).
+
+First attempt (a 24-harmonic template at the measured median, a breath, a 100 ms rise; the other reeds on the same template): heard as artificial, and the accordions as off. A waveform comparison showed why:
+- every harmonic peaked together, one sharp spike a period (crest factor about 4 against the recording's 1.7-2.9): the recording's harmonics are scattered in phase, its period lumpy;
+- a solid block of an envelope: the recording rises over 100-150 ms after 40-60 ms of breath alone, and keeps swelling by 0.3-1.8 dB;
+- full brightness from the first moment: the reed starts nearly as a sine and fills in by 100-150 ms;
+- dead on pitch: the reed speaks 13-21 cents flat (70 at C4) and settles in 100-150 ms;
+- and the spectrum is not one shape by harmonic number: C4's strongest are the 1st-3rd, 9th, 12th and 16th, C5's the 4th-10th: a fixed resonance around 4-6 kHz (the channel and the mouth), over a source still at −25 to −35 dB past the 48th harmonic.
+
+`_harmonica` now: a source of 64 harmonics falling as n^-0.75, phases scattered, through a fixed 5 kHz resonance (+10 dB) and a low-pass that darkens up the keyboard; a 50 ms catch then a 70 ms rise; the reed flat by 35 cents settling in 100 ms (its own envelope) and dark at the start (a filter envelope); breath at −28 dB before the tone and a little under it; a slow random swell. The mod wheel is the hands' tremolo.
+
+| Harmonica (sounding) | C4 | C5 | C6 | C7 |
+| --- | --- | --- | --- | --- |
+| Harmonics 1-10 (dB), recording | 0 −3 −3 −20 −14 −20 −34 −24 −9 −14 | 0 −13 −6 −6 −4 −3 −7 0 −9 −1 | 0 −16 −13 −16 −13 −8 −16 −18 −18 −14 | 0 −5 −17 −28 −32 −32 −38 −29 −46 |
+| Harmonics 1-10 (dB), now | 0 −4 −8 −11 −10 −13 −10 −11 −9 −13 | 0 −4 −9 −10 −7 −10 −6 −5 −4 −9 | 0 −3 −5 −4 −3 −9 −10 −12 −14 −21 | 0 0 −7 −16 −21 −29 −33 −39 −48 |
+| Centroid at 1 s, recording / now (Hz) | 4372 / 4880 | 6265 / 4960 | 7990 / 4674 | 4870 / 4399 |
+
+The top two octaves still differ (the recording's C6 keeps a flat run of harmonics to 15 kHz with a weak 2nd-5th; its C7 is nearly fundamental and 2nd).
+
+`_free_reed` (reed organ, bandoneon; replaces `_reed`): the harmonica's reed without the mouth, and the organs' lessons: each rank a scattered-phase source through the reed block's resonance; ranks a few cents apart beating (the musette; a celeste on the reed organ); the valve's click; the catch, the flat start, the dark start; velocity as bellows pressure; a slow random swell; the mod wheel as bellows shake.
+
+| | Ranks | Source | Resonance | Low-pass | Attack |
+| --- | --- | --- | --- | --- | --- |
+| Reed organ (20) | 8' + 8' celeste (+4 c) + 4' | n^-1.1 | 1.2 kHz +6 dB | 5 kHz | 30 + 70 ms, a 4.5 Hz tremolo |
+| Bandoneon (23) | 8' + 4' (+2 c) | n^-0.9 | 1.5 kHz +8 dB | 7 kHz | 20 + 35 ms |
+
+Key levels fitted flat; role chords −16.3 LUFS. A voice costs 1.3-1.6% of a core. Demos, the harmonica A/B and the waveform pictures in `out/gm_v2/reeds/`.
+
+### Accordion (21): rebuilt on a recording
+
+The `_free_reed` accordion was heard as way off. Reference: LeQuest's Giulietti "violin register" on Freesound (10 notes; CC BY-NC 3.0, measured only, `D:/12_library/gak/reference/accordian`). The files sound an octave above their names (accordion parts are written an octave low); "violin-3-c2" is C4. Measured:
+- two reeds a note, one sharp: 22-31 cents apart up to G4, 15-17 to G5, 9-13 at the top, so the beat stays at 4-8 Hz, the reeds within 0-4 dB of each other (a 3-14 dB swell, ragged within each beat); the instrument sits about 20 cents sharp of A440;
+- an odd-heavy reed: the 2nd harmonic 14-27 dB down while the 3rd and 5th sit within 10 dB of the fundamental; the bass brighter (its 3rd-9th about level with the fundamental), the top falling away past the 7th;
+- a 90-500 ms rise, slower in the bass.
+
+The old model had three reeds at fixed ±14-15 cents (a muddy 0.7 Hz movement), the 2nd harmonic nearly as loud as the fundamental, and too much on top. `_accordion`: two reeds centred on the pitch, 28 cents apart at C4 narrowing 7 cents an octave (key-tracked pitch on each); each reed harmonics 2-33 falling 3.5 dB/oct with the even ones 13 dB down, the fundamental apart (falling 4 dB/oct below C5); the sharp reed 3 dB quieter, a little darker and very slightly stretched, so the beat neither pinches to nothing nor repeats exactly; two 4.2 kHz low-passes in series; a 30 + 100 ms rise, slower in the bass.
+
+| Accordion (sounding) | G3 | C4 | G4 | C5 | E5 | G5 | C6 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Harmonics 1-6 (dB), recording | 0 −15 0 −6 −3 −6 | 0 −16 −9 −21 −7 −14 | 0 −24 −4 −6 −1 −19 | 0 −27 −6 −17 −9 −18 | 0 −20 −9 −26 −29 −33 | 0 −14 −4 −14 −7 −11 | 0 −2 −3 −14 −5 −12 |
+| Harmonics 1-6 (dB), now | 0 −11 0 −16 −5 −18 | 0 −13 −2 −18 −7 −19 | 0 −15 −5 −20 −9 −21 | 0 −16 −6 −22 −10 −23 | 0 −17 −6 −23 −11 −24 | 0 −17 −6 −23 −12 −26 | 0 −17 −7 −24 −16 −32 |
+| Reeds apart, recording / now (cents) | 22 / 23 | 31 / 28 | 30 / 24 | 17 / 21 | 16 / 19 | 16 / 17 | 13 / 14 |
+| Swell, recording / now (dB) | 3.4 / 4.3 | 6.7 / 5.3 | 3.2 / 7.2 | 6.8 / 8.6 | 9.5 / 9.2 | 5.0 / 9.4 | 5.4 / 10.1 |
+
+Still darker overall (centroid 2.1-2.5 kHz against 2.9-5.5: the recording's air and mechanics), and the top beats deeper than recorded. Key levels flat; role chord −16.3 LUFS. A/B and waveform pictures in `out/gm_v2/reeds/`.
+
 ## Prefix: done
 
 Files `addons/audio_kit/bank/programs/gak_gm_<nnn>_<name>.tres`, resource names `gak_gm_<nnn>_<name>` (drum recipes `gak_gm_drum_<name>`).

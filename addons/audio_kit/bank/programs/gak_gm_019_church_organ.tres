@@ -8,95 +8,184 @@ script = ExtResource("1_82b5b")
 category = "organ"
 oscillators = Array[Dictionary]([{
 &"drift": 0.0,
-&"level": 0.16037991476072713,
-&"semitones": -12.0,
-&"shape": "triangle"
+&"level": 0.5,
+&"normalize": false,
+&"partials": [{
+&"level": 1.0,
+&"ratio": 2.0
 }, {
-&"drift": 0.0,
-&"level": 0.17600000000000002,
-&"semitones": 0.0,
-&"shape": "saw"
+&"level": 0.35481338923357547,
+&"ratio": 3.0
 }, {
-&"drift": 0.0,
-&"level": 0.1245984580516083,
-&"semitones": 12.0,
-&"shape": "saw"
+&"level": 0.8912509381337456,
+&"ratio": 4.0
 }, {
-&"drift": 0.0,
-&"filter": "none",
-&"level": 0.0794781991883209,
-&"semitones": 24.0,
-&"shape": "sine"
+&"level": 0.12589254117941673,
+&"ratio": 5.0
 }, {
-&"drift": 0.0,
-&"filter": "none",
-&"level": 0.0562662560658146,
-&"semitones": 31.02,
-&"shape": "sine"
+&"level": 0.39810717055349726,
+&"ratio": 6.0
 }, {
-&"drift": 0.0,
-&"filter": "none",
-&"level": 0.0562662560658146,
-&"semitones": 36.0,
-&"shape": "sine"
+&"level": 0.14125375446227545,
+&"ratio": 7.0
+}, {
+&"level": 0.316227766016838,
+&"ratio": 8.0
+}, {
+&"level": 0.010000000000000004,
+&"ratio": 9.0
+}, {
+&"level": 0.06309573444801932,
+&"ratio": 10.0
+}, {
+&"level": 0.003162277660168379,
+&"ratio": 11.0
+}],
+&"phase_spread": 1.0,
+&"shape": "partials"
 }, {
 &"cents": 4.0,
-&"level": 0.12,
-&"shape": "saw"
+&"drift": 0.0,
+&"level": 0.3,
+&"normalize": false,
+&"partials": [{
+&"level": 1.0,
+&"ratio": 2.0
+}, {
+&"level": 0.35481338923357547,
+&"ratio": 3.0
+}, {
+&"level": 0.8912509381337456,
+&"ratio": 4.0
+}, {
+&"level": 0.12589254117941673,
+&"ratio": 5.0
+}, {
+&"level": 0.39810717055349726,
+&"ratio": 6.0
+}, {
+&"level": 0.14125375446227545,
+&"ratio": 7.0
+}, {
+&"level": 0.316227766016838,
+&"ratio": 8.0
+}, {
+&"level": 0.010000000000000004,
+&"ratio": 9.0
+}, {
+&"level": 0.06309573444801932,
+&"ratio": 10.0
+}, {
+&"level": 0.003162277660168379,
+&"ratio": 11.0
+}],
+&"phase_spread": 1.0,
+&"shape": "partials"
+}, {
+&"cents": -1.5,
+&"drift": 0.0,
+&"key_scaling": {
+&"break_key": 60,
+&"left_curve": "lin",
+&"left_db_oct": 7.0,
+&"right_curve": "lin",
+&"right_db_oct": -8.0
+},
+&"level": 0.5,
+&"normalize": false,
+&"partials": [{
+&"level": 0.10000000000000002,
+&"ratio": 7.0
+}, {
+&"level": 0.15848931924611137,
+&"ratio": 8.0
+}, {
+&"level": 0.07943282347242818,
+&"ratio": 9.0
+}, {
+&"level": 0.07943282347242818,
+&"ratio": 10.0
+}, {
+&"level": 0.35481338923357547,
+&"ratio": 12.0
+}, {
+&"level": 0.44668359215096315,
+&"ratio": 16.0
+}, {
+&"level": 0.15848931924611137,
+&"ratio": 24.0
+}, {
+&"level": 0.07943282347242818,
+&"ratio": 32.0
+}],
+&"phase_spread": 1.0,
+&"shape": "partials"
+}, {
+&"drift": 0.0,
+&"key_scaling": {
+&"break_key": 60,
+&"left_curve": "lin",
+&"left_db_oct": -10.0,
+&"right_curve": "lin",
+&"right_db_oct": 0.0
+},
+&"level": 0.19905358527674863,
+&"shape": "sine"
 }, {
 &"color": "pink",
-&"level": 0.25,
+&"key_scaling": {
+&"break_key": 60,
+&"left_curve": "lin",
+&"left_db_oct": 0.0,
+&"right_curve": "lin",
+&"right_db_oct": -12.0
+},
+&"level": 0.12,
 &"level_env": 3,
 &"shape": "noise"
 }, {
-&"filter": "none",
-&"level": 0.1,
+&"drift": 0.0,
+&"level": 0.072,
 &"level_env": 3,
 &"semitones": 12.0,
 &"shape": "sine"
 }])
 filter = {
-&"cutoff_hz": 2400.0,
-&"q": 0.6,
+&"cutoff_hz": 7000.0,
+&"q": 0.5,
 &"type": "lowpass"
 }
 amp_env = {
-&"attack_s": 0.07,
-&"decay_s": 0.05,
-&"release_s": 0.35,
+&"attack_s": 0.12,
+&"decay_s": 0.1,
+&"release_s": 0.08,
 &"sustain": 1.0
 }
-env2 = {
-&"attack_s": 0.0,
-&"curve": "exp",
-&"decay_s": 0.25,
-&"release_s": 0.05,
-&"sustain": 0.0
-}
 env3 = {
-&"attack_s": 0.0,
+&"attack_s": 0.005,
 &"curve": "exp",
-&"decay_s": 0.035,
-&"release_s": 0.01,
+&"decay_s": 0.04,
+&"release_s": 0.02,
 &"sustain": 0.0
 }
 drift = {
-&"cents": 1.5,
-&"rate_hz": 0.3
+&"cents": 1.0,
+&"rate_hz": 0.25
 }
 mods = Array[Dictionary]([{
-&"amount": 0.9,
+&"amount": 0.2,
 &"dest": "cutoff",
 &"source": "key"
 }])
 polyphony = 16
-velocity_sens = 0.2
-gain_db = -10.0
+velocity_sens = 0.0
+key_levels = [[36, -4.9], [41, -2.4], [48, -2.0], [53, -0.2], [60, 0.0], [65, 0.9], [72, -0.1], [77, 0.0], [84, -1.1], [89, 0.3], [96, 0.7]]
+gain_db = -21.700000000000003
 seed = 19
 effects = Array[Dictionary]([{
 &"damp": 0.5,
 &"low_cut_hz": 120.0,
-&"mix": 0.42,
+&"mix": 0.35,
 &"predelay_ms": 25.0,
 &"room": 0.94,
 &"type": "reverb"
