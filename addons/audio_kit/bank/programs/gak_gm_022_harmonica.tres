@@ -59,9 +59,14 @@ mods = Array[Dictionary]([{
 &"dest": "vowel2",
 &"source": "mod_wheel"
 }, {
-&"amount": 0.6,
+&"amount": 0.45,
 &"dest": "cutoff",
 &"source": "key"
+}, {
+&"amount": 0.08,
+&"dest": "cutoff",
+&"source": "key",
+&"via": "key"
 }, {
 &"amount": 0.8,
 &"dest": "cutoff",
@@ -81,7 +86,7 @@ mods = Array[Dictionary]([{
 }])
 polyphony = 12
 velocity_sens = 0.45
-gain_db = -15.5
+gain_db = -21.7
 seed = 22
 effects = Array[Dictionary]([{
 &"high_db": -2.0,

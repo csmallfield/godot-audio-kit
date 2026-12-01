@@ -73,7 +73,7 @@ mods = Array[Dictionary]([{
 &"source": "lfo1",
 &"via": "mod_wheel"
 }])
-gain_db = -6.6
+gain_db = -11.8
 seed = 83
 effects = Array[Dictionary]([{
 &"damp_hz": 3500.0,

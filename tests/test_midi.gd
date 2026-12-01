@@ -433,7 +433,8 @@ func test_bank_key_up_layers() -> String:
 					before = maxf(before, d)
 				else:
 					after = maxf(after, d)
-			if before > 1e-6 or after < 2e-3:
+			# 1e-3: the quietest layers (guitar harmonics, shamisen) at the bank's -16 LUFS balance.
+			if before > 1e-6 or after < 1e-3:
 				bad.append("%d %s osc %d: %.6f before the key-up, %.4f after" % [n, AKGeneralMidi.program_name(n), i + 1, before, after])
 	if found < 3:
 		bad.append("only %d key-up layers" % found)

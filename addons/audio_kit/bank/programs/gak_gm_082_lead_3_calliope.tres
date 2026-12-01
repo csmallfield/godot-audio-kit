@@ -67,7 +67,7 @@ mods = Array[Dictionary]([{
 &"dest": "amp",
 &"source": "lfo2"
 }])
-gain_db = -1.2000000000000002
+gain_db = -6.6
 seed = 82
 effects = Array[Dictionary]([{
 &"damp": 0.5,

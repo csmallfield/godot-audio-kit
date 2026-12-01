@@ -126,7 +126,7 @@ mods = Array[Dictionary]([{
 }])
 polyphony = 12
 velocity_sens = 0.4
-gain_db = -3.0
+gain_db = -12.6
 seed = 29
 effects = Array[Dictionary]([{
 &"curve": "soft",

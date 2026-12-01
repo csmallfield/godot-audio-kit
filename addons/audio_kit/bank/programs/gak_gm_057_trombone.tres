@@ -103,7 +103,7 @@ mods = Array[Dictionary]([{
 &"source": "lfo1"
 }])
 velocity_sens = 0.6
-gain_db = -7.4
+gain_db = -12.7
 seed = 57
 effects = Array[Dictionary]([{
 &"high_db": -2.0,

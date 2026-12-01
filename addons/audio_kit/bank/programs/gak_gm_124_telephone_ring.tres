@@ -64,7 +64,7 @@ mods = Array[Dictionary]([{
 &"source": "mod_wheel"
 }])
 key_levels = [[24, 14.0], [36, 9.0], [48, 4.0], [60, 0.0], [72, -2.0], [84, -1.0], [96, 2.0], [108, 8.0]]
-gain_db = -11.4
+gain_db = -16.6
 seed = 124
 effects = Array[Dictionary]([{
 &"high_db": -6.0,

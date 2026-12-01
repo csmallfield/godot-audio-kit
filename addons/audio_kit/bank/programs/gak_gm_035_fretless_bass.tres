@@ -144,7 +144,7 @@ mods = Array[Dictionary]([{
 mode = "legato"
 glide_s = 0.05
 velocity_sens = 0.55
-gain_db = 4.8
+gain_db = -2.2
 seed = 35
 effects = Array[Dictionary]([{
 &"low_db": 2.0,

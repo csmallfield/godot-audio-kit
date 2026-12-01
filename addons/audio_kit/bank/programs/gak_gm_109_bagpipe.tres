@@ -114,7 +114,7 @@ mods = Array[Dictionary]([{
 mode = "legato"
 polyphony = 1
 velocity_sens = 0.55
-gain_db = -4.6
+gain_db = -6.5
 seed = 109
 effects = Array[Dictionary]([{
 &"freq1_hz": 1200.0,

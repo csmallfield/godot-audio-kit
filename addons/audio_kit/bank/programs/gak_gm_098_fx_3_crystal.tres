@@ -78,7 +78,7 @@ mods = Array[Dictionary]([{
 }])
 polyphony = 12
 velocity_sens = 0.4
-gain_db = -5.3
+gain_db = -10.8
 seed = 98
 effects = Array[Dictionary]([{
 &"damp_hz": 3500.0,

@@ -68,7 +68,7 @@ mods = Array[Dictionary]([{
 }])
 polyphony = 16
 velocity_sens = 0.2
-gain_db = -10.8
+gain_db = -18.3
 seed = 18
 effects = Array[Dictionary]([{
 &"accel_s": 0.6,

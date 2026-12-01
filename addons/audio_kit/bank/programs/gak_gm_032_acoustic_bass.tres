@@ -131,7 +131,7 @@ mods = Array[Dictionary]([{
 &"via": "mod_wheel"
 }])
 velocity_sens = 0.55
-gain_db = 4.9
+gain_db = -2.4
 seed = 32
 effects = Array[Dictionary]([{
 &"freq1_hz": 70.0,

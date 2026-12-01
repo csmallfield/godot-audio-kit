@@ -23,7 +23,8 @@ oscillators = Array[Dictionary]([{
 &"drift": 0.0,
 &"level": 0.8,
 &"level_env": 3,
-&"shape": "saw"
+&"shape": "pulse",
+&"width": 0.12
 }, {
 &"level": 0.08,
 &"level_env": 3,
@@ -81,8 +82,8 @@ filter2 = {
 &"type": "bandshelf"
 }
 comb = {
-&"damp_hz": 6500.0,
-&"damp_track": 0.7,
+&"damp_hz": 8000.0,
+&"damp_track": 1.0,
 &"feedback": 0.9985,
 &"interp": "allpass",
 &"semitones": 0.0
@@ -102,8 +103,8 @@ mods = Array[Dictionary]([{
 }])
 polyphony = 24
 velocity_sens = 0.15
-key_levels = [[36, 0.5], [60, 0.0], [96, 1.0]]
-gain_db = 1.0
+key_levels = [[21, 4.0], [24, 4.0], [28, 3.6], [31, 3.2], [36, 2.6], [40, 1.7], [48, 1.8], [55, 0.6], [60, 0.0], [67, -0.9], [72, -2.7], [84, -0.4], [96, 5.5], [102, 9.0], [108, 14.0]]
+gain_db = -7.300000000000001
 seed = 6
 effects = Array[Dictionary]([{
 &"delay_ms": 5.0,

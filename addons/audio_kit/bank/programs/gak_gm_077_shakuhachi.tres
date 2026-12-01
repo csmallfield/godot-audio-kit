@@ -122,7 +122,7 @@ mods = Array[Dictionary]([{
 &"dest": "osc4.level",
 &"source": "lfo2"
 }])
-gain_db = -5.0
+gain_db = -8.9
 seed = 77
 effects = Array[Dictionary]([{
 &"high_db": 0.0,

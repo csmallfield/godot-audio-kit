@@ -87,7 +87,7 @@ mods = Array[Dictionary]([{
 &"source": "mod_wheel"
 }])
 polyphony = 16
-gain_db = -2.2
+gain_db = -7.6
 seed = 49
 effects = Array[Dictionary]([{
 &"depth_ms": 3.0,

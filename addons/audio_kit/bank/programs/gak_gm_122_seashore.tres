@@ -63,7 +63,7 @@ mods = Array[Dictionary]([{
 &"dest": "lfo2.rate",
 &"source": "mod_wheel"
 }])
-gain_db = -4.4
+gain_db = -7.6000000000000005
 seed = 122
 effects = Array[Dictionary]([{
 &"delay_ms": 15.0,

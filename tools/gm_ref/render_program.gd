@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # Renders a GM program's notes, one WAV per note and velocity, for tools/gm_ref/measure.py.
-#   godot --headless --path . -s res://tools/gm_ref/render_program.gd -- <program> <out_dir>
-#       [--notes 21,27,...] [--vels 0.16,0.32,...] [--gate 4.0] [--length 5.0] [--chord] [--sr 44100]
+#   godot --headless --path . -s res://tools/gm_ref/render_program.gd -- <program or patch.tres> <out_dir>
+#       [--notes 21,27,...] [--vels 0.16,0.32,...] [--gate 4.0] [--length 5.0] [--chord] [--sr 44100] [--no-pan]
 # Files: <out_dir>/<program>_<note>_v<velocity 0-127>.wav, and with --chord
-# <out_dir>/<program>_chord60_v<velocity>.wav (C4 E4 G4 C5).
+# <out_dir>/<program>_chord60_v<velocity>.wav (C4 E4 G4 C5). A patch file (a reference, such as a
+# converted DX7 patch from the library folder) renders as program 999. --no-pan drops the patch's pan rows
+# (an autopan tremolo swings the mid that measure.py reads).
 extends SceneTree
 
 
@@ -13,7 +15,7 @@ func _init() -> void:
 		printerr("usage: <program> <out_dir> [--notes ..] [--vels ..] [--gate s] [--length s] [--chord] [--sr n]")
 		quit(1)
 		return
-	var program := int(a[0])
+	var program := 999 if a[0].ends_with(".tres") else int(a[0])
 	var out := a[1]
 	var notes: Array = [36, 48, 60, 72, 84]
 	var vels: Array = [0.3, 0.6, 1.0]
@@ -21,6 +23,7 @@ func _init() -> void:
 	var length := 2.5
 	var chord := false
 	var sr := 44100
+	var no_pan := false
 	var i := 2
 	while i < a.size():
 		match a[i]:
@@ -41,9 +44,18 @@ func _init() -> void:
 				i += 1
 			"--chord":
 				chord = true
+			"--no-pan":
+				no_pan = true
 		i += 1
 	DirAccess.make_dir_recursive_absolute(out)
-	var p := AKGeneralMidi.program_patch(program)
+	var p: AKPatch = load(a[0]) if program == 999 else AKGeneralMidi.program_patch(program)
+	if p == null:
+		printerr("can't load ", a[0])
+		quit(1)
+		return
+	if no_pan:
+		p = p.duplicate(true)
+		p.mods = p.mods.filter(func(m: Dictionary) -> bool: return m.get("dest", "") != "pan")
 	for v: float in vels:
 		var v127 := roundi(v * 127.0)
 		for n: int in notes:

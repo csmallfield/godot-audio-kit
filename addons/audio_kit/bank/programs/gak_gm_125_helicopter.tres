@@ -54,7 +54,7 @@ mods = Array[Dictionary]([{
 &"dest": "cutoff",
 &"source": "mod_wheel"
 }])
-gain_db = -8.8
+gain_db = -11.200000000000001
 seed = 125
 effects = Array[Dictionary]([{
 &"depth_ms": 3.0,

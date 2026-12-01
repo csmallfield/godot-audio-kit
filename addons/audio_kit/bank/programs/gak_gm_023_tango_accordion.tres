@@ -49,9 +49,14 @@ drift = {
 &"rate_hz": 0.4
 }
 mods = Array[Dictionary]([{
-&"amount": 0.6,
+&"amount": 0.45,
 &"dest": "cutoff",
 &"source": "key"
+}, {
+&"amount": 0.08,
+&"dest": "cutoff",
+&"source": "key",
+&"via": "key"
 }, {
 &"amount": 0.8,
 &"dest": "cutoff",
@@ -63,7 +68,7 @@ mods = Array[Dictionary]([{
 }])
 polyphony = 12
 velocity_sens = 0.45
-gain_db = -15.9
+gain_db = -21.1
 seed = 23
 effects = Array[Dictionary]([{
 &"high_db": -2.0,

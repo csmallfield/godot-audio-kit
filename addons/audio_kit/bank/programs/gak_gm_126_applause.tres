@@ -62,7 +62,7 @@ mods = Array[Dictionary]([{
 &"dest": "osc1.level",
 &"source": "mod_wheel"
 }])
-gain_db = 10.5
+gain_db = 6.8
 seed = 126
 effects = Array[Dictionary]([{
 &"damp": 0.5,

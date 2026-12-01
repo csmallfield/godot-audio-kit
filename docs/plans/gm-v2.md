@@ -131,6 +131,87 @@ Model (`_piano` in `general_midi.gd`): two banks of partials (32 and 16, flat ro
 
 Dropped from the earlier list: a two-stage decay per partial (the low partials already match; the upper ones need less `damping`, a setting). Sympathetic resonance with the pedal stays a later listening item: these samples have no pedal to measure.
 
+### Programs 4-7: measurements
+
+`render_program.gd` now also renders a patch file (as program 999), so the converted DX7 patches in the library folder render as references: E.PIANO 1, HARPSICH 1 and CLAV 1 (ROM 1A), measured at A1-A6 and velocities 0.2-1 against the current 4-7. These are Yamaha's FM imitations, not recordings: a reference for how a classic keyboard patch responds, and the real target for 5 (GM's Electric Piano 2 is this sound).
+
+| | DX7 reference | GAK now |
+| --- | --- | --- |
+| E.PIANO 1 against 5, velocity 0.2 → 1 | soft nearly a sine (centroid 75 Hz at A1, 480 Hz at A4), hard bright (440 Hz, 1.6 kHz); level only 3-6 LU apart | timbre barely moves (A4: 2.3 → 2.7 kHz, bright even soft); level 8-9 LU apart |
+| against 4 (Rhodes) | (no Rhodes recording) | darker than the DX, velocity again mostly level (6-7 LU), little timbre |
+| HARPSICH 1 against 6 | bright and flat (slope about −1.5 dB/oct to A4; centroid follows the key: 2 kHz at A3, 7.6 kHz at A5); no velocity in timbre | darkens up the keyboard (slope −15 dB/oct at A4, centroid 1.7 kHz); a real harpsichord's treble is bright |
+| CLAV 1 against 7 | velocity is everything: centroid 300 Hz → 4.6 kHz at A1, 1.4 → 9.9 kHz at A4 | centroid 490 → 620 Hz at A1, 1.6 → 2.1 kHz at A4 |
+| Loudness, velocity 1, A4 | (references are differently scaled) | 5: −11, 4: −10, 6: −14, 7: −5.4 LUFS; the pianos are about −14 at C4: the clavinet stands 8 LU out |
+
+The family's shared lesson: on these keyboards velocity is mostly timbre (a harder hit drives the tine, the FM index or the tangent into brightness) and only a little level; the current patches do it the other way round. The clavinet is also far too loud against the pianos.
+
+### Programs 4-7: rebuilt
+
+- **Electric Piano 2 (5)**: the DX7 measurements' velocity response: the modulators' index on velocity squared (`via` velocity; a modulator's own level and `velocity_sens` don't move its FM depth) and on key times velocity; amplitude velocity 0.35. Brightness error against E.PIANO 1 across keys and velocities 1.23 → 0.35 octaves.
+- **Harpsichord (6)**: a narrow pulse (width 0.12) plucks the comb in place of a saw burst; `damp_hz` 8000 following the key (`damp_track` 1), so the treble stays bright.
+- **Clavinet (7)**: velocity drives the comb's damping, the cutoff and the pulse width; amplitude velocity 0.2; a high shelf (+7 dB from 3.5 kHz) for the bridge pickup. A4 at full velocity 2.1 → 3.2 kHz (soft unchanged).
+- **Levels**: C4 at velocity 0.66 → −19.5 LUFS like the pianos, key levels fitted flat. The old 4-7 played the demo phrase 5-6 LU louder than the pianos.
+
+### Electric Piano 1 (4): a Rhodes, measured on a real one
+
+Chris: the DX-style EP1 "doesn't sound like a Rhodes yet". Reference: **jRhodes3d** (Jeff Learman's 1977 Mark I Stage 73, recorded from the harp connector; 15 keys F1-C7, 5 velocity layers; samples CC BY 4.0, downloaded to `D:/12_library/gak/reference/jrhodes3d`, for measuring only). The layers are recorded about level, so they tell timbre against velocity, not loudness.
+
+What it shows, against the old EP1:
+- **Purely harmonic.** The tine is nearly a sine and the bark is the pickup's nonlinearity, so every partial sits on a harmonic. The old EP1's tine was a 1:14 FM pair (sidebands at 13x and 15x, −9 to −13 dB): a DX sound, not a Rhodes. A faint second tine mode (about 6.5-7x, −25 to −30 dB) shows only in the first tens of ms and around B4.
+- **The bark sits at fixed frequencies.** Hard notes centre near 0.6-1 kHz from F1 to D4 whatever the pitch: at F1 partials 1-8 are near level (the fundamental under the 2nd), at D4 partials 2-3 are, above E5 the 2nd stays 15-26 dB down.
+- **Velocity rises steeply.** At D4 the 2nd harmonic is −22 dB (layer 5, velocity about 40), −16, −9, −1, then partials 2-5 near level (layer 1).
+- **It stays bright as it rings** (centroid at 500 ms about 0.8 of the 50 ms one) and decays about 2.5 dB/s at A2, 4 at D4, 7-9 above E5, a little faster in the first half-second.
+
+First model (FM): one sine carrier with a 1:1 modulator in linear FM (a deviation in Hz, so the bark sat at the same frequencies across the keyboard), the index following the note's envelope. Its spectra measured close (brightness 0.34 → 0.26 oct), but Chris heard two things: a long "ow" at the start of low notes, where the recordings have a short one, and a "solid block" of a waveform where the Rhodes' has a subtle, organic shape. Measured: the low notes' FM index (10-20) fell with the note and ran each partial through its Bessel nulls (each harmonic's envelope rippled 3-5 dB, the recordings' 0.1-0.5); and FM's sidebands carry alternating phases, so each cycle was a busy, symmetric wiggle where the recordings' harmonics line up into one sharp edge a cycle (saw-like; not lopsided: peak ratios 0.86-1.17). A drifting modulator was tried for movement: it split each harmonic in two, beating 3-6 dB.
+
+Model now (`_rhodes`): **additive partials** (32, exactly harmonic, start phases scattered 0.5 so a hard note's peaks stay under −1 dBFS), fitted to the recordings directly:
+- `tilt_keys` and `tilt_velocity` from the first three partials' slope (it rises with velocity in a straight line within about 2 dB): at full velocity about 0 dB/oct in the bass, +2.5 at D4, −15 by D6; soft notes 15-35 dB/oct darker.
+- Above the first partials the recordings fall away steeply (the pickup's terms shrink as powers), so a 24 dB low-pass follows the note: about 3 f0 soft to 5 f0 hard at C4, 8-10 f0 in the bass.
+- The darkening as it rings: that low-pass falls about an octave on a stages envelope that runs slower down the keyboard (`time_key` 1; the partials' own decay goes by partial number, not frequency, so it would dull a low note as fast as a high one). The amp envelope carries the decay by key (`time_key` 1.1).
+- ±2 dB level and ±15% decay irregularity; the tine's ping at 6.8x, −40 dB, 0.15 s.
+- Key levels fitted to the mean of the loudness maps at velocity 0.66 and 1 (a soft low note is nearly a pure low fundamental that loudness weighting reads low, a hard one barks: 17 LU apart at A0 before the fit), the lowest octaves 3-5 dB under that so full velocity stays under −1 dBFS.
+
+| | Old EP1 | FM version | Now |
+| --- | --- | --- | --- |
+| Brightness at 50 ms against jRhodes3d, all keys and layers | 0.34 oct | 0.23 oct | 0.23 oct |
+| Harmonic envelopes' ripple, low notes (recordings: 0.1-0.5 dB) | – | 3-5 dB | under 0.5 dB |
+| Hard E2: the brightness (centroid / f0) at 5, 100, 500 ms, 1.5 s (recordings: 9.5, 9.1, 7.6, 5.6) | – | 11.1, 10.6, 9.0, 7.0 | 7.1, 6.7, 5.6, 4.1 |
+| Hard D4, the same (recordings: 3.8, 3.1, 2.4, 1.8) | – | 3.2, 2.8, 2.0, 1.5 | 4.3, 3.9, 2.9, 2.2 |
+| A cycle's shape | DX sidebands | busy and symmetric | one sharp edge a cycle, as recorded |
+| Level at E2 and D4 after 1 s, velocity 111 (recordings: −3, −6 dB) | – | – | −3, −7 |
+
+### Clavinet (7): measured on a sampled Hohner D6
+
+Lessons from the Rhodes, applied to 5-7: the FM ripple doesn't concern EP2 (it is the DX7's sound; its harmonics ripple 1-5 dB against the DX7's own 6-18, from its detuned operators); the harpsichord's comb string has natural phases and, rightly, no velocity response. The clavinet had both of the Rhodes' faults: dialled against an FM imitation (DX7 CLAV 1), and levelled at one velocity (at full velocity C4-G4 jumped 8-9 LU, the bass 3-4, and from C6 up velocity did nothing).
+
+Reference: **STM D6 Clavinet** (a free SF2/Zampler set from Payhip, downloaded by Chris; 13 notes C1-C6 every 5 semitones, one velocity layer, each normalised, so tone only; in `D:/12_library/gak/reference/stm_d6_clavinet`, measured only). What it shows:
+- Very bright at the strike (centroid at 50 ms 1.5 kHz at C1, 3.5-5.5 kHz from G#1 up), the upper partials gone within half a second (0.3-0.9 kHz), C1 still rich at 0.5 s while B3 is then nearly a pure fundamental.
+- Notches where the pickups sit: about the 5th partial in the bass, the 3rd-4th in the middle; and a fixed resonance near 3 kHz (the strongest partial sits there whatever the note, the fundamental weak in the upper middle).
+- A decay that shortens fast up the keyboard: about 3.6 s to −40 dB at C1, 1.3 s at B3, 0.6 s at D5, a tenth of a second at the top; the partials' early decay 18 dB/s (fundamental) to 47 (5th) at B3.
+- Peaks 13-18 dB over the loudness.
+
+First rebuild (additive): partials with the pickups' notches, a saw through a high-pass for the strike's bite (32 partials reach only 1 kHz at C1), a darkening low-pass. Its spectra and decays measured close (centroid at 50 ms C1 1.8 kHz, B3 4.1, A4 4.9), but Chris heard it as "not terribly close": a slinky quality and a buzz in place of a short sharp attack, the low notes worst, the waves visibly different. Drawn side by side, the recordings' first cycles carry one burst of highs a cycle (the strike's pulse passing the pickup), quiet between, and by 300 ms a smooth wave of two or three harmonics; the additive version spread its highs evenly over each cycle (the saw and the scattered phases), still jagged at 300 ms.
+
+Model now (`_clavinet`): **a string loop** (the note-tuned `comb`, feedback 0.991 plus 0.006 an octave up), which holds the strike's pulse together and loses the highs per pass, so a high note darkens faster than a low one, as recorded.
+- The strike: a pulse (width 0.35) and noise, lasting about one period at every key (a stages envelope, `time_key` 1), so the loop starts with the tangent's whole shape rather than a click (a 1 ms click made a thin spike train).
+- The loop's damping: 2200 Hz at C4, following the pitch to the power 0.6 (the recordings at 0.5 s look low-passed near a fixed 300-550 Hz whatever the note), an octave up at full velocity; at the strike it opens 5 octaves and closes over 0.4 s at C4 (shorter down the keyboard, `time_key` −0.5), so the highs last the first tens of ms.
+- The pickups: a resonant low-pass (4.5 kHz, Q 2.5, following the key by 0.45) rung by each edge of the strike; their place as a negative comb at about 5 f0 in the bass and 3.5 f0 in the middle (the dips at the 5th and 10th, the 3rd and 7th strongest, as measured).
+- The upper notes die sooner than the loop gives (an amp envelope from 4 s at C4, `time_key` 1.8); a peak limiter at −3 dBFS for the strike's first milliseconds; key levels fitted to the mean of the maps at velocity 0.66 and 1.
+
+| Hard notes | Recording | Additive | String (now) |
+| --- | --- | --- | --- |
+| Centroid at 50 ms, F1 / B3 / A4 | 2.1 / 4.3 / 5.2 kHz | 1.9 / 4.1 / 4.9 | 1.5 / 2.8 / 2.7 |
+| Centroid at 0.5 s, F1 / G#1 / B3 | 330 / 470 / 550 Hz | – | 180 / 270 / 530 |
+| To −40 dB, F1 / B3 / D5 | 3.2 / 1.3 / 0.6 s | 3.0 / 1.6 / – | 2.9 / 1.0 / 0.54 |
+
+The string version measures further from the recordings' centroids than the additive one but sounds right: Chris: "This sounds good! Works for me." Still measurably off: the middle and top less bright at the strike, G#1-C#3 at 300 ms a single hump where the recordings show a double one, C7-C8 quieter (above a D6's range).
+
+**Harpsichord's top**: C8 read 8 LU under the rest; key levels now +9 at F#7, +14 at C8 (C8 −21 LUFS, peak −2 dBFS).
+
+## Bank loudness pass
+
+The rebuilt programs sat about 5 LU under the rest of the bank (test_bank_balance: the harpsichord 7.2 LU under the median), so each family fixed would have sounded quieter than the ones not yet fixed. Every program outside 0-7 is now brought to the loudness the rebuilt pianos reach in their role phrase (the test's phrase: a held four-note chord for pads, strings, organs, brass and effects, a melody for the rest): −16.3 LUFS, the basses 1.8 LU under, as the earlier by-ear pass left them. The whole bank now sits within −18.7 to −15.5 LUFS in that phrase (was −22 to −8.6), median −16.3. Gain goes in before the distortion on the overdriven programs, so their peaks don't follow `BALANCE_DB`; for those (and the new Rhodes) the difference moved into `PROGRAM_TRIM_DB` (same total gain). Families still get their own per-key fitting when they're rebuilt.
+
 ## Prefix: done
 
 Files `addons/audio_kit/bank/programs/gak_gm_<nnn>_<name>.tres`, resource names `gak_gm_<nnn>_<name>` (drum recipes `gak_gm_drum_<name>`).

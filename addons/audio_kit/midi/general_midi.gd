@@ -220,37 +220,42 @@ static func _tom(hz: float, decay_s: float, floor := false) -> AKRecipe:
 
 ## Levels so one C4 note (velocity 1, held 1.5 s) of each program patch peaks near -6 dBFS
 ## (measured by tools/measure_levels.gd; BALANCE_DB is added on top).
-const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: -9.0, 5: -5.3, 6: -3.0, 7: -19.3, 8: -8.2, 9: -11.8,
-	10: -8.1, 11: -7.5, 12: -8.2, 13: -8.1, 14: -13.9, 15: 2.7, 16: -3.3, 17: -5.1, 18: -9.3, 19: -2.2,
-	20: -11.7, 21: -13.3, 22: -9.5, 23: -13.4, 24: 0.0, 25: -1.6, 26: 2.0, 27: -0.7, 28: -4.0, 29: 0.0,
-	30: 0.0, 31: -3.1, 32: 1.4, 33: -0.8, 34: -2.1, 35: -0.2, 36: -4.2, 37: -4.4, 38: -5.2, 39: -12.3,
+const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: 1.9, 5: -5.8, 6: -5.2, 7: -7.5, 8: -8.2, 9: -11.8,
+	10: -8.1, 11: -7.5, 12: -8.2, 13: -8.1, 14: -13.9, 15: 2.7, 16: -3.3, 17: -5.1, 18: -11.4, 19: -2.2,
+	20: -11.7, 21: -13.3, 22: -9.5, 23: -13.4, 24: 0.0, 25: -1.6, 26: -1.3, 27: -0.7, 28: -4.0, 29: -8.6,
+	30: -9.3, 31: -3.1, 32: 1.4, 33: -0.8, 34: -2.1, 35: -0.2, 36: -4.2, 37: -4.4, 38: -5.2, 39: -12.3,
 	40: -4.4, 41: -4.5, 42: -2.1, 43: -1.6, 44: -9.6, 45: -0.6, 46: -2.5, 47: -9.0, 48: -6.0, 49: -3.7,
 	50: -7.4, 51: -5.1, 52: 9.9, 53: 8.3, 54: 4.4, 55: -6.8, 56: -5.5, 57: -6.4, 58: -4.7, 59: 10.0,
 	60: -5.9, 61: -9.0, 62: -0.9, 63: -6.2, 64: -2.1, 65: -2.6, 66: -1.9, 67: -4.4, 68: -3.1, 69: -3.7,
 	70: -2.0, 71: -3.1, 72: -4.1, 73: -2.1, 74: -4.1, 75: -5.7, 76: -3.0, 77: -6.0, 78: -4.2, 79: -1.9,
-	80: -7.0, 81: -0.9, 82: -2.7, 83: -5.6, 84: 1.4, 85: 11.2, 86: -4.3, 87: -3.8, 88: -3.2, 89: -2.8,
+	80: -7.0, 81: -0.9, 82: -2.7, 83: -5.6, 84: -8.5, 85: 11.2, 86: -4.3, 87: -3.8, 88: -3.2, 89: -2.8,
 	90: -2.2, 91: 14.8, 92: -5.2, 93: -1.5, 94: 5.2, 95: 0.5, 96: -7.0, 97: -7.4, 98: -4.8, 99: 3.2,
-	100: -0.8, 101: 10.1, 102: 0.8, 103: -0.6, 104: -1.6, 105: -1.5, 106: -2.8, 107: -2.2, 108: -3.6,
+	100: -0.8, 101: 10.1, 102: 0.8, 103: -0.6, 104: -3.4, 105: -1.5, 106: -2.8, 107: -2.2, 108: -3.6,
 	109: -5.6, 110: -5.0, 111: -2.2, 112: -9.4, 113: 7.7, 114: -4.8, 115: -7.0, 116: -11.4, 117: -7.9,
 	118: -1.5, 119: -2.1, 120: 3.5, 121: 6.3, 122: -4.4, 123: -9.5, 124: -9.4, 125: -11.8, 126: 10.5,
 	127: -10.1}
 
-## The balance pass, on top of the -6 dBFS peak convention: each program played in a phrase for its
-## role (a held four-note chord for pads, strings, organs, brass and effects, a melody for the rest)
-## brought toward -11 LUFS, by -6 to +2 dB (tests/test_midi.gd test_bank_balance); the synth basses
-## +3.5 (loudness weighting under-reads bass; against the keys in tests/midi/groove_meter_pedal.mid).
-## Reeds and formant voices, loud for their peak, come down; thin strings come up a little.
-const BALANCE_DB := {0: -0.8, 1: 0.0, 2: 1.2, 3: 2.2, 4: 2.0, 5: 2.0, 6: 4.0, 7: 4.0, 8: 1.0, 12: 2.0, 13: 3.0, 15: 2.5,
-	16: -2.0, 17: -3.0, 18: -1.5, 19: -2.5, 20: -4.0, 21: -3.5, 22: -6.0, 23: -2.5, 24: 1.0, 25: 3.0,
-	26: 3.0, 27: 3.0, 28: 5.0, 29: -3.0, 30: -1.0, 31: -1.0, 32: 3.5, 33: 5.0, 34: 5.0, 35: 5.0,
-	36: 5.0, 37: 3.5, 38: 3.5, 39: 3.5, 42: -2.5, 43: -2.0, 44: 3.0, 45: 5.0, 46: 2.0, 47: 1.0,
-	48: 2.0, 49: 1.5, 50: 2.0, 51: 2.0, 52: 3.0, 53: -2.0, 54: 2.5, 55: 4.0, 56: -2.0, 57: -1.0,
-	58: -3.5, 59: -6.0, 61: 2.0, 62: -1.0, 63: -2.0, 64: 3.0, 65: 2.0, 66: 2.0, 67: 3.0, 68: 2.0,
-	69: 2.0, 71: -1.0, 73: -1.0, 75: 1.0, 77: 1.0, 79: -1.0, 80: -1.5, 82: 1.5, 83: -1.0, 84: -2.0,
-	85: -3.5, 86: 2.0, 87: 2.0, 88: 0.5, 89: 1.0, 90: -1.0, 91: -3.0, 92: 2.0, 94: -1.5, 95: -1.0,
-	96: 2.0, 97: 1.0, 98: -0.5, 99: -2.0, 100: 0.5, 101: -2.0, 102: -0.5, 103: 1.0, 104: 3.0, 105: 5.0,
-	106: 5.0, 107: 4.0, 108: -2.0, 109: 1.0, 112: 2.5, 113: 2.0, 115: 5.0, 116: 3.0, 117: 3.0,
-	120: 5.0, 123: -4.0, 124: -2.0, 125: 3.0, 127: 4.0}
+## The balance pass, on top of the -6 dBFS peak convention. Programs 0-7 (rebuilt in GM v2,
+## docs/plans/gm-v2.md) are set so C4 at velocity 0.66 reads -19.5 LUFS (momentary), with key_levels
+## flattening the keyboard. Every other program is brought to the loudness the pianos then reach in
+## their role phrase (a held four-note chord for pads, strings, organs, brass and effects, a melody
+## for the rest; tests/test_midi.gd test_bank_balance): -16.3 LUFS, the basses 1.8 LU under (as the
+## earlier by-ear pass left them against the keys in tests/midi/groove_meter_pedal.mid; loudness
+## weighting under-reads bass). Families get their own per-key fitting as they are rebuilt.
+const BALANCE_DB := {0: -0.8, 2: 1.2, 3: 2.2, 4: 3.4, 5: -4.5, 6: -2.1, 7: 3.0, 8: -3.9, 9: -4.4,
+	10: -4.8, 11: -4.5, 12: -2.6, 13: -0.7, 14: -4.9, 15: -1.5, 16: -8.9, 17: -9.4, 18: -6.9, 19: -7.8,
+	20: -9.2, 21: -8.6, 22: -12.2, 23: -7.7, 24: -1.3, 25: 1.8, 26: 0.3, 27: 0.7, 28: 6.3, 29: -4.0,
+	30: -2.9, 31: -7.0, 32: -3.8, 33: -0.4, 34: -0.3, 35: -2.0, 36: 2.1, 37: -3.7, 38: -1.9, 39: -0.3,
+	40: -4.7, 41: -5.3, 42: -8.2, 43: -7.5, 44: 0.2, 45: 3.2, 46: -2.2, 47: -2.6, 48: -2.4, 49: -3.9,
+	50: -0.1, 51: -2.9, 52: -2.3, 53: -8.0, 54: -2.4, 55: 1.5, 56: -7.2, 57: -6.3, 58: -8.9, 59: -14.2,
+	60: -4.9, 61: -2.4, 62: -6.4, 63: -7.1, 64: -0.7, 65: -2.0, 66: -2.0, 67: -1.2, 68: -3.0, 69: -2.7,
+	70: -5.1, 71: -6.7, 72: -5.4, 73: -6.9, 74: -5.4, 75: -3.3, 76: -5.6, 77: -2.9, 78: -5.5, 79: -6.5,
+	80: -6.7, 81: -5.2, 82: -3.9, 83: -6.2, 84: -4.5, 85: -8.7, 86: -1.7, 87: -2.9, 88: -5.0, 89: -4.3,
+	90: -6.1, 91: -8.5, 92: 0.4, 93: -5.2, 94: -6.6, 95: -6.5, 96: -3.0, 97: -4.1, 98: -6.0, 99: -7.0,
+	100: -4.6, 101: -7.3, 102: -5.6, 103: -4.4, 104: -0.7, 105: 3.0, 106: 1.1, 107: 0.9, 108: -7.4,
+	109: -0.9, 110: -4.5, 111: -2.9, 112: 0.3, 113: -1.7, 114: -3.7, 115: 5.1, 116: 1.4, 117: 0.6,
+	118: -4.7, 119: -3.9, 120: 5.0, 121: -3.7, 122: -3.2, 123: -9.9, 124: -7.2, 125: 0.6, 126: -3.7,
+	127: 1.6}
 
 
 ## A program name as a file name: "Lead 2 (sawtooth)" -> "lead_2_sawtooth".
@@ -302,8 +307,15 @@ static func _program(program: int) -> AKPatch:
 		# ---- pipes (family 9)
 		72, 73, 74, 75, 76, 77, 78, 79: return _pipes(program)
 		# ---- electric pianos (family 0)
-		4: return _epiano({body_fm = 0.9, tine_fm = 1.1, tine_ratio = 14.0, bark = 0.45, trem = 0.35, chorus = 0.0, drive = 0.35, decay_s = 4.5, warmth_hz = 4200.0})
-		5: return _epiano({body_fm = 1.5, tine_fm = 2.4, tine_ratio = 14.0, bark = 0.2, trem = 0.0, chorus = 0.35, drive = 0.0, decay_s = 3.2, warmth_hz = 0.0, bell = 0.2})
+		4: return _rhodes({trem = 0.35, drive = 0.15, amp_vs = 0.25,
+			# Fitted to the mean of the loudness maps at velocity 0.66 and 1 (a soft low note is nearly a
+			# pure low fundamental, a hard one barks), the lowest octaves 3-5 dB under that so full velocity
+			# keeps under -3 dBFS.
+			kl = [[21, -6.6], [24, -7.1], [28, -7.2], [31, -5.1], [36, -4.9], [40, -3.9], [43, -2.6], [48, -1.9], [55, -0.7], [60, 0.0], [67, 2.8], [72, 3.4], [84, 6.4], [96, 7.9], [108, 10.7]]})
+		5: return _epiano({body_fm = 0.05, tine_fm = 0.1, tine_ratio = 14.0, bark = 1.2, tine_vel = 2.4, vel2 = true, body_key = -0.4, tine_key = -0.6,
+			trem = 0.0, chorus = 0.35, drive = 0.0, decay_s = 2.4, warmth_hz = 0.0, bell = 0.2, amp_vs = 0.35,
+			kl = [[21, 4.0], [24, 4.0], [28, 3.9], [31, 2.8], [36, 3.0], [40, 0.8], [43, -1.4], [48, -0.2], [55, -0.8], [60, 0.0], [67, -1.4], [72, 0.1],
+				[84, -1.2], [96, -3.2], [108, -3.8]]})
 		# ---- organs (family 2): tonewheels and pipes, then free reeds
 		16: return _organ({bars = [8, 8, 8, 0, 0, 0, 0, 0, 0], click = 0.12, vib = 0.35, rotary = 0.0, drive = 0.15, reverb = 0.12})
 		17: return _organ({bars = [8, 0, 8, 4, 0, 0, 0, 0, 0], perc = 0.55, perc_semis = 19.02, perc_decay = 0.22, click = 0.15, vib = 0.0, rotary = 0.0, drive = 0.1, reverb = 0.1})
@@ -450,7 +462,8 @@ static func _reed(o: Dictionary) -> AKPatch:
 		p.mods.append({source = "mod_wheel", dest = "vowel2", amount = -0.75})
 	else:
 		p.filter2 = {type = "bandshelf", cutoff_hz = float(o.get("body_hz", 1000.0)), q = 1.2, gain_db = float(o.get("body_db", 4.0))}
-	p.mods.append_array([{source = "key", dest = "cutoff", amount = 0.6}, {source = "velocity", dest = "cutoff", amount = 0.8},
+	p.mods.append_array([{source = "key", dest = "cutoff", amount = 0.45},
+		{source = "key", via = "key", dest = "cutoff", amount = 0.08}, {source = "velocity", dest = "cutoff", amount = 0.8},
 		{source = "mod_wheel", dest = "cutoff", amount = 0.7}])
 	var vib: Array = o.get("vib", [])
 	if not vib.is_empty():
@@ -475,26 +488,38 @@ static func _reed(o: Dictionary) -> AKPatch:
 ## bark) and a tine pair pinging at the start and thinning up the keyboard; a Rhodes' preamp drive
 ## and suitcase autopan, or a DX's bright chorus; an optional bell partial.
 static func _epiano(o: Dictionary) -> AKPatch:
+	# Velocity is mostly timbre here (measured on the DX7's E.PIANO 1, tools/gm_ref): a soft note is
+	# nearly a sine, a hard one barks, the level moves only a few dB. `vel2` puts velocity squared on
+	# the modulators' index (a modulator's own level and velocity_sens don't change its FM depth).
 	var oscs := [{shape = "sine", level = 0.6, fm_from = 2, fm_index = float(o.body_fm)},
-		{shape = "sine", level = 0.0, ratio = 1.0, level_env = 2, velocity_sens = 0.8, drift = 0.0},
-		{shape = "sine", level = 0.3, cents = 3.0, fm_from = 4, fm_index = float(o.tine_fm)},
-		{shape = "sine", level = 0.0, ratio = float(o.tine_ratio), level_env = 3, velocity_sens = 0.9, drift = 0.0,
-			key_scaling = {break_key = 60, left_db_oct = 0.0, right_db_oct = -4.5, left_curve = "lin", right_curve = "lin"}}]
+		{shape = "sine", level = 0.0, ratio = 1.0, level_env = 2, velocity_sens = 1.0, drift = 0.0,
+			key_scaling = {break_key = 60, left_db_oct = 0.0, right_db_oct = float(o.get("body_key_db", -3.0)), left_curve = "lin", right_curve = "lin"}},
+		{shape = "sine", level = 0.3, cents = 3.0, fm_from = 4, fm_index = float(o.tine_fm), velocity_sens = float(o.get("tine_vs", 0.6))},
+		{shape = "sine", level = 0.0, ratio = float(o.tine_ratio), level_env = 3, velocity_sens = 1.0, drift = 0.0,
+			key_scaling = {break_key = 60, left_db_oct = 0.0, right_db_oct = float(o.get("tine_key_db", -4.5)), left_curve = "lin", right_curve = "lin"}}]
 	var bell := float(o.get("bell", 0.0))
 	if bell > 0.0:
-		oscs.append({shape = "sine", ratio = 4.0, level = bell, level_env = 4, drift = 0.0})
+		oscs.append({shape = "sine", ratio = 4.0, level = bell, level_env = 4, drift = 0.0, velocity_sens = 1.0})
 	var p := _new(oscs, {type = "off"} if float(o.warmth_hz) <= 0.0 else {type = "lowpass", cutoff_hz = float(o.warmth_hz), q = 0.6},
 		{attack_s = 0.001, decay_s = float(o.decay_s), sustain = 0.06, release_s = 0.35, curve = "exp"})
 	p.env2 = {attack_s = 0.0, decay_s = 1.1, sustain = 0.18, release_s = 0.3, curve = "exp"}
 	p.env3 = {attack_s = 0.0, decay_s = 0.07, sustain = 0.0, release_s = 0.1, curve = "exp"}
 	if bell > 0.0:
 		p.envelopes = [{attack_s = 0.0, decay_s = 0.9, sustain = 0.0, release_s = 0.4, curve = "exp"}]
-	p.mods = [{source = "velocity", dest = "osc1.fm", amount = float(o.bark) * 2.0}, {source = "velocity", dest = "osc3.fm", amount = 0.6}]
+	if o.get("vel2", false):
+		# Less index up the keyboard, more down it (key: octaves from C4), so hard notes don't go
+		# glassy at the top or dull at the bottom.
+		p.mods = [{source = "velocity", via = "velocity", dest = "osc1.fm", amount = float(o.bark) * 2.0},
+			{source = "velocity", via = "velocity", dest = "osc3.fm", amount = float(o.get("tine_vel", 0.6))},
+			{source = "key", via = "velocity", dest = "osc1.fm", amount = float(o.get("body_key", 0.0))},
+			{source = "key", via = "velocity", dest = "osc3.fm", amount = float(o.get("tine_key", 0.0))}]
+	else:
+		p.mods = [{source = "velocity", dest = "osc1.fm", amount = float(o.bark) * 2.0}, {source = "velocity", dest = "osc3.fm", amount = float(o.get("tine_vel", 0.6))}]
 	if float(o.warmth_hz) > 0.0:
 		p.mods.append({source = "key", dest = "cutoff", amount = 0.5})
 		p.mods.append({source = "velocity", dest = "cutoff", amount = 0.7})
-	p.velocity_sens = 0.75
-	p.key_levels = [[36, 1.5], [60, 0.0], [96, -3.0]]
+	p.velocity_sens = float(o.get("amp_vs", 0.75))
+	p.key_levels = o.get("kl", [[36, 1.5], [60, 0.0], [96, -3.0]])
 	p.polyphony = 16
 	var fx: Array[Dictionary] = []
 	if float(o.get("drive", 0.0)) > 0.0:
@@ -507,6 +532,58 @@ static func _epiano(o: Dictionary) -> AKPatch:
 	if float(o.get("chorus", 0.0)) > 0.0:
 		fx.append({type = "chorus", rate_hz = 0.7, depth_ms = 2.8, delay_ms = 8.0, mix = float(o.chorus)})
 	fx.append({type = "eq", low_db = 1.0, low_hz = 140.0, mid_db = 1.5, mid_hz = 900.0, mid_q = 0.8})
+	fx.append(_rev(0.12, 0.45))
+	p.effects = fx
+	p.category = "keys"
+	return p
+
+
+## Rhodes (tine) model, measured on jRhodes3d (a 1977 Mark I Stage 73, recorded from the harp; only
+## measured, see docs/plans/gm-v2.md). The tine is close to a sine and the pickup's nonlinearity
+## makes the bark, so the spectrum is exactly harmonic, with the partials in phase (a saw-like wave,
+## one sharp edge a cycle). Additive partials follow the measurements directly: the slope (dB/oct)
+## by key at full velocity (about 0 at A0, -13 at D4, -28 at the top) and how much darker a soft
+## note is (27 dB/oct in the bass to 20 in the treble), the higher partials dying faster (measured
+## about n^1.5). An earlier FM version had the right spectra but a long "ow" on the low notes (its
+## high index falling with the note ran each partial through its Bessel nulls) and a busy,
+## symmetric wave. A faint inharmonic ping (the tine's second mode, about 6.8x) at the strike.
+static func _rhodes(o: Dictionary) -> AKPatch:
+	var oscs := [{shape = "partials", partials = 32, rolloff = 0.0, level = 0.5, phase_spread = float(o.get("phase_spread", 0.5)), drift = 0.0,
+			decay_s = float(o.get("p_decay", 20.0)), damping = float(o.get("damping", 1.0)),
+			level_jitter_db = float(o.get("jitter_db", 2.0)), decay_jitter = 0.15,
+			tilt_keys = [[29, -1.0], [45, 0.0], [50, 1.0], [55, 1.5], [62, 2.5], [65, -2.0], [71, 1.0], [76, -5.0],
+				[81, -8.0], [86, -15.0], [91, -28.0], [108, -34.0]],
+			tilt_velocity = [[29, 16.0], [40, 15.0], [50, 18.0], [55, 34.0], [65, 35.0], [76, 36.0], [86, 32.0], [96, 25.0]]},
+		{shape = "sine", level = float(o.get("ping", 0.012)), ratio = 6.8, level_env = 3, velocity_sens = 1.0, drift = 0.0,
+			key_scaling = {break_key = 60, left_db_oct = -4.0, right_db_oct = -6.0, left_curve = "lin", right_curve = "lin"}}]
+	# The amp envelope carries the note's decay by key; the partials' own decay adds the darkening.
+	# The tilt holds the first partials (measured: they rise with velocity, even past the fundamental
+	# on hard low notes); above them the recordings fall away steeply (the pickup's terms shrink
+	# as powers), so a 24 dB low-pass sits about 3 f0 (soft) to 5 f0 (hard) at C4, 8-10 f0 in the bass.
+	var p := _new(oscs, {type = "lowpass", cutoff_hz = float(o.get("lp_hz", 340.0)), q = 0.5, slope_db = 24.0},
+		{stages = [{time_s = 0.002, level = 1.0}, {time_s = 0.45, level = 0.7, curve = "power", amount = -1.5},
+			{time_s = float(o.get("t60", 26.0)), level = 0.001, curve = "power", amount = -6.9}],
+			sustain = 2, release_s = 0.12, time_key = float(o.get("time_key", 1.1)), time_key_center = 62, time_key_stages = [1, 2]})
+	# The darkening: the low-pass falls as the note rings, slower down the keyboard (the partials'
+	# own decay goes by partial number, not frequency, so it would dull the bass as fast as the top).
+	p.env2 = {stages = [{time_s = 0.0, level = 1.0}, {time_s = float(o.get("dark_s", 2.5)), level = 0.0, curve = "power", amount = -4.0}],
+		sustain = 1, release_s = 0.3, time_key = 1.0, time_key_center = 62}
+	p.env3 = {attack_s = 0.0, decay_s = 0.15, sustain = 0.0, release_s = 0.05, curve = "exp"}
+	p.velocity_sens = float(o.get("amp_vs", 0.45))
+	p.key_levels = o.get("kl", [[36, 1.5], [60, 0.0], [96, -3.0]])
+	p.polyphony = 16
+	p.mods = [{source = "key", dest = "cutoff", amount = 0.45},
+		{source = "key", via = "key", dest = "cutoff", amount = 0.08}, {source = "velocity", dest = "cutoff", amount = float(o.get("lp_vel", 1.1))},
+		{source = "env2", dest = "cutoff", amount = float(o.get("lp_env", 1.1))}]
+	var fx: Array[Dictionary] = []
+	if float(o.get("drive", 0.0)) > 0.0:
+		fx.append({type = "saturate", drive_db = 10.0 * float(o.drive), tone_hz = 5000.0, asymmetry = 0.35, mix = 0.45})
+	# The suitcase tremolo: autopan at `trem`; the mod wheel adds a level tremolo on top.
+	p.lfo2 = {shape = "sine", rate_hz = 4.2, free = true}
+	if float(o.get("trem", 0.0)) > 0.0:
+		p.mods.append({source = "lfo2", dest = "pan", amount = float(o.trem)})
+	p.mods.append({source = "lfo2", via = "mod_wheel", dest = "amp", amount = 0.45})
+	fx.append({type = "eq", low_db = 1.5, low_hz = 140.0, mid_db = 1.0, mid_hz = 900.0, mid_q = 0.8})
 	fx.append(_rev(0.12, 0.45))
 	p.effects = fx
 	p.category = "keys"
@@ -1137,18 +1214,19 @@ static func _add_key_levels(a: Array, b: Array) -> Array:
 ## and stops at the key-up with the jack's click; a light chorus for the two 8' choirs; hardly any
 ## velocity (a harpsichord has none); the mod wheel couples a 4' choir (brighter).
 static func _harpsichord() -> AKPatch:
-	var p := _new([{shape = "saw", level = 0.8, level_env = 3, drift = 0.0}, {shape = "noise", level = 0.08, level_env = 3},
+	var p := _new([{shape = "pulse", width = 0.12, level = 0.8, level_env = 3, drift = 0.0}, {shape = "noise", level = 0.08, level_env = 3},
 		{shape = "pulse", width = 0.2, semitones = 12.0, level = 0.0, level_env = 3, drift = 0.0},
 		_layer(_rcp(&"click", {mode = "band", freq_hz = 3200.0, q = 2.0, decay_s = 0.004, body_hz = 300.0, body = 0.3}), 0.12, 0.0, {level_env = 4})],
 		{type = "highpass", cutoff_hz = 160.0, q = 0.6}, {attack_s = 0.0, decay_s = 0.1, sustain = 1.0, release_s = 0.09})
-	p.comb = {semitones = 0.0, feedback = 0.9985, damp_hz = 6500.0, damp_track = 0.7, interp = "allpass"}
+	p.comb = {semitones = 0.0, feedback = 0.9985, damp_hz = 8000.0, damp_track = 1.0, interp = "allpass"}
 	p.filter2 = {type = "bandshelf", cutoff_hz = 2600.0, q = 0.9, gain_db = 3.0}
 	p.env3 = _burst(0.005)
 	p.envelopes = [_keyup(0.02)]
 	p.mods = [{source = "mod_wheel", dest = "osc3.level", amount = 0.6}, {source = "velocity", dest = "comb.damp", amount = 0.4},
 		{source = "key", dest = "cutoff", amount = 0.8}]
-	# High notes ring the comb shorter and brighter: eased down the top.
-	p.key_levels = [[36, 0.5], [60, 0.0], [96, 1.0]]
+	# Fitted to the loudness map (velocity 0.66); the top notes, short and thin, lifted (capped at +8).
+	p.key_levels = [[21, 4.0], [24, 4.0], [28, 3.6], [31, 3.2], [36, 2.6], [40, 1.7], [48, 1.8], [55, 0.6], [60, 0.0], [67, -0.9], [72, -2.7],
+		[84, -0.4], [96, 5.5], [102, 9.0], [108, 14.0]]
 	p.velocity_sens = 0.15
 	p.polyphony = 24
 	p.effects = [{type = "chorus", rate_hz = 0.25, depth_ms = 0.8, delay_ms = 5.0, voices = 1, mix = 0.2},
@@ -1157,32 +1235,62 @@ static func _harpsichord() -> AKPatch:
 	return p
 
 
-## Clavinet: a pulse and noise burst (the hammer tip on the string) into a note-tuned comb, through
-## a bright pickup tone with a high-pass; velocity brightens the string; the yarn mutes it fast at the
-## key-up with a thock; the mod wheel turns on an envelope wah (a resonant low-pass swept up at each
-## note) for the funk.
+## Clavinet model, measured on a sampled Hohner D6 (STM D6 Clavinet, 13 notes C1-C6, one velocity
+## layer, each normalised: tone only; measured, not copied, see docs/plans/gm-v2.md). A tangent
+## strikes the string and holds it; magnetic pickups read it. A string loop (a comb on the note
+## with damping inside it), as the recordings' waves show a string: early on each cycle carries
+## one sharp burst of highs (the strike's pulse passing the pickup) and is quiet between, and the
+## highs die per pass round the loop, so faster on high notes than low ones (C1 still rich at
+## 0.5 s, B3 nearly a pure fundamental). An additive model with a high saw layer matched the
+## spectra but spread the highs evenly over each cycle: buzzy, and "slinky" low notes. The strike
+## fills about one period (the tangent's shape, not a click); the pickups' place notches the
+## partials (about the 5th in the bass, the 3rd-4th in the middle: a negative comb at that multiple
+## of the note, which also lifts the partials halfway between, as measured: the 3rd and 7th
+## strongest in the bass), and their resonance is a resonant low-pass near 4.5 kHz that each edge
+## of the strike rings. Velocity opens the loop's damping (a soft press is dull and woody). The
+## tangent's release thunk as a key-up layer; the mod wheel is a wah.
 static func _clavinet() -> AKPatch:
-	var p := _new([{shape = "pulse", width = 0.25, level = 0.9, level_env = 3, drift = 0.0}, {shape = "noise", level = 0.2, level_env = 3},
-		{shape = "pulse", width = 0.12, level = 0.05, drift = 0.0},
+	var p := _new([{shape = "pulse", width = float(_CLAV.width), level = 0.8, level_env = 3, drift = 0.0}, {shape = "noise", level = float(_CLAV.noise), level_env = 3},
+		{shape = "sine", level = 0.0, drift = 0.0},
 		_layer(_rcp(&"click", {mode = "low", freq_hz = 1100.0, q = 1.0, decay_s = 0.008, body_hz = 200.0, body = 0.5}), 0.1, 0.3, {level_env = 4})],
-		{type = "lowpass", cutoff_hz = 5500.0, q = 0.9}, {attack_s = 0.0, decay_s = 1.8, sustain = 0.5, release_s = 0.045, curve = "exp"})
-	p.comb = {semitones = 0.0, feedback = 0.996, damp_hz = 7000.0, damp_track = 1.0, interp = "allpass"}
-	p.filter2 = {type = "highpass", cutoff_hz = 220.0, q = 0.8}
+		# The pickups: a resonant low-pass near 3.5 kHz, rung by each edge of the strike.
+		{type = "lowpass", cutoff_hz = float(_CLAV.pickup_hz), q = float(_CLAV.pickup_q)},
+		# The loop sets the decay in the bass and middle; above it the strings die sooner than the loop
+		# alone gives (about 0.6 s to -40 dB at D5, a tenth of a second at C6).
+		{stages = [{time_s = 0.0, level = 1.0}, {time_s = 4.0, level = 0.001, curve = "power", amount = -6.9}],
+			sustain = 1, release_s = 0.045, time_key = 1.8, time_key_center = 60})
+	p.comb = {semitones = 0.0, feedback = float(_CLAV.fb), damp_hz = float(_CLAV.damp_hz), damp_track = float(_CLAV.damp_track), interp = "allpass"}
+	p.filter2 = {type = "comb", cutoff_hz = 917.0, comb_feedback = -0.4}
+	p.pre_filter = {highpass_hz = 60.0}
 	p.env2 = {attack_s = 0.002, decay_s = 0.22, sustain = 0.1, release_s = 0.1, curve = "exp"}
-	p.env3 = _burst(0.004)
-	p.envelopes = [_keyup(0.015)]
-	p.mods = [{source = "velocity", dest = "comb.damp", amount = 1.0}, {source = "key", dest = "cutoff", amount = 0.3},
-		{source = "key", dest = "cutoff2", amount = 0.8},
+	# The strike fills about one period at every key (the recordings' first cycles: a broad swing under
+	# the sharp burst), so the loop starts with the whole tangent shape, not a click.
+	p.env3 = {stages = [{time_s = 0.0, level = 1.0}, {time_s = float(_CLAV.strike_s), level = 0.0, curve = "power", amount = -2.0}],
+		sustain = -1, release_s = 0.01, time_key = 1.0, time_key_center = 60}
+	# The strike: the loop's damping opens wide and closes over about 0.4 s at C4 (shorter down the
+	# keyboard, where fewer passes a second let the highs linger anyway), so the highs last the first
+	# tens of ms (the recordings are brightest at 50 ms) and are gone by 0.5 s.
+	p.envelopes = [_keyup(0.015), {stages = [{time_s = 0.0, level = 1.0}, {time_s = float(_CLAV.open_s), level = 0.0, curve = "power", amount = -2.0}],
+		sustain = 1, release_s = 0.05, time_key = -0.5, time_key_center = 60}]
+	p.mods = [{source = "key", dest = "comb.feedback", amount = float(_CLAV.fb_key)},
+		{source = "env5", dest = "comb.damp", amount = float(_CLAV.open_oct)},
+		{source = "velocity", dest = "comb.damp", amount = float(_CLAV.vel_damp)}, {source = "velocity", dest = "cutoff", amount = 0.5},
+		{source = "key", dest = "cutoff", amount = 0.45}, {source = "key", dest = "cutoff2", amount = 0.83},
 		# The wah: the mod wheel pulls the cutoff down, sharpens it, and lets each note's envelope sweep it up.
-		{source = "mod_wheel", dest = "cutoff", amount = -2.6}, {source = "mod_wheel", dest = "q", amount = 1.8},
-		{source = "env2", via = "mod_wheel", dest = "cutoff", amount = 3.2}, {source = "env2", via2 = "velocity", via = "mod_wheel", dest = "cutoff", amount = 1.0}]
-	p.key_levels = [[24, 9.0], [36, 7.0], [48, 5.0], [60, 0.0], [72, -5.5], [84, -4.0], [96, -1.0], [108, 8.0]]
-	p.velocity_sens = 0.7
+		{source = "mod_wheel", dest = "cutoff", amount = -1.8}, {source = "mod_wheel", dest = "q", amount = 1.8},
+		{source = "env2", via = "mod_wheel", dest = "cutoff", amount = 2.6}, {source = "env2", via2 = "velocity", via = "mod_wheel", dest = "cutoff", amount = 1.0}]
+	# Fitted to the mean of the loudness maps at velocity 0.66 and 1 (C4 at 0.66 to -19.5 LUFS); the
+	# top octave at most +9 (the strike's click, not the string, dominates up there).
+	p.key_levels = [[21, 2.4], [24, 1.2], [28, 0.2], [31, -0.7], [36, -1.8], [40, -2.3], [43, -2.3], [48, -2.6], [55, -1.7], [60, -1.5], [67, -0.5], [72, 0.7], [84, 3.6], [96, 7.1], [108, 7.5]]
+	p.velocity_sens = 0.6
 	p.polyphony = 16
-	p.effects = [{type = "eq", low_db = -2.0, low_hz = 150.0, mid_db = 2.5, mid_hz = 1800.0, mid_q = 1.0},
-		{type = "phaser", rate_hz = 0.3, stages = 4, feedback = 0.3, mix = 0.12}, _rev(0.08, 0.4)]
+	p.effects = [		{type = "phaser", rate_hz = 0.3, stages = 4, feedback = 0.3, mix = 0.12}, _rev(0.08, 0.4),
+		{type = "limiter", ceiling_db = -3.0, release_s = 0.05}]
 	p.category = "keys"
 	return p
+
+
+const _CLAV := {fb = 0.991, fb_key = 0.006, damp_hz = 2200.0, damp_track = 0.6, vel_damp = 1.0, open_s = 0.4, open_oct = 5.0, width = 0.35, noise = 0.6, strike_s = 0.004, pickup_hz = 4500.0, pickup_q = 2.5}
 
 
 ## Chromatic percussion model: a struck bank of modes (a `modal` oscillator: a material's or the

@@ -101,7 +101,7 @@ mods = Array[Dictionary]([{
 &"dest": "amp",
 &"source": "lfo1"
 }])
-gain_db = -3.6
+gain_db = -9.1
 seed = 43
 effects = Array[Dictionary]([{
 &"freq1_hz": 62.0,

@@ -82,7 +82,7 @@ mods = Array[Dictionary]([{
 }])
 polyphony = 12
 velocity_sens = 0.7
-gain_db = -8.4
+gain_db = -10.0
 seed = 116
 effects = Array[Dictionary]([{
 &"low_db": 3.0,

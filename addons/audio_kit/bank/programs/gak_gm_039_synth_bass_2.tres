@@ -73,7 +73,7 @@ mods = Array[Dictionary]([{
 &"source": "lfo2"
 }])
 velocity_sens = 0.55
-gain_db = -8.8
+gain_db = -12.600000000000001
 seed = 39
 effects = Array[Dictionary]([{
 &"asymmetry": 0.25,
