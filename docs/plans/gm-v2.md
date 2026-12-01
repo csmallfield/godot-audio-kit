@@ -382,6 +382,45 @@ The old model had three reeds at fixed ±14-15 cents (a muddy 0.7 Hz movement), 
 
 Still darker overall (centroid 2.1-2.5 kHz against 2.9-5.5: the recording's air and mechanics), and the top beats deeper than recorded. Key levels flat; role chord −16.3 LUFS. A/B and waveform pictures in `out/gm_v2/reeds/`.
 
+## 4. Guitars (24-31)
+
+### References
+
+| Reference | What | Program |
+| --- | --- | --- |
+| Karoryfer Emilyguitar (CC0, `D:/12_library/gak/reference/guitars`) | an Epiphone, flatwounds, both pickups, recorded direct; 18 notes E2-D6, four layers | 27 (and 28-30) |
+| Karoryfer Shinyguitar (CC0) | an archtop, magnetic pickup (direct) and microphone; same notes; dead "mute" strokes | 26, 28 |
+| Ovation Guitar (S. Christian Collins' SFZ conversion; measured only) | an electro-acoustic, 32 notes E2-B4 (mapped an octave up in its SFZ) | 25 |
+| Taylor harmonics (bstateham, Freesound; measured only) | one clip of touched harmonics B4-B5 | 31 |
+| none found | a nylon-string guitar, palm-muted notes | 24, 28 |
+
+### The string model (`_eguitar`) and comb stiffness
+
+All the guitars now run one string model (`_eguitar(c)`): a pluck (a narrow pulse, or a wider pulse or triangle for fingers and acoustics) into the note-tuned comb (allpass read), its loss per pass by key (`fb`, `fb_key`: the low strings' fundamental decays fast, 15 dB/s on the Emily's low E, 3 around C4), its damping corner following the note almost in proportion (`damp_track`: the upper partials die at about the same rate for the same frequency whatever the note), a key-timed envelope for the top notes, the low strings' weak fundamental (a high-pass), the pickups' place (a negative comb at a multiple of the note: each pulse and its reflection), their low-pass, and the pick's first cycles: the recordings open with a sharp kink in the string that smooths out in 20-40 ms (heavy damping for the first 40 ms, `burst_oct` < 0), where an open low-pass had removed it. `_body_fx` and `_amp_fx` (split out of `_string`) add an acoustic body and an amp.
+
+The comb was missing one thing the recordings show plainly: real strings are stiff (B 0.0002-0.0004 on the Emily), so a pluck's sharp pulse spreads out as the note rings. `comb.stiffness` (new, both engines; `docs/synth.md`, `test_synth.gd::test_comb_stiffness`) is that inharmonicity B: four first-order allpasses in the loop, their coefficient solved per note from B (c = -a (1 - a) / (3 (1 + a)^3) gives B = 8 pi^2 N c / P^3), the line shortened by their delay at the note so it stays in tune (within 3 cents A2-E7); a eases off on the shortest periods.
+
+| Clean electric (27), hard | E2 | C3 | C4 | A4 | F#5 |
+| --- | --- | --- | --- | --- | --- |
+| Fundamental decay, recording / old / now (dB/s) | 15 / 2 / 12 | 9 / 3 / 13 | 3 / 5 / 6 | 8 / 8 / 8 | 16 / 12 / 17 |
+| Upper partials (5-10) decay, recording / old / now (dB/s) | 32 / 8 / 19 | 72 / 15 / 24 | 62 / 44 / 32 | 44 / 93 / 55 | 50 / 138 / 77 |
+| To -20 dB, recording / old / now (s) | 2.4 / 3.6 / 1.3 | 0.8 / 3.6 / 1.2 | 1.8 / 3.5 / 2.1 | 1.7 / 2.6 / 1.8 | 1.1 / 1.7 / 1.0 |
+| Inharmonicity B, recording / now | 0.00001 / 0.00014 | 0.00041 / 0.00014 | 0.00018 / 0.00020 | 0.00027 / 0.00024 | 0.00011 / 0.00029 |
+
+The attack stands 9-12 dB over the note at 50 ms from C4 up (the recording 15-19).
+
+### Each guitar
+
+- **Clean (27)**: the Emily's string, a clean amp (chorus, spring).
+- **Steel (25)**: the Ovation: far less stiff (B 0.00006), no magnetic pickups, the fundamental dying 10-22 dB/s, a round triangle pluck starting at its zero crossing (starting at the trough was a hard step, a click), pick noise, a body (resonator) and EQ (a dip near 600 Hz, a lift near 3 kHz). To -20 dB 0.55-2 s (recording 0.4-2.2; the old 3.5); centroid at 50 ms within about 20% from the middle up (the old 0.6-1.2 kHz against 1.4-3). The recording's uneven body peaks note to note aren't followed.
+- **Jazz (26)**: the Shinyguitar's pickup: less stiff (B 0.0001), livelier strings than the Emily's flatwounds (the upper partials ring longer), more loss a pass; fitted raw (to -20 dB 0.9-1.7 s against 0.85-2.2), then the jazz tone is the player's: the tone rolled down (a 1.8 kHz low-pass) and the warm jazz amp. The old one was dark before its amp (0.25-0.45 kHz at 50 ms raw).
+- **Muted (28)**: no palm-muted recording (the Shinyguitar's are dead strokes, 0.1 s): the clean string with the palm's loss (about 40 dB/s off the fundamental at any key), little damping corner, a wider pluck; 0.18-0.26 s to -20 dB; a limiter (-4 dB) so the thump brought to the bank's loudness doesn't peak past full scale (the old one's phrase peaked past +6 dBFS).
+- **Overdriven (29), distortion (30)**: the clean string into the overdrive and distortion amps (the amps' compression gives the sustain).
+- **Nylon (24)**: no recording: the steel string with nylon's changes (B 0.00002, more damping in the highs), a finger's wider pulse (which notches the 4th and 8th, a pluck a quarter along), a classical body; centroid 0.6-1.9 kHz at 50 ms.
+- **Harmonics (31)**: the Taylor clip: nearly a pure tone (the 2nd -12 dB, 3rd -20, 4th -30), the fundamental and 2nd fading about 20 dB/s, the 3rd and 4th 55-85, a 12 ms rise; the old one had a 1.5x partial a harmonic doesn't have.
+
+Key levels fitted flat for each; role phrases -16.3 LUFS. Demos: `out/gm_v2/guitars/` (and `guitars_before/`).
+
 ## Prefix: done
 
 Files `addons/audio_kit/bank/programs/gak_gm_<nnn>_<name>.tres`, resource names `gak_gm_<nnn>_<name>` (drum recipes `gak_gm_drum_<name>`).

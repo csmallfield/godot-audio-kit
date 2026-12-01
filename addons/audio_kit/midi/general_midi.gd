@@ -222,8 +222,8 @@ static func _tom(hz: float, decay_s: float, floor := false) -> AKRecipe:
 ## (measured by tools/measure_levels.gd; BALANCE_DB is added on top).
 const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: 1.9, 5: -5.8, 6: -5.2, 7: -7.5, 8: -5.7, 9: -14.2,
 	10: -7.9, 11: -8.5, 12: -10.5, 13: -7.6, 14: -18.7, 15: 2.7, 16: -3.4, 17: -4.2, 18: -10.8, 19: -14.3,
-	20: -14.0, 21: -11.5, 22: -14.6, 23: -15.1, 24: 0.0, 25: -1.6, 26: -1.3, 27: -0.7, 28: -4.0, 29: -8.6,
-	30: -9.3, 31: -3.1, 32: 1.4, 33: -0.8, 34: -2.1, 35: -0.2, 36: -4.2, 37: -4.4, 38: -5.2, 39: -12.3,
+	20: -14.0, 21: -11.5, 22: -14.6, 23: -15.1, 24: -0.2, 25: 7.4, 26: -0.8, 27: -1.7, 28: 3.5, 29: -11.1,
+	30: -5.3, 31: -3.1, 32: 1.4, 33: -0.8, 34: -2.1, 35: -0.2, 36: -4.2, 37: -4.4, 38: -5.2, 39: -12.3,
 	40: -4.4, 41: -4.5, 42: -2.1, 43: -1.6, 44: -9.6, 45: -0.6, 46: -2.5, 47: -9.0, 48: -6.0, 49: -3.7,
 	50: -7.4, 51: -5.1, 52: 9.9, 53: 8.3, 54: 4.4, 55: -6.8, 56: -5.5, 57: -6.4, 58: -4.7, 59: 10.0,
 	60: -5.9, 61: -9.0, 62: -0.9, 63: -6.2, 64: -2.1, 65: -2.6, 66: -1.9, 67: -4.4, 68: -3.1, 69: -3.7,
@@ -244,8 +244,8 @@ const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: 1.9, 5: -5.8, 6: -5
 ## weighting under-reads bass). Families get their own per-key fitting as they are rebuilt.
 const BALANCE_DB := {0: -0.8, 2: 1.2, 3: 2.2, 4: 3.4, 5: -4.5, 6: -2.1, 7: 3.0, 8: -6.4, 9: -3.2,
 	10: -2.0, 11: -1.8, 12: -2.6, 13: 0.6, 14: -0.7, 15: -1.5, 16: -8.3, 17: -7.5, 18: -8.6, 19: -7.4,
-	20: -6.5, 21: -5.8, 22: -8.8, 23: -8.1, 24: -1.3, 25: 1.8, 26: 0.3, 27: 0.7, 28: 6.3, 29: -4.0,
-	30: -2.9, 31: -7.0, 32: -3.8, 33: -0.4, 34: -0.3, 35: -2.0, 36: 2.1, 37: -3.7, 38: -1.9, 39: -0.3,
+	20: -6.5, 21: -5.8, 22: -8.8, 23: -8.1, 24: -2.0, 25: -2.0, 26: -2.2, 27: 0.4, 28: 2.0, 29: -4.0,
+	30: -2.9, 31: -4.1, 32: -3.8, 33: -0.4, 34: -0.3, 35: -2.0, 36: 2.1, 37: -3.7, 38: -1.9, 39: -0.3,
 	40: -4.7, 41: -5.3, 42: -8.2, 43: -7.5, 44: 0.2, 45: 3.2, 46: -2.2, 47: -2.6, 48: -2.4, 49: -3.9,
 	50: -0.1, 51: -2.9, 52: -2.3, 53: -8.0, 54: -2.4, 55: 1.5, 56: -7.2, 57: -6.3, 58: -8.9, 59: -14.2,
 	60: -4.9, 61: -2.4, 62: -6.4, 63: -7.1, 64: -0.7, 65: -2.0, 66: -2.0, 67: -1.2, 68: -3.0, 69: -2.7,
@@ -1829,7 +1829,20 @@ static func _string(o: Dictionary) -> AKPatch:
 	p.velocity_sens = float(o.get("vel_sens", 0.7))
 	p.polyphony = int(o.get("poly", 12))
 	var fx: Array[Dictionary] = []
-	match String(o.get("body", "")):
+	fx.append_array(_body_fx(String(o.get("body", ""))))
+	fx.append_array(_amp_fx(String(o.get("amp", ""))))
+	var room := float(o.get("room", 0.12))
+	if room > 0.0:
+		fx.append(_rev(room, float(o.get("room_size", 0.5)), 10.0))
+	p.effects = fx
+	p.category = String(o.get("category", "pluck"))
+	return p
+
+
+## An acoustic body's resonances by name ("", nylon, steel, upright).
+static func _body_fx(body: String) -> Array[Dictionary]:
+	var fx: Array[Dictionary] = []
+	match body:
 		"nylon":
 			fx.append({type = "resonator", freq1_hz = 98.0, freq2_hz = 200.0, freq3_hz = 420.0, q1 = 3.0, q2 = 2.5, q3 = 2.0, gain1_db = 2.0, mix = 0.35})
 			fx.append({type = "eq", low_db = 1.0, low_hz = 120.0, high_db = -3.0, high_hz = 5000.0})
@@ -1838,7 +1851,13 @@ static func _string(o: Dictionary) -> AKPatch:
 			fx.append({type = "eq", low_db = -1.0, low_hz = 120.0, mid_db = -1.5, mid_hz = 500.0, mid_q = 0.8, high_db = 2.0, high_hz = 4500.0})
 		"upright":
 			fx.append({type = "resonator", freq1_hz = 70.0, freq2_hz = 140.0, freq3_hz = 280.0, q1 = 3.0, q2 = 2.5, q3 = 2.0, gain1_db = 1.0, mix = 0.4})
-	match String(o.get("amp", "")):
+	return fx
+
+
+## A guitar or bass amp's chain by name ("", jazz, clean, muted, overdrive, distortion, bass, slap).
+static func _amp_fx(amp: String) -> Array[Dictionary]:
+	var fx: Array[Dictionary] = []
+	match amp:
 		"jazz":
 			fx.append({type = "tape", drive_db = 4.0, hyst = 0.2, wow = 0.0, flutter = 0.0, bump_hz = 110.0, bump_db = 2.0, hf_hz = 5000.0})
 			fx.append({type = "eq", low_db = 1.0, low_hz = 150.0, mid_db = 1.5, mid_hz = 700.0, mid_q = 0.8, high_db = -4.0, high_hz = 4000.0})
@@ -1862,49 +1881,175 @@ static func _string(o: Dictionary) -> AKPatch:
 			fx.append({type = "eq", low_db = 2.0, low_hz = 90.0, mid_db = -2.0, mid_hz = 450.0, mid_q = 0.9})
 		"slap":
 			fx.append({type = "eq", low_db = 3.0, low_hz = 90.0, mid_db = -4.0, mid_hz = 550.0, mid_q = 0.8, high_db = 3.0, high_hz = 3500.0})
-	var room := float(o.get("room", 0.12))
-	if room > 0.0:
-		fx.append(_rev(room, float(o.get("room_size", 0.5)), 10.0))
+	return fx
+
+
+## Electric guitar, measured on Karoryfer's Emilyguitar (an Epiphone, flatwounds, both pickups, recorded
+## direct; CC0, measured only, see docs/plans/gm-v2.md). A pick plucks the string into a string loop (a
+## comb on the note, damping inside it); the pickups read it. Measured, and how the loop gets there:
+## the low strings' fundamental decays fast (15 dB/s on the low E, 3 around C4: the loop loses more a
+## pass down the keyboard, `fb_key`); the upper partials die at about the same rate for the same
+## frequency whatever the note (35 dB/s near 500 Hz, 55 near 2 kHz, 150 near 8 kHz: the loop's damping
+## corner follows the note almost in proportion, `damp_track`); the top notes die sooner than the loop
+## alone gives (20-26 dB/s at C5-C6: a key-timed envelope); the low strings' fundamental sits 15 dB
+## under their 3rd-4th (the bridge pickup reads little of it: a high-pass), the spectrum flat to the
+## 10th in the bass and steep at the top (the pickups' low-pass). Velocity: a harder pick, brighter.
+## The fingers lifting off: a short damped buzz at the key-up. `c.body` adds an acoustic body (see _body_fx), `c.amp`
+## an amp (see _amp_fx), `c.room` a room.
+static func _eguitar(c: Dictionary) -> AKPatch:
+	# The pluck: a narrow pulse (a sharp pick on a bare string) or, `wave` triangle, a round one.
+	var ex := {shape = String(c.get("wave", "pulse")), level = 0.8, level_env = 3, drift = 0.0}
+	if ex.shape == "pulse":
+		ex.width = float(c.pick_width)
+	else:
+		# Start at the wave's zero crossing: the pluck's envelope opens at once, and a triangle starting
+		# at its trough would be a hard step into the loop.
+		ex.phase = 0.25
+	var p := _new([ex,
+			{shape = "noise", level = float(c.pick_noise), level_env = 3},
+			# The pick's own click, apart from the string.
+			# (louder against the string up the neck: the recordings' attack stands 11 dB over the note at
+			# 50 ms in the bass, 15-19 from C4 up).
+			_layer(_rcp(&"click", {mode = "band", freq_hz = float(c.click_hz), q = 1.0, decay_s = 0.003}), float(c.click), 0.4, {velocity_sens = 0.8,
+				key_scaling = {break_key = 48, left_db_oct = -3.0, right_db_oct = float(c.click_key_db), left_curve = "lin", right_curve = "lin"}}),
+			_layer(_rcp(&"click", {mode = "band", freq_hz = 1400.0, q = 4.0, attack_s = 0.004, decay_s = 0.018}), float(c.lift), 0.5, {level_env = 4})],
+		# The pickups: a resonant low-pass.
+		{type = "lowpass", cutoff_hz = float(c.pickup_hz), q = float(c.pickup_q)},
+		{stages = [{time_s = 0.0, level = 1.0}, {time_s = float(c.t60), level = 0.001, curve = "power", amount = -6.9}],
+			sustain = 1, release_s = float(c.release), time_key = float(c.t60_key), time_key_center = 60, time_key_stages = [1]})
+	# The strings' stiffness (measured B 0.0002-0.0004): the upper partials run sharp, so the pluck's
+	# sharp pulse spreads out as the note rings, as a real string's does.
+	p.comb = {semitones = 0.0, feedback = float(c.fb), damp_hz = float(c.damp_hz), damp_track = float(c.damp_track), interp = "allpass",
+		stiffness = float(c.stiffness)}
+	p.pre_filter = {highpass_hz = float(c.hp_hz)}
+	# The pickups sit partway along the string: each wave passes them, then its reflection does (a
+	# negative comb at a multiple of the note: the double pulse of the recordings' first cycles).
+	p.filter2 = {type = "comb", cutoff_hz = 261.63 * float(c.pickup_mult), comb_feedback = float(c.pickup_comb)}
+	# The pick's stroke: about half a period at C4, longer (in periods) up the neck, where the pick sits
+	# nearer the middle of the shortened string and the pluck is rounder.
+	p.env3 = {stages = [{time_s = float(c.periods) / 261.63, level = 0.0, curve = "power", amount = -1.5}], start = 1.0, sustain = -1,
+		time_key = float(c.pluck_key), time_key_center = 60}
+	# The pluck: the loop's damping opens wide and closes in about 60 ms, a bright burst the
+	# recordings fall 10-15 dB from before the string settles.
+	p.envelopes = [_keyup(0.02), {stages = [{time_s = 0.0, level = 1.0}, {time_s = float(c.burst_s), level = 0.0, curve = "power", amount = -2.0}],
+		sustain = 1, release_s = 0.05}]
+	p.mods = [{source = "key", dest = "comb.feedback", amount = float(c.fb_key)},
+		{source = "env5", dest = "comb.damp", amount = float(c.burst_oct)}, {source = "key", dest = "cutoff2", amount = float(c.get("pickup_mult_key", 1.0))},
+		{source = "velocity", dest = "comb.damp", amount = float(c.vel_damp)}, {source = "velocity", dest = "cutoff", amount = 0.4},
+		# Up the neck the pickups hear less of the shortened string's overtones.
+		{source = "key", dest = "cutoff", amount = float(c.pickup_key)}]
+	_vibrato(p, 5.5, 0.0, 0.0, 0.25)
+	p.velocity_sens = float(c.amp_vs)
+	p.polyphony = 12
+	var fx := _body_fx(String(c.get("body", "")))
+	if c.has("eq"):
+		fx.append(c.eq)
+	fx.append_array(_amp_fx(String(c.get("amp", ""))))
+	if float(c.get("room", 0.0)) > 0.0:
+		fx.append(_rev(float(c.room), 0.5, 10.0))
+	if c.has("limit_db"):
+		# A short, peaky note (the muted guitar's thump) brought to the bank's loudness would peak past
+		# full scale: a limiter takes the pick's first cycles down.
+		fx.append({type = "limiter", ceiling_db = float(c.limit_db), release_s = 0.05})
 	p.effects = fx
-	p.category = String(o.get("category", "pluck"))
+	p.key_levels = c.kl
+	p.category = "pluck"
 	return p
+
+
+const _EGUITAR := {stiffness = 0.0003, pick_width = 0.12, pick_noise = 0.02, click_hz = 3000.0, click = 0.05, click_key_db = 5.0, burst_s = 0.04, burst_oct = -3.0, pickup_mult = 7.0, pickup_comb = -0.35, periods = 0.5, pluck_key = 0.4, lift = 0.03, pickup_hz = 7000.0, pickup_q = 1.0, pickup_key = 0.0, hp_hz = 120.0,
+	fb = 0.9987, fb_key = 0.009, damp_hz = 6000.0, damp_track = 0.75, vel_damp = 1.0, t60 = 20.0, t60_key = 1.5, release = 0.08, amp_vs = 0.5,
+	amp = "clean", room = 0.0, kl = [[36, 5.1], [41, 3.2], [48, 2.2], [53, 1.1], [60, 0.0], [65, -0.1], [72, 0.3], [77, 1.7], [84, 5.0], [89, 6.3], [96, 8.9]]}
+
+
+## The overdriven guitar: the clean electric's string and pickups (as measured) into a pushed tube amp
+## (_amp_fx "overdrive"), whose compression holds the note up as the string fades.
+const _OVERDRIVE := {stiffness = 0.0003, pick_width = 0.12, pick_noise = 0.02, click_hz = 3000.0, click = 0.05, click_key_db = 5.0, burst_s = 0.04, burst_oct = -3.0, pickup_mult = 7.0, pickup_comb = -0.35, periods = 0.5, pluck_key = 0.4, lift = 0.03, pickup_hz = 7000.0, pickup_q = 1.0, pickup_key = 0.0, hp_hz = 120.0,
+	fb = 0.9987, fb_key = 0.009, damp_hz = 6000.0, damp_track = 0.75, vel_damp = 1.0, t60 = 30.0, t60_key = 1.0, release = 0.08, amp_vs = 0.4,
+	amp = "overdrive", room = 0.12, kl = [[36, 5.9], [41, 4.5], [48, 3.0], [53, 1.5], [60, 0.0], [65, -0.4], [72, 0.5], [77, 0.6], [84, 2.7], [89, 4.5], [96, 8.1]]}
+
+
+## The distortion guitar: the same string into a fuzz and a hard clipper (_amp_fx "distortion").
+const _DISTORTION := {stiffness = 0.0003, pick_width = 0.12, pick_noise = 0.02, click_hz = 3000.0, click = 0.05, click_key_db = 5.0, burst_s = 0.04, burst_oct = -3.0, pickup_mult = 7.0, pickup_comb = -0.35, periods = 0.5, pluck_key = 0.4, lift = 0.03, pickup_hz = 7000.0, pickup_q = 1.0, pickup_key = 0.0, hp_hz = 120.0,
+	fb = 0.9987, fb_key = 0.009, damp_hz = 6000.0, damp_track = 0.75, vel_damp = 1.0, t60 = 30.0, t60_key = 1.0, release = 0.08, amp_vs = 0.3,
+	amp = "distortion", room = 0.1, kl = [[36, 4.8], [41, 3.3], [48, 2.2], [53, 1.3], [60, 0.0], [65, -0.5], [72, 0.3], [77, 1.1], [84, 3.6], [89, 4.3], [96, 5.8]]}
+
+
+## The palm-muted guitar on the same string (no recording of palm-muted notes; Shinyguitar's dead strokes
+## give the attack, 0.5-1.7 kHz at the onset): the palm on the strings by the bridge takes much more
+## every pass round the loop and most of the highs (about 40 dB/s off the fundamental at any key:
+## `fb_key` makes up for fewer passes a second down the keyboard), so a note is a pitched thump gone in a
+## few tenths of a second, the pick up front.
+const _MUTED := {stiffness = 0.0003, pick_width = 0.3, pick_noise = 0.02, click_hz = 3000.0, click = 0.06, click_key_db = 5.0, burst_s = 0.04, burst_oct = 0.0, pickup_mult = 7.0, pickup_comb = -0.35, periods = 0.5, pluck_key = 0.4, lift = 0.03, pickup_hz = 4000.0, pickup_q = 1.0, pickup_key = 0.0, hp_hz = 120.0,
+	fb = 0.9826, fb_key = 0.0225, damp_hz = 2000.0, damp_track = 0.8, vel_damp = 1.0, t60 = 2.0, t60_key = 0.3, release = 0.05, amp_vs = 0.5,
+	amp = "muted", room = 0.08, limit_db = -4.0, kl = [[36, 2.0], [41, 2.0], [48, 1.8], [53, 1.3], [60, 0.0], [65, -1.4], [72, -3.8], [77, -4.5], [84, -5.7], [89, -6.8], [96, -8.0]]}
+
+
+## The jazz guitar on the same string, measured on Karoryfer's Shinyguitar (an archtop, its magnetic pickup
+## recorded direct; CC0, measured only, see docs/plans/gm-v2.md): less stiff than the Emily's strings
+## (B 0.00003-0.0002). The pickup alone is bright; the jazz tone is the player's: the tone control
+## rolled down (a 1.8 kHz low-pass, `eq`) and a warm amp (_amp_fx "jazz").
+const _JAZZ := {stiffness = 0.0001, pick_width = 0.06, pick_noise = 0.02, click_hz = 3000.0, click = 0.05, click_key_db = 5.0, burst_s = 0.04, burst_oct = -1.5, pickup_mult = 7.0, pickup_comb = -0.35, periods = 0.5, pluck_key = 0.4, lift = 0.03, pickup_hz = 9000.0, pickup_q = 1.0, pickup_key = 0.0, hp_hz = 120.0,
+	fb = 0.9943, fb_key = 0.003, damp_hz = 11000.0, damp_track = 1.1, vel_damp = 1.0, t60 = 20.0, t60_key = 0.5, release = 0.08, amp_vs = 0.5,
+	eq = {type = "filter", mode = "lowpass", cutoff_hz = 1800.0, slope_db = 12.0}, amp = "jazz", room = 0.12, kl = [[36, 1.6], [41, 0.8], [48, 0.3], [53, -0.1], [60, 0.0], [65, 0.2], [72, 1.1], [77, 1.1], [84, 3.2], [89, 5.3], [96, 8.0]]}
+
+
+## The steel-string acoustic on the same string, measured on the Ovation (E2-B4, one layer, an
+## electro-acoustic: measured only, see docs/plans/gm-v2.md): stiffer than nothing but far less than
+## the electric's strings (B 0.00002-0.0001); no magnetic pickups (an open top, no notch); the
+## fundamental dying 5-25 dB/s (a body that takes energy from it: 40-80 dB/s around G3-A3); bright
+## from the middle up (centroid 1.4-3 kHz at 50 ms); the body's resonances.
+const _STEEL := {stiffness = 0.00006, wave = "triangle", pick_width = 0.08, pick_noise = 0.1, click_hz = 4000.0, click = 0.02, click_key_db = 3.0, burst_s = 0.04, burst_oct = 0.0,
+	pickup_mult = 7.0, pickup_comb = 0.0, periods = 1.0, pluck_key = 0.4, lift = 0.03, pickup_hz = 9000.0, pickup_q = 0.7, pickup_key = -0.3, hp_hz = 80.0,
+	fb = 0.9935, fb_key = 0.003, damp_hz = 8000.0, damp_track = 1.0, vel_damp = 1.0, t60 = 20.0, t60_key = 0.8, release = 0.1, amp_vs = 0.5,
+	body = "steel", eq = {type = "eq", mid_db = -7.0, mid_hz = 600.0, mid_q = 0.6, high_db = 3.0, high_hz = 3000.0}, amp = "", room = 0.15,
+	kl = [[36, 7.1], [41, 4.2], [48, 2.2], [53, 1.0], [60, 0.0], [65, 1.2], [72, 1.4], [77, -0.9], [84, -5.1], [89, -9.4], [96, -12.5]]}
+
+
+## The nylon-string guitar on the same string (no free recording; from the steel acoustic and what nylon
+## changes): far less stiff (B 0.00002), more internal damping (the highs die sooner: a warmer tone), a
+## finger's soft pluck (a wide pulse) with little noise, a classical body.
+const _NYLON := {stiffness = 0.00002, wave = "pulse", pick_width = 0.25, pick_noise = 0.04, click_hz = 4000.0, click = 0.01, click_key_db = 3.0, burst_s = 0.04, burst_oct = 0.0,
+	pickup_mult = 7.0, pickup_comb = 0.0, periods = 0.9, pluck_key = 0.4, lift = 0.03, pickup_hz = 9000.0, pickup_q = 0.7, pickup_key = -0.3, hp_hz = 80.0,
+	fb = 0.9935, fb_key = 0.003, damp_hz = 6500.0, damp_track = 1.0, vel_damp = 1.0, t60 = 20.0, t60_key = 0.8, release = 0.1, amp_vs = 0.5,
+	body = "nylon", eq = {type = "eq", mid_db = -4.0, mid_hz = 700.0, mid_q = 0.6, high_db = 2.0, high_hz = 3000.0}, amp = "", room = 0.16,
+	kl = [[36, 3.9], [41, 1.5], [48, 1.3], [53, -0.2], [60, 0.0], [65, -0.8], [72, -0.9], [77, -1.7], [84, -3.5], [89, -4.7], [96, -4.2]]}
 
 
 static func _guitar(program: int) -> AKPatch:
 	match program:
-		24:  # nylon: a thumb's soft pluck (triangle), a warm body, gut strings dying sooner in the highs
-			return _string({fb = 0.998, damp = 2600.0, wave = "triangle", periods = 1.1, noise = 0.04, pick = [1800.0, 0.05], fret = 0.025,
-				cutoff = 4500.0, body = "nylon", room = 0.16, room_size = 0.6})
-		25:  # steel: a pick, bright wound strings ringing long, a big body, fret squeaks
-			return _string({fb = 0.9988, damp = 5500.0, wave = "saw", periods = 0.9, noise = 0.08, pick = [3200.0, 0.12], fret = 0.04,
-				cutoff = 8000.0, body = "steel", room = 0.15, room_size = 0.55})
-		26:  # jazz: an archtop's neck pickup, flatwounds: round and dark, a warm amp
-			return _string({fb = 0.998, damp = 2200.0, wave = "saw", periods = 1.0, noise = 0.03, pick = [1500.0, 0.06], fret = 0.02,
-				cutoff = 2200.0, amp = "jazz", room = 0.14})
-		27:  # clean: a single coil, chorus and a spring
-			return _string({fb = 0.9988, damp = 5000.0, wave = "saw", periods = 0.9, noise = 0.05, pick = [3000.0, 0.08], fret = 0.025,
-				cutoff = 6000.0, amp = "clean", room = 0.0})
-		28:  # muted: the palm on the strings: short, thumpy, the pick up front
-			return _string({fb = 0.993, damp = 2000.0, wave = "saw", periods = 0.9, noise = 0.06, pick = [2200.0, 0.12], fret = 0.0,
-				cutoff = 3500.0, decay = 0.8, release = 0.05, amp = "muted", room = 0.08, vel_bright = 0.5})
-		29:  # overdriven: the string sustains into a pushed tube amp
-			return _string({fb = 0.9993, damp = 4000.0, wave = "saw", periods = 0.9, noise = 0.05, pick = [2500.0, 0.06], fret = 0.03,
-				cutoff = 5000.0, decay = 8.0, sustain = 0.25, amp = "overdrive", room = 0.12, vel_sens = 0.4})
-		30:  # distortion: fuzz and a hard clipper, a scooped cabinet; long sustain
-			return _string({fb = 0.9995, damp = 4500.0, wave = "saw", periods = 0.9, noise = 0.06, pick = [2500.0, 0.05], fret = 0.03,
-				cutoff = 5000.0, decay = 10.0, sustain = 0.35, amp = "distortion", room = 0.1, vel_sens = 0.3})
-		31:  # harmonics: touched nodes: the string's octave and twelfth, pure and bell-like, ringing long
-			var p := _new([{shape = "partials", partials = [{ratio = 1.0, level = 1.0}, {ratio = 1.5, level = 0.18}, {ratio = 2.0, level = 0.3}, {ratio = 3.0, level = 0.08}],
-					decay_s = 3.0, damping = 0.8, semitones = 12.0, level = 0.7, drift = 0.0},
-				_layer(_rcp(&"click", {mode = "band", freq_hz = 3500.0, q = 1.5, decay_s = 0.002}), 0.08, 0.3, {velocity_sens = 0.8}),
-				_layer(_rcp(&"click", {mode = "band", freq_hz = 1400.0, q = 4.0, attack_s = 0.004, decay_s = 0.018}), 0.04, 0.5, {level_env = 4})],
-				{type = "lowpass", cutoff_hz = 6000.0, q = 0.6}, {attack_s = 0.0015, decay_s = 4.0, sustain = 0.0, release_s = 0.5, curve = "exp"})
+		24:  # nylon: the string with nylon's damping and a thumb (see _NYLON)
+			return _eguitar(_NYLON)
+		25:  # steel: measured (see _STEEL)
+			return _eguitar(_STEEL)
+		26:  # jazz: measured (see _JAZZ), the tone rolled down
+			return _eguitar(_JAZZ)
+		27:  # clean: measured (see _eguitar), a clean amp's chorus and spring
+			return _eguitar(_EGUITAR)
+		28:  # muted: the palm on the strings (see _MUTED)
+			return _eguitar(_MUTED)
+		29:  # overdriven: the clean string into a pushed amp (see _OVERDRIVE)
+			return _eguitar(_OVERDRIVE)
+		30:  # distortion: the clean string into fuzz and a clipper (see _DISTORTION)
+			return _eguitar(_DISTORTION)
+		31:  # harmonics: measured on a Taylor's touched harmonics (a short Freesound clip, measured only, see
+			# docs/plans/gm-v2.md): nearly a pure tone, the 2nd at -5 to -27 dB, the 3rd -16 to -24, the 4th about
+			# -30; the fundamental and 2nd dying 17-28 dB/s, the 3rd and 4th 55-95 (a modal mode's decay_s is a
+			# time constant: 8.7 dB); a soft 15 ms rise (the finger leaving the node); an octave above the key.
+			var p := _new([{shape = "partials", partials = [{ratio = 1.0, level = 1.0, decay_s = 0.4}, {ratio = 2.0, level = 0.25, decay_s = 0.46},
+					{ratio = 3.0, level = 0.1, decay_s = 0.16}, {ratio = 4.0, level = 0.03, decay_s = 0.1}],
+					semitones = 12.0, level = 0.7, drift = 0.0, stretch = 0.0003, phase_spread = 1.0},
+				_layer(_rcp(&"click", {mode = "band", freq_hz = 3500.0, q = 1.5, decay_s = 0.002}), 0.03, 0.3, {velocity_sens = 0.8}),
+				_layer(_rcp(&"click", {mode = "band", freq_hz = 1400.0, q = 4.0, attack_s = 0.004, decay_s = 0.018}), 0.03, 0.5, {level_env = 4})],
+				{type = "lowpass", cutoff_hz = 8000.0, q = 0.5}, {attack_s = 0.012, decay_s = 4.0, sustain = 1.0, release_s = 0.6})
 			p.envelopes = [_keyup(0.02)]
-			p.mods = [{source = "velocity", dest = "cutoff", amount = 1.0}]
+			p.mods = [{source = "velocity", dest = "cutoff", amount = 0.6}]
 			_vibrato(p, 5.5, 0.0, 0.0, 0.3)
 			p.velocity_sens = 0.6
 			p.polyphony = 12
-			p.effects = [{type = "chorus", rate_hz = 0.5, depth_ms = 2.0, delay_ms = 8.0, mix = 0.3}, _dly("1/8.", 0.3, 0.12), _rev(0.25, 0.75, 20.0)]
+			p.key_levels = [[36, -1.2], [41, 0.8], [48, -1.0], [53, -0.6], [60, 0.0], [65, -2.0], [72, -1.3], [77, -3.0], [84, -4.2], [89, -3.5], [96, -3.7]]
+			# The other strings ringing along (a faint, slow chorus) and the room.
+			p.effects = [{type = "chorus", rate_hz = 0.4, depth_ms = 1.2, delay_ms = 8.0, mix = 0.15}, _rev(0.22, 0.7, 20.0)]
 			p.category = "pluck"
 			return p
 	return null

@@ -2011,6 +2011,90 @@ func test_comb_allpass() -> String:
 	return ""
 
 
+## comb.stiffness (a stiff string's inharmonicity B): allpasses in the loop make its upper partials run
+## sharp, near n f0 sqrt(1 + B n^2), while the note stays in tune; 0 is the comb as it was; it stays
+## bounded at the feedback cap; the top notes, too short to hold the allpasses, ease off rather than go
+## out of tune; native and GDScript agree.
+func test_comb_stiffness() -> String:
+	var p := AKPatch.new()
+	p.oscillators = [{shape = "noise", level = 0.5, level_env = 2}]
+	p.env2 = {attack_s = 0.0, decay_s = 0.004, sustain = 0.0, release_s = 0.01}
+	p.amp_env = {attack_s = 0.0, decay_s = 2.0, sustain = 1.0, release_s = 0.01}
+	p.velocity_sens = 0.0
+	p.seed = 5
+	p.comb = {feedback = 0.995, interp = "allpass"}
+	var ref := _held(p, 45, 0.4, true)
+	p.comb = {feedback = 0.995, interp = "allpass", stiffness = 0.0}
+	if _diff(ref, _held(p, 45, 0.4, true)) != 0.0:
+		return "stiffness 0 should be the comb as it was"
+	# A partial's frequency, found to a cent: the peak of a scan around n x the note, refined by a parabola.
+	var cents_of := func(b: AKBuffer, hz: float) -> float:
+		var best := -1.0
+		var bc := 0
+		var mags := {}
+		for c in range(-40, 81, 2):
+			var m := _mag(b.l, roundi(0.1 * SR), roundi(0.9 * SR), hz * pow(2.0, c / 1200.0))
+			mags[c] = m
+			if m > best:
+				best = m
+				bc = c
+		if bc <= -40 or bc >= 80:
+			return INF
+		var ym: float = mags[bc - 2]
+		var yp: float = mags[bc + 2]
+		return bc + 2.0 * 0.5 * (ym - yp) / (ym - 2.0 * best + yp)
+	for interp in ["linear", "allpass"]:
+		var base8 := 0.0
+		for st in [0.0, 0.0002, 0.0006]:
+			p.comb = {feedback = 0.997, interp = interp, stiffness = st}
+			var b := _held(p, 45, 1.0)
+			var f1: float = cents_of.call(b, 110.0)
+			var f8: float = cents_of.call(b, 880.0)
+			if absf(f1) > 3.0:
+				return "%s, stiffness %.4f: A2 should stay in tune (%.2f cents)" % [interp, st, f1]
+			if st == 0.0:
+				base8 = f8
+				continue
+			# The 8th partial against the fundamental, as B predicts (1200 log2 sqrt(1 + 64 B)), within 40%.
+			var want := 600.0 * log(1.0 + 64.0 * st) / log(2.0)
+			var got := f8 - base8 - f1
+			if absf(got - want) > 0.4 * want:
+				return "%s, stiffness %.4f: the 8th partial should run %.1f cents sharp (%.1f)" % [interp, st, want, got]
+		# In tune up the keyboard, where the allpasses ease off on the shortest periods.
+		for note in [62, 81, 93, 100]:
+			p.comb = {feedback = 0.995, interp = interp, stiffness = 0.002}
+			var b := _held(p, note, 0.9)
+			var c: float = cents_of.call(b, 440.0 * pow(2.0, (note - 69) / 12.0))
+			if absf(c) > 3.0:
+				return "%s, stiffness 0.002: note %d should stay in tune (%.2f cents)" % [interp, note, c]
+	# Bounded at the cap: a held tone over 10 s stays finite and within x / (1 - feedback).
+	var q := p.duplicate(true)
+	q.oscillators = [{shape = "saw", level = 0.05}]
+	q.comb = {feedback = 0.9999, interp = "allpass", stiffness = 0.05}
+	var bi := _held(q, 57, 10.0)
+	var last := 0.0
+	for i in range(9 * SR, 10 * SR):
+		if is_nan(bi.l[i]) or is_inf(bi.l[i]):
+			return "stiffness: a comb at 0.9999 should stay finite"
+		last = maxf(last, absf(bi.l[i]))
+	if last > 0.06 / (1.0 - AKPatch.COMB_FB_MAX) or last <= 0.0:
+		return "stiffness: a comb at 0.9999 on a held tone should stay bounded (last second %.3f)" % last
+	if p.describe().comb.has("stiffness") == false:
+		return "describe() should keep comb.stiffness"
+	# Native and GDScript agree: stereo, damping, glide and a comb.pitch row.
+	var notes := [{time_s = 0.0, note = 40, length_s = 0.25}, {time_s = 0.05, note = 69, length_s = 0.2}, {time_s = 0.15, note = 100, length_s = 0.15}]
+	p.oscillators = [{shape = "noise", level = 0.4, level_env = 2, pan = -0.4}, {shape = "saw", level = 0.1, pan = 0.4}]
+	p.glide_s = 0.05
+	p.lfo1 = {shape = "sine", rate_hz = 7.0}
+	p.mods = [{source = "lfo1", dest = "comb.pitch", amount = 0.7}]
+	for interp in ["linear", "allpass"]:
+		p.comb = {feedback = 0.995, damp_hz = 6000.0, damp_track = 0.5, interp = interp, stiffness = 0.0004}
+		var err := _parity(p, notes, 0.35, "stiff comb (%s)" % interp)
+		if err != "":
+			return err
+	return ""
+
+
 ## The comb feedback cap is 0.9999 (AKPatch.COMB_FB_MAX): a damped string at 0.998 rings much longer
 ## than at 0.99, 0.9999 stays bounded over 10 s with and without damping (an impulse and a held tone),
 ## and the two engines agree near the cap, rows included.

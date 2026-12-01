@@ -47,6 +47,8 @@ const N_SRC := 26
 const N_LFO := 8
 ## The comb's buffer, in samples (AKPatch.COMB_MAX).
 const COMB_MAX := 4096
+## The comb's stiffness: this many first-order allpasses in the loop (ak COMB_STIFF_N).
+const COMB_STIFF_N := 4
 ## Middle C in Hz: where comb damping tracking is neutral.
 const MIDDLE_C_HZ := 261.6255653005986
 ## Envelopes: amp_env, env2, env3, then AKPatch.envelopes.
@@ -296,6 +298,8 @@ var _comb_damp_hz := 0.0
 var _comb_damp_track := 0.0
 ## The comb reads between samples with an allpass (comb.interp "allpass"), else a straight line.
 var _comb_ap := false
+## The comb's stiffness (comb.stiffness: the inharmonicity B, 0 = off): COMB_STIFF_N allpasses in the loop.
+var _comb_stiff := 0.0
 ## Tempo-synced LFOs: the rate in beats per cycle (0: rate_hz), and the free
 ## clock's cycles at _lfo_base_frame (a tempo change starts a new segment).
 var _lfo_beats := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
@@ -586,6 +590,7 @@ func _set_extras(c: Dictionary) -> void:
 	_comb_damp_hz = float(c.get("comb_damp_hz", 0.0))
 	_comb_damp_track = float(c.get("comb_damp_track", 0.0))
 	_comb_ap = bool(c.get("comb_ap", false))
+	_comb_stiff = float(c.get("comb_stiff", 0.0))
 
 
 ## A voice slot's fixed random offset k, -1..1, from the patch seed (the same numbers as the native engine).
@@ -1054,6 +1059,42 @@ static func comb_ap_pick(per: float, n: int) -> int:
 static func comb_ap_coef(per: float, n: int) -> float:
 	var d := maxf(per - float(n), 0.1)
 	return (1.0 - d) / (1.0 + d)
+
+
+## The comb's stiffness (comb.stiffness; ak comb_stiff_pick): COMB_STIFF_N first-order allpasses
+## (a + z^-1) / (1 + a z^-1) in the loop. With a < 0 they delay the lows more than the highs, so the
+## loop's upper partials run sharp, as a stiff string's do, and a pluck's sharp pulse spreads out as
+## the note rings. stiffness is the string's inharmonicity B (partial n at n f0 sqrt(1 + B n^2)): an
+## allpass's delay falls as t0 - c w^2, c = -a (1 - a) / (3 (1 + a)^3), which over a loop of `per`
+## samples gives B = 8 pi^2 N c / per^3, so each note solves for its own a (bisection; a stays within
+## -0.95..0). Returns (a, the allpasses' delay at the note): the caller shortens the line by that delay
+## so the note stays in tune. Where the period is too short to hold them (the top notes), a is eased
+## until the delay leaves at least two samples.
+static func comb_stiff_pick(stiff: float, per: float) -> Vector2:
+	var p := maxf(per, 2.0)
+	var want := stiff * p * p * p / (8.0 * PI * PI * float(COMB_STIFF_N))
+	var lo := -0.95
+	var hi := 0.0
+	if -lo * (1.0 - lo) / (3.0 * pow(1.0 + lo, 3.0)) <= want:
+		hi = lo
+	else:
+		for _i in 30:
+			var m := 0.5 * (lo + hi)
+			if -m * (1.0 - m) / (3.0 * pow(1.0 + m, 3.0)) > want:
+				lo = m
+			else:
+				hi = m
+	var a := hi
+	var w := TAU / p
+	var d := 0.0
+	for _i in 8:
+		d = float(COMB_STIFF_N) * (atan2(sin(w), a + cos(w)) - atan2(a * sin(w), 1.0 + a * cos(w))) / w
+		if d <= per - 2.0 or a > -0.01:
+			break
+		a *= 0.6
+	if d > per - 2.0 or a == 0.0:
+		return Vector2.ZERO
+	return Vector2(a, d)
 
 
 ## A value by key: [key, value, ...] joined by straight lines, held flat past the ends.
@@ -1964,6 +2005,13 @@ class _Voice:
 	var cae := 0.0
 	var cad := 0.0
 	var cav := PackedFloat64Array([0.0, 0.0])
+	## The comb's stiffness: the allpasses' coefficient for this note (0 = none) and their states
+	## (left then right, COMB_STIFF_N each).
+	var csa := 0.0
+	var cst := PackedFloat64Array()
+	## The period the allpasses were last solved for (they are re-solved when it moves) and their delay.
+	var csp := -1.0
+	var csd := 0.0
 	var age := 0
 	var phase := PackedFloat64Array()
 	var raw := PackedFloat64Array()
@@ -2403,6 +2451,9 @@ class _Voice:
 			cds.fill(0.0)
 			can = 0
 			cav.fill(0.0)
+			cst.resize(2 * COMB_STIFF_N)
+			cst.fill(0.0)
+			csp = -1.0
 
 	## This voice's slot numbers, and its ADSR numbers scaled by the slot's time factor.
 	func _start_slot(core: AKSynthCore) -> void:
@@ -3014,6 +3065,13 @@ class _Voice:
 				cda = 1.0 - exp(-TAU * minf(dfc, 0.49 * core.sr) / core.sr)
 			else:
 				cda = 0.0
+			if core._comb_stiff > 0.0:
+				if cper != csp:
+					var sd := AKSynthCore.comb_stiff_pick(core._comb_stiff, cper)
+					csp = cper
+					csa = sd.x
+					csd = sd.y
+				cper -= csd
 			if core._comb_ap:
 				var n2 := AKSynthCore.comb_ap_pick(cper, can)
 				var et := AKSynthCore.comb_ap_coef(cper, n2)
@@ -3666,6 +3724,8 @@ class _Voice:
 			if cda > 0.0:
 				cds[ch] += cda * (v - cds[ch])
 				v = cds[ch]
+			if csa != 0.0:
+				v = _comb_stiff_tick(v, ch)
 			var yy := x + core_fb * v
 			comb[base + cw] = yy
 			return yy
@@ -3681,9 +3741,20 @@ class _Voice:
 			var ch := 0 if base == 0 else 1
 			cds[ch] += cda * (dl - cds[ch])
 			dl = cds[ch]
+		if csa != 0.0:
+			dl = _comb_stiff_tick(dl, 0 if base == 0 else 1)
 		var y := x + core_fb * dl
 		comb[base + cw] = y
 		return y
+
+	## The comb's stiffness allpasses on one channel's loop signal (transposed direct form II).
+	func _comb_stiff_tick(v: float, ch: int) -> float:
+		var b := ch * COMB_STIFF_N
+		for k in COMB_STIFF_N:
+			var y := csa * v + cst[b + k]
+			cst[b + k] = v - csa * y
+			v = y
+		return v
 
 	## The four-pole ladder (zero-delay feedback, solved per sample), states
 	## lad[s0 .. s0 + 3], with tanh saturation at its input. The output is the fourth pole, or (poles,

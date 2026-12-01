@@ -1039,6 +1039,12 @@ void SynthVoice::start(SynthEngine &e, double p_note, double p_vel, double from_
 		cds[0] = cds[1] = 0.0;
 		can = 0;
 		cav[0] = cav[1] = 0.0;
+		for (int ch = 0; ch < 2; ch++) {
+			for (int k = 0; k < COMB_STIFF_N; k++) {
+				cst[ch][k] = 0.0;
+			}
+		}
+		csp = -1.0;
 	}
 }
 
@@ -2283,6 +2289,45 @@ static void comb_ap_pick(double per, int &n, double &eta, double &deta) {
 	n = n2;
 }
 
+// The comb's stiffness (comb.stiffness; AKSynthCore.comb_stiff_pick): COMB_STIFF_N first-order allpasses
+// (a + z^-1) / (1 + a z^-1) in the loop; with a < 0 the loop's upper partials run sharp, as a stiff
+// string's do. stiffness is the inharmonicity B: an allpass's delay falls as t0 - c w^2,
+// c = -a (1 - a) / (3 (1 + a)^3), so over a loop of per samples B = 8 pi^2 N c / per^3, solved for a by
+// bisection (within -0.95..0). Gives a and the allpasses' delay at the note (the caller shortens the line
+// by it); where the period is too short to hold them, a is eased until the delay leaves two samples.
+static void comb_stiff_pick(double stiff, double per, double &a, double &delay) {
+	const double p = std::max(per, 2.0);
+	const double want = stiff * p * p * p / (8.0 * PI * PI * double(COMB_STIFF_N));
+	double lo = -0.95, hi = 0.0;
+	if (-lo * (1.0 - lo) / (3.0 * std::pow(1.0 + lo, 3.0)) <= want) {
+		hi = lo;
+	} else {
+		for (int i = 0; i < 30; i++) {
+			const double m = 0.5 * (lo + hi);
+			if (-m * (1.0 - m) / (3.0 * std::pow(1.0 + m, 3.0)) > want) {
+				lo = m;
+			} else {
+				hi = m;
+			}
+		}
+	}
+	a = hi;
+	const double w = TAU / p;
+	double d = 0.0;
+	for (int i = 0; i < 8; i++) {
+		d = double(COMB_STIFF_N) * (std::atan2(std::sin(w), a + std::cos(w)) - std::atan2(a * std::sin(w), 1.0 + a * std::cos(w))) / w;
+		if (d <= per - 2.0 || a > -0.01) {
+			break;
+		}
+		a *= 0.6;
+	}
+	if (d > per - 2.0 || a == 0.0) {
+		a = 0.0;
+		d = 0.0;
+	}
+	delay = d;
+}
+
 // One allpass read from a line written at w: v = eta x (line[w - n] - v) + line[w - n - 1].
 static inline double comb_ap_read(const double *line, int w, int n, double eta, double &v) {
 	int r0 = w - n;
@@ -2404,6 +2449,9 @@ double SynthVoice::comb_tick(const SynthPatch &c, double x, int base) {
 			cds[ch] += cda * (dl - cds[ch]);
 			dl = cds[ch];
 		}
+		if (csa != 0.0) {
+			dl = comb_stiff_tick(dl, ch);
+		}
 		const double y = x + cfb * dl;
 		comb[base + cw] = y;
 		return y;
@@ -2421,9 +2469,22 @@ double SynthVoice::comb_tick(const SynthPatch &c, double x, int base) {
 		cds[ch] += cda * (dl - cds[ch]);
 		dl = cds[ch];
 	}
+	if (csa != 0.0) {
+		dl = comb_stiff_tick(dl, ch);
+	}
 	const double y = x + cfb * dl;
 	comb[base + cw] = y;
 	return y;
+}
+
+// The comb's stiffness allpasses on one channel's loop signal (AKSynthCore._comb_stiff_tick).
+double SynthVoice::comb_stiff_tick(double v, int ch) {
+	for (int k = 0; k < COMB_STIFF_N; k++) {
+		const double y = csa * v + cst[ch][k];
+		cst[ch][k] = v - csa * y;
+		v = y;
+	}
+	return v;
 }
 
 // The key_levels gain at a key, as AKSynthCore.key_level.
@@ -2569,6 +2630,13 @@ void SynthVoice::control(SynthEngine &e, double e0, double e1, double e2) {
 			cda = 1.0 - std::exp(-TAU * std::min(dfc, 0.49 * e.sr) / e.sr);
 		} else {
 			cda = 0.0;
+		}
+		if (c.comb_stiff > 0.0) {
+			if (cper != csp) {
+				comb_stiff_pick(c.comb_stiff, cper, csa, csd);
+				csp = cper;
+			}
+			cper -= csd;
 		}
 		if (c.comb_ap) {
 			comb_ap_pick(cper, can, cae, cad);

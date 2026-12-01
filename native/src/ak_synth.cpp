@@ -234,6 +234,7 @@ ak::SynthPatch godot::synth_patch_from(const Dictionary &d) {
 	p.drift_rate = std::clamp(num(d, "drift_rate", 0.5), 0.001, 50.0);
 	p.comb_damp_track = std::clamp(num(d, "comb_damp_track", 0.0), 0.0, 1.0);
 	p.comb_ap = (bool)d.get("comb_ap", false);
+	p.comb_stiff = std::clamp(num(d, "comb_stiff", 0.0), 0.0, 0.05);
 	PackedFloat64Array vp = d.get("voice_pan", PackedFloat64Array());
 	for (int i = 0; i < ak::SynthPatch::MAX_SLOTS; i++) {
 		p.voice_pan[i] = i < vp.size() ? vp[i] : 0.0;

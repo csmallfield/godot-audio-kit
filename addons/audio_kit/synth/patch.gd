@@ -318,9 +318,12 @@ static func editor_author() -> String:
 ## editing the patch (held notes carry on).
 @export var macros: Array = []
 ## A comb tuned to the note, on the filtered oscillators before the filters: {semitones, cents, feedback
-## (-0.9999..0.9999), damp_hz, damp_track, interp ("linear" | "allpass")}. Each sample adds feedback x the
-## output one period (of the note moved by semitones and cents) back, read between samples by a straight
-## line or (interp "allpass") a first-order allpass, which keeps the highs ringing. Empty: off.
+## (-0.9999..0.9999), damp_hz, damp_track, interp ("linear" | "allpass"), stiffness (0..0.05)}. Each sample
+## adds feedback x the output one period (of the note moved by semitones and cents) back, read between
+## samples by a straight line or (interp "allpass") a first-order allpass, which keeps the highs ringing.
+## stiffness is a stiff string's inharmonicity B (partial n at n f0 sqrt(1 + B n^2); a guitar about 0.0003):
+## allpasses in the loop make its upper partials run sharp (the line shortened to keep the note in
+## tune). Empty: off.
 @export var comb := {}
 ## The pan of each voice slot (-1..1): new voices take the slots in turn.
 @export var voice_pan: Array = []
@@ -976,6 +979,11 @@ func _compile_filter_extras(out: Dictionary) -> void:
 	# The read between samples: "linear" (a low-pass on every pass, so the highs die sooner) or
 	# "allpass" (flat: the highs ring as long as the fundamental; see docs/synth.md).
 	out.comb_ap = String(comb.get("interp", "linear")) == "allpass"
+	# Stiffness: allpasses in the loop that make its upper partials run sharp (0 = off). Only when set,
+	# so the compiled form (and Flavor's fingerprints of it) stays as it was.
+	var stiff := clampf(float(comb.get("stiffness", 0.0)), 0.0, 0.05)
+	if stiff > 0.0:
+		out.comb_stiff = stiff
 
 
 ## Voice slots: each one's pan and slop offsets.
