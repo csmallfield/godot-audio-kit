@@ -17,7 +17,8 @@ oscillators = Array[Dictionary]([{
 &"shape": "noise"
 }, {
 &"color": "pink",
-&"level": 0.35,
+&"filter": "1",
+&"level": 0.5,
 &"level_env": 3,
 &"shape": "noise",
 &"velocity_sens": 0.5
@@ -40,27 +41,31 @@ amp_env = {
 &"amount": 0.5,
 &"curve": "power",
 &"level": 0.58,
-&"time_s": 0.05
+&"time_s": 0.035
 }, {
 &"level": 1.0,
 &"time_s": 0.3
 }],
 &"sustain": 1,
-&"time_velocity": 0.3
+&"time_velocity": 0.6
 }
 env2 = {
 &"release_s": 0.12,
 &"stages": [{
+&"level": 0.3,
+&"time_s": 0.0
+}, {
 &"amount": 0.3,
 &"curve": "power",
 &"level": 1.0,
-&"time_s": 0.08
+&"time_s": 0.05
 }, {
 &"level": 0.85,
 &"time_s": 0.5
 }],
-&"start": 0.0,
-&"sustain": 1
+&"start": 0.3,
+&"sustain": 2,
+&"time_velocity": 1.0
 }
 env3 = {
 &"attack_s": 0.003,
@@ -72,13 +77,27 @@ env3 = {
 envelopes = Array[Dictionary]([{
 &"release_s": 0.05,
 &"stages": [{
+&"level": 1.0,
+&"time_s": 0.0
+}, {
 &"amount": -1.0,
 &"curve": "power",
 &"level": 0.0,
 &"time_s": 0.1
 }],
 &"start": 1.0,
-&"sustain": 0
+&"sustain": 1
+}, {
+&"release_s": 0.05,
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.03
+}, {
+&"level": 0.0,
+&"time_s": 0.08
+}],
+&"start": 1.0,
+&"sustain": 1
 }])
 lfo1 = {
 &"delay_s": 0.9,
@@ -141,7 +160,7 @@ mods = Array[Dictionary]([{
 &"dest": "cutoff",
 &"source": "aftertouch"
 }, {
-&"amount": -0.4,
+&"amount": -0.3,
 &"dest": "pitch",
 &"source": "env4"
 }, {
@@ -155,11 +174,7 @@ mods = Array[Dictionary]([{
 &"dest": "env1.time",
 &"source": "random"
 }, {
-&"amount": 0.3,
-&"dest": "env2.time",
-&"source": "random"
-}, {
-&"amount": 0.68,
+&"amount": 0.51,
 &"dest": "pitch",
 &"source": "env4",
 &"via": "lfo7"
@@ -176,13 +191,9 @@ mods = Array[Dictionary]([{
 &"dest": "amp",
 &"source": "lfo2"
 }, {
-&"amount": 0.16799999999999998,
+&"amount": 0.21,
 &"dest": "cutoff",
 &"source": "lfo2"
-}, {
-&"amount": 0.13999999999999999,
-&"dest": "cutoff",
-&"source": "lfo4"
 }, {
 &"amount": 0.096,
 &"dest": "pitch",
@@ -192,34 +203,48 @@ mods = Array[Dictionary]([{
 &"dest": "osc1.level",
 &"source": "lfo6"
 }, {
-&"amount": 0.02,
-&"dest": "pitch",
-&"source": "lfo5"
-}, {
 &"amount": 0.16,
 &"dest": "cutoff",
 &"source": "lfo5"
 }, {
+&"amount": 0.0,
+&"dest": "pitch",
+&"source": "env4",
+&"via": "velocity"
+}, {
+&"amount": 0.3,
+&"dest": "cutoff",
+&"source": "env4",
+&"via": "velocity"
+}, {
+&"amount": 0.0,
+&"dest": "cutoff2",
+&"source": "env4",
+&"via": "velocity"
+}, {
+&"amount": 0.01,
+&"dest": "osc4.level",
+&"source": "env4",
+&"via": "velocity"
+}, {
+&"amount": 0.0,
+&"dest": "q",
+&"source": "env4",
+&"via": "velocity"
+}, {
+&"amount": 1.0,
+&"dest": "pitch",
+&"source": "lfo6",
+&"via": "env4"
+}, {
+&"amount": 0.1,
+&"dest": "amp",
+&"source": "env5",
+&"via": "velocity"
+}, {
 &"amount": 0.2,
 &"dest": "lfo1.rate",
 &"source": "lfo3"
-}, {
-&"amount": 0.0,
-&"dest": "pitch",
-&"source": "lfo1"
-}, {
-&"amount": 0.0,
-&"dest": "pitch",
-&"source": "lfo1",
-&"via": "lfo4"
-}, {
-&"amount": 0.0,
-&"dest": "amp",
-&"source": "lfo1"
-}, {
-&"amount": 0.0,
-&"dest": "cutoff",
-&"source": "lfo1"
 }, {
 &"amount": 0.12,
 &"dest": "pitch",

@@ -225,9 +225,9 @@ const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: 1.9, 5: -5.8, 6: -2
 	20: -14.0, 21: -11.5, 22: -14.6, 23: -15.1, 24: -0.2, 25: 7.4, 26: -0.8, 27: -1.7, 28: 3.5, 29: -11.1,
 	30: -5.3, 31: -3.1, 32: -0.2, 33: 0.0, 34: -3.2, 35: -4.0, 36: -3.5, 37: -5.4, 38: -4.0, 39: -4.5,
 	40: 0.9, 41: 1.6, 42: 3.9, 43: 1.6, 44: 1.4, 45: 12.0, 46: -2.4, 47: -8.4, 48: -0.3, 49: 2.7,
-	50: -7.4, 51: -5.1, 52: 3.0, 53: 8.0, 54: 4.4, 55: -5.9, 56: -4.5, 57: -9.5, 58: -5.5, 59: -8.1,
-	60: -0.9, 61: -6.6, 62: -0.9, 63: -6.2, 64: -2.1, 65: -2.6, 66: -1.9, 67: -4.4, 68: -3.1, 69: -3.7,
-	70: -2.0, 71: -3.1, 72: -4.1, 73: -2.1, 74: -4.1, 75: -5.7, 76: -3.0, 77: -6.0, 78: -4.2, 79: -1.9,
+	50: -7.4, 51: -5.1, 52: 3.0, 53: 8.0, 54: 4.4, 55: -5.9, 56: -5.4, 57: -8.8, 58: -5.8, 59: -8.1,
+	60: -1.3, 61: -6.6, 62: -0.9, 63: -6.2, 64: -8.3, 65: -3.9, 66: -5.6, 67: -11.1, 68: -9.1, 69: -4.8,
+	70: -1.8, 71: -14.1, 72: -4.1, 73: -2.1, 74: -4.1, 75: -5.7, 76: -3.0, 77: -6.0, 78: -4.2, 79: -1.9,
 	80: -7.0, 81: -0.9, 82: -2.7, 83: -5.6, 84: -8.5, 85: 11.2, 86: -4.3, 87: -3.8, 88: -3.2, 89: -2.8,
 	90: -2.2, 91: 14.8, 92: -5.2, 93: -1.5, 94: 5.2, 95: 0.5, 96: -7.0, 97: -7.4, 98: -4.8, 99: 3.2,
 	100: -0.8, 101: 10.1, 102: 0.8, 103: -0.6, 104: -3.4, 105: -1.5, 106: -2.8, 107: -2.2, 108: -3.6,
@@ -247,9 +247,9 @@ const BALANCE_DB := {0: -0.8, 2: 1.2, 3: 2.2, 4: 3.4, 5: -4.5, 6: -1.4, 7: 3.0, 
 	20: -6.5, 21: -5.8, 22: -8.8, 23: -8.1, 24: -2.0, 25: -2.0, 26: -2.2, 27: 0.4, 28: 2.0, 29: -4.0,
 	30: -2.9, 31: -4.1, 32: -4.2, 33: -4.9, 34: -0.7, 35: -6.1, 36: -0.3, 37: -3.3, 38: -6.5, 39: -7.0,
 	40: -7.3, 41: -5.2, 42: -9.5, 43: -9.3, 44: -6.7, 45: -0.1, 46: -1.6, 47: 1.7, 48: -4.5, 49: -6.3,
-	50: -0.1, 51: -2.9, 52: -4.6, 53: -4.1, 54: -2.4, 55: 2.1, 56: -4.2, 57: -2.1, 58: -4.2, 59: -2.1,
-	60: -4.9, 61: -2.1, 62: -6.4, 63: -7.1, 64: -0.7, 65: -2.0, 66: -2.0, 67: -1.2, 68: -3.0, 69: -2.7,
-	70: -5.1, 71: -6.7, 72: -5.4, 73: -6.9, 74: -5.4, 75: -3.3, 76: -5.6, 77: -2.9, 78: -5.5, 79: -6.5,
+	50: -0.1, 51: -2.9, 52: -4.6, 53: -4.1, 54: -2.4, 55: 2.1, 56: -2.8, 57: -2.7, 58: -3.9, 59: -1.6,
+	60: -4.4, 61: -2.2, 62: -6.4, 63: -7.1, 64: -1.5, 65: -2.2, 66: 0.2, 67: 5.8, 68: 1.6, 69: -0.2,
+	70: -2.3, 71: -0.1, 72: -5.4, 73: -6.9, 74: -5.4, 75: -3.3, 76: -5.6, 77: -2.9, 78: -5.5, 79: -6.5,
 	80: -6.7, 81: -5.2, 82: -3.9, 83: -6.2, 84: -4.5, 85: -8.7, 86: -1.7, 87: -2.9, 88: -5.0, 89: -4.3,
 	90: -6.1, 91: -8.5, 92: 0.4, 93: -5.2, 94: -6.6, 95: -6.5, 96: -3.0, 97: -4.1, 98: -6.0, 99: -7.0,
 	100: -4.6, 101: -7.3, 102: -5.6, 103: -4.4, 104: -0.7, 105: 3.0, 106: 1.1, 107: 0.9, 108: -7.4,
@@ -939,7 +939,7 @@ static func _section(o: Dictionary) -> AKPatch:
 	return p
 
 
-## Brass section (61): three pairs of the solo model's players (see _horn), trumpets over trombones as the
+## Brass section (61): three pairs of the solo model's players (see _wind), trumpets over trombones as the
 ## bell's break follows the keyboard, each pair with its own place, tuning, vibrato and entry (the second
 ## and third 12 and 25 ms behind), a broad body for the different bells, a hall. No free section recording.
 static func _brass_section() -> AKPatch:
@@ -961,7 +961,7 @@ static func _brass_section() -> AKPatch:
 	p.env2 = {stages = [{time_s = 0.035, level = 1.0}], start = 0.0, delay_s = 0.012, sustain = 1, release_s = 0.14}
 	p.env3 = {attack_s = 0.003, decay_s = 0.04, sustain = 0.0, release_s = 0.05, curve = "exp"}
 	p.envelopes = [{stages = [{time_s = 0.035, level = 1.0}], start = 0.0, delay_s = 0.025, sustain = 1, release_s = 0.14},
-		{stages = [{time_s = 0.09, level = 1.0, curve = "power", amount = 0.3}, {time_s = 0.5, level = 0.8}], start = 0.0, sustain = 1, release_s = 0.14},
+		{stages = [{time_s = 0.035, level = 1.0, curve = "power", amount = 0.3}, {time_s = 0.5, level = 0.8}], start = 0.2, sustain = 1, release_s = 0.14, time_velocity = 1.4},
 		{stages = [{time_s = 0.07, level = 0.0, curve = "power", amount = -1.0}], start = 1.0, sustain = 0, release_s = 0.05}]
 	p.lfo1 = {shape = "sine", rate_hz = 5.4, delay_s = 0.5}
 	p.lfos = [{shape = "sine", rate_hz = 5.9, delay_s = 0.6, phase = 0.4}, {shape = "sine", rate_hz = 4.9, delay_s = 0.45, phase = 0.7},
@@ -969,7 +969,7 @@ static func _brass_section() -> AKPatch:
 	p.lfo2 = {shape = "smooth", rate_hz = 0.9}
 	p.mods = [{source = "env5", dest = "cutoff", amount = 1.2}, {source = "velocity", dest = "cutoff", amount = 2.2}, {source = "key", dest = "cutoff", amount = 0.35},
 		{source = "aftertouch", dest = "cutoff", amount = 1.0}, {source = "mod_wheel", dest = "cutoff", amount = 0.3},
-		# Each note its own entries (see _horn): speed, each pair's scoop (lfo7, lfo8: a random value a note), brightness; the breath.
+		# Each note its own entries (see _wind): speed, each pair's scoop (lfo7, lfo8: a random value a note), brightness; the breath.
 		{source = "random", dest = "env1.time", amount = 0.6}, {source = "random", dest = "env2.time", amount = -0.8}, {source = "lfo7", dest = "cutoff", amount = 0.12},
 		{source = "env6", via = "lfo7", dest = "osc1.pitch", amount = 0.7}, {source = "env6", via = "lfo8", dest = "osc2.pitch", amount = 0.9}, {source = "env6", via = "random", dest = "osc3.pitch", amount = 0.8},
 		{source = "lfo2", dest = "amp", amount = 0.08}, {source = "lfo2", dest = "cutoff", amount = 0.2}, {source = "lfo5", dest = "osc2.level", amount = 0.05},
@@ -2581,26 +2581,57 @@ static func _orchestra_hit() -> AKPatch:
 	return p
 
 
-## Solo brass (trumpet 56, trombone 57, tuba 58, harmon-muted trumpet 59, horn 60), measured on VSCO-2's
-## (CC0, measured only), each soft to loud. The lips let one short puff through a cycle: a narrow pulse
-## (all harmonics alike), not a saw. The bell passes them level up to a break that hardly follows the note
-## and rises with loudness (loud trumpet about 1.4 kHz, trombone 0.9, horn 0.6, tuba 0.6; soft, an octave or
-## more lower), steep above: a 24 dB low-pass on velocity. Loud, a little `edge` stays far above it. A note
-## starts 30-85 cents flat with a puff of breath gone in 30 ms, loud at once and bright 60-100 ms later (`bright_s`),
-## locking in over 70 ms. Held notes are nearly steady: the vibrato is small and late, the wheel adds more.
-static func _horn(o: Dictionary) -> AKPatch:
+## What the reeds share, on top of _wind's defaults: steadier than the brass (the breath moves them 0.15-0.5 dB),
+## quicker to their level, the scoop smaller and either way.
+const _REED := {category = "woodwind", vary = 1.0, speak = 0.85, grow_s = 0.12, scoop = 0.2, move = 0.12, bell = 0.35, bell_db = 6.0, bloom = 0.5, bright_s = 0.04, edge_wave = "saw", puff = 0.25, breath = 0.025, breath_move = 0.4, release = 0.07, room = 0.16}
+
+
+## Wind instruments blown through lips or a reed (trumpet 56, trombone 57, tuba 58, harmon-muted trumpet 59,
+## horn 60 on VSCO-2; the reeds 64-71 on VSCO-2, VCSL, Weresax and Bear Sax: all CC0, measured only), each soft
+## to loud.
+## The source and the bell: the lips let one short puff through a cycle, a narrow pulse, every harmonic alike
+## (a reed's beating edge much the same; a clarinet's bore keeps the odd harmonics, a square, to its register
+## break: `even`). They pass level up to a break that hardly follows the note (loud trumpet about 1.4 kHz,
+## trombone 0.9, horn and tuba 0.6, saxes 0.6-0.8, oboe 1.2, bassoon 0.5) and fall off above. On brass the break rises
+## with loudness; on a sax it is the buzz above it, `edge`, a level shelf to 5 kHz that thins out up the keyboard
+## (`edge_key`); the double reeds hardly change.
+## The player: a note starts off pitch with a puff of breath gone in 30 ms and locks in within 100; loud at once
+## and bright a little later, growing into its level.
+static func _wind(o: Dictionary) -> AKPatch:
 	var att := float(o.attack)
-	var p := _new([{shape = "pulse", width = float(o.get("width", 0.05)), level = 1.0, drift = 0.0},
+	var oscs := [{shape = "pulse", width = float(o.get("width", 0.05)), level = 1.0, drift = 0.0},
 		{shape = "noise", color = "pink", level = float(o.get("breath", 0.02))},
-		{shape = "noise", color = "pink", level = float(o.get("puff", 0.35)), level_env = 3, velocity_sens = 0.5},
-		{shape = "pulse", width = float(o.get("width", 0.05)), level = 0.0, drift = 0.0, filter = "2"}],
-		{type = "lowpass", cutoff_hz = float(o.cutoff), q = float(o.get("q", 0.75)), slope_db = 24.0},
+		{shape = "noise", color = String(o.get("puff_color", "pink")), level = float(o.get("puff", 0.35)), level_env = 3, velocity_sens = 0.5, filter = String(o.get("puff_path", "1"))},
+		{shape = String(o.get("edge_wave", "pulse")), width = float(o.get("width", 0.05)), level = float(o.get("edge_soft", 0.0)), drift = 0.0, filter = "2"}]
+	if float(o.get("hum_s", 0.0)) > 0.0:
+		oscs[3].level_env = 2   # the buzz snaps on with the rest
+	if o.has("edge_key"):
+		# The buzz thins out above the register break.
+		oscs[3].key_scaling = {break_key = int(o.edge_key[0]), left_db_oct = 0.0, right_db_oct = float(o.edge_key[1]), left_curve = "lin", right_curve = "lin"}
+	if o.has("even"):
+		# A clarinet's bore gives odd harmonics alone in its low register; over the break the even ones come in.
+		oscs.append({shape = "saw", level = float(o.even), drift = 0.0, key_scaling = {break_key = 76, left_db_oct = -22.0, right_db_oct = 0.0, left_curve = "lin", right_curve = "lin"}})
+	if o.has("bark"):
+		# The brassy middle of a tongued sax: a burst of the harmonics that fall near 400-1200 Hz, over the first 100 ms.
+		var ps: Array = []
+		for b: Array in o.bark:
+			ps.append({ratio = float(b[0]), level = float(b[1])})
+		oscs.append({shape = "partials", partials = ps, level = float(o.bark_level), level_env = 5, velocity_sens = 1.0, drift = 0.0, filter = "2"})
+	var p := _new(oscs,
+		{type = "lowpass", cutoff_hz = float(o.cutoff), q = float(o.get("q", 0.75)), slope_db = float(o.get("slope", 24.0))},
 		{stages = [{time_s = att, level = float(o.get("speak", 0.76)), curve = "power", amount = 0.5}, {time_s = float(o.get("grow_s", 0.2)), level = 1.0}], sustain = 1,
-			release_s = float(o.get("release", 0.1)), time_velocity = 0.3})
+			release_s = float(o.get("release", 0.1)), time_velocity = float(o.get("soft_slow", 0.3))})
 	p.filter2 = {type = "highpass", cutoff_hz = float(o.hp), q = float(o.get("hp_q", 0.7)), slope_db = float(o.get("hp_slope", 12.0))}
-	p.env2 = {stages = [{time_s = float(o.get("bright_s", 0.08)), level = 1.0, curve = "power", amount = 0.3}, {time_s = 0.5, level = 0.85}], start = 0.0, sustain = 1, release_s = 0.12}
+	# The brightness: none, then all at once. A softly blown reed hums almost a pure tone until it starts to beat
+	# against its mouthpiece, and the buzz snaps on within 10 ms; tongued hard it is there from the first cycle.
+	p.env2 = {stages = [{time_s = float(o.get("hum_s", 0.0)), level = float(o.get("bright_start", 0.0))}, {time_s = float(o.get("bright_s", 0.08)), level = 1.0, curve = "power", amount = 0.3}, {time_s = 0.5, level = 0.85}],
+		start = float(o.get("bright_start", 0.0)), sustain = 2, release_s = 0.12, time_velocity = float(o.get("hum_soft", 0.0))}
 	p.env3 = {attack_s = 0.003, decay_s = float(o.get("puff_s", 0.03)), sustain = 0.0, release_s = 0.05, curve = "exp"}
-	p.envelopes = [{stages = [{time_s = float(o.get("scoop_s", 0.1)), level = 0.0, curve = "power", amount = -1.0}], start = 1.0, sustain = 0, release_s = 0.05}]
+	# The honk of a tongued note (env4: held a cycle or two, gone by 60 ms), by how hard it is played: off pitch,
+	# the fundamental held back and the middle pushed forward, rough (no two cycles alike); then the level runs
+	# over and settles by 100 ms (env5).
+	p.envelopes = [{stages = [{time_s = float(o.get("honk_hold", 0.0)), level = 1.0}, {time_s = float(o.get("scoop_s", 0.1)), level = 0.0, curve = "power", amount = float(o.get("scoop_curve", -1.0))}], start = 1.0, sustain = 1, release_s = 0.05},
+		{stages = [{time_s = 0.03, level = 1.0}, {time_s = 0.08, level = 0.0}], start = 1.0, sustain = 1, release_s = 0.05}]
 	var bloom := float(o.get("bloom", 1.2))
 	p.mods = [{source = "env2", dest = "cutoff", amount = bloom}, {source = "velocity", dest = "cutoff", amount = float(o.get("vel_cut", 2.2))},
 		{source = "key", dest = "cutoff", amount = float(o.get("key_cut", 0.35))}, {source = "aftertouch", dest = "cutoff", amount = 1.0},
@@ -2610,60 +2641,76 @@ static func _horn(o: Dictionary) -> AKPatch:
 	# sharp): each note its own speed, scoop, breath and brightness (lfo7 and lfo8 hold one random value a note).
 	p.lfos = [{shape = "smooth", rate_hz = 1.2}, {shape = "smooth", rate_hz = 0.8}, {shape = "smooth", rate_hz = 9.0},
 		{shape = "random", rate_hz = 400.0}, {shape = "random", rate_hz = 0.02}, {shape = "random", rate_hz = 0.02}]
-	p.mods.append_array([{source = "random", dest = "env1.time", amount = float(o.get("vary", 0.4))}, {source = "random", dest = "env2.time", amount = 0.3},
+	p.mods.append_array([{source = "random", dest = "env1.time", amount = float(o.get("vary", 0.4))}, 
 		{source = "env4", via = "lfo7", dest = "pitch", amount = float(o.get("scoop", 0.6)) * 1.7}, {source = "lfo8", dest = "osc3.level", amount = 0.2},
 		{source = "lfo8", dest = "cutoff", amount = 0.12}])
 	# The breath: a slow swell and ebb of level and brightness together (theirs 0.4-0.9 dB, 40-95 cents).
 	var breath_move := float(o.get("breath_move", 1.0))
 	p.lfo2 = {shape = "smooth", rate_hz = 0.9}
-	p.mods.append_array([{source = "lfo2", dest = "amp", amount = 0.11 * breath_move}, {source = "lfo2", dest = "cutoff", amount = 0.24 * breath_move},
-		{source = "lfo4", dest = "cutoff", amount = 0.2 * breath_move}])
+	p.mods.append_array([{source = "lfo2", dest = "amp", amount = 0.11 * breath_move}, {source = "lfo2", dest = "cutoff", amount = 0.3 * breath_move}])
 	# The lips: no two cycles alike in length (0.1-0.5%) or strength (0.1-0.25 dB).
 	var lips := float(o.get("lips", 1.0))
 	p.mods.append_array([{source = "lfo6", dest = "pitch", amount = 0.06 * lips}, {source = "lfo6", dest = "osc1.level", amount = 0.02 * lips},
-		{source = "lfo5", dest = "pitch", amount = 0.02}, {source = "lfo5", dest = "cutoff", amount = 0.16}])
+		{source = "lfo5", dest = "cutoff", amount = 0.16}])
 	# Held notes are plain; vibrato comes late and small, and is a swing of level and brightness more than
 	# pitch, as the players'. The wheel brings it up (and blows a little harder).
 	var vib := float(o.get("vib", 0.03))
+	if float(o.get("honk", 0.0)) > 0.0:
+		var honk := float(o.honk)
+		# On a sax the tone stays forward well after the pitch has arrived (the recordings: to 65 ms and more).
+		var tone_env := String(o.get("honk_tone", "env4"))
+		p.mods.append_array([{source = "env4", via = "velocity", dest = "pitch", amount = -honk * float(o.get("honk_st", 0.8))}, {source = tone_env, via = "velocity", dest = "cutoff", amount = honk * float(o.get("honk_cut", 0.4))},
+			{source = tone_env, via = "velocity", dest = "cutoff2", amount = honk * float(o.get("honk_thin", 0.9))}, {source = tone_env, via = "velocity", dest = "osc4.level", amount = honk * float(o.get("honk_edge", 0.15))},
+			{source = tone_env, via = "velocity", dest = "q", amount = honk * float(o.get("honk_nasal", 0.0))},
+			{source = "lfo6", via = "env4", dest = "pitch", amount = honk * float(o.get("honk_rough", 0.6))}, {source = "env5", via = "velocity", dest = "amp", amount = honk * float(o.get("honk_over", 0.35))}])
+	var wheel_vib := 0.4 if o.has("growl") else 1.0   # the growl is the wheel's there
 	p.lfo1 = {shape = "sine", rate_hz = float(o.get("vib_hz", 5.8)), delay_s = float(o.get("vib_delay", 0.9))}
-	p.mods.append_array([{source = "lfo3", dest = "lfo1.rate", amount = 0.2}, {source = "lfo1", dest = "pitch", amount = vib}, {source = "lfo1", via = "lfo4", dest = "pitch", amount = vib * 0.6},
-		{source = "lfo1", dest = "amp", amount = vib * 1.0}, {source = "lfo1", dest = "cutoff", amount = vib * 2.0},
-		{source = "lfo1", via = "mod_wheel", dest = "pitch", amount = 0.12}, {source = "lfo1", via = "mod_wheel", dest = "amp", amount = 0.12},
-		{source = "lfo1", via = "mod_wheel", dest = "cutoff", amount = 0.2}, {source = "mod_wheel", dest = "cutoff", amount = 0.3}])
+	p.mods.append_array([{source = "lfo3", dest = "lfo1.rate", amount = 0.2},
+		{source = "lfo1", via = "mod_wheel", dest = "pitch", amount = 0.12 * wheel_vib}, {source = "lfo1", via = "mod_wheel", dest = "amp", amount = 0.12 * wheel_vib},
+		{source = "lfo1", via = "mod_wheel", dest = "cutoff", amount = 0.2 * wheel_vib}, {source = "mod_wheel", dest = "cutoff", amount = 0.3}])
+	if vib > 0.0:
+		p.mods.append_array([{source = "lfo1", dest = "pitch", amount = vib}, {source = "lfo1", via = "lfo4", dest = "pitch", amount = vib * 0.6},
+			{source = "lfo1", dest = "amp", amount = vib * 1.0}, {source = "lfo1", dest = "cutoff", amount = vib * 2.0}])
 	p.drift = {cents = 3.0, rate_hz = 0.5}
 	p.slop = {pitch_cents = 4.0, env_time = 0.15, cutoff_octaves = 0.08, level_db = 0.8}
 	p.velocity_sens = 0.6
 	p.polyphony = 8
 	p.key_levels = o.get("kl", [])
 	var fx: Array[Dictionary] = []
+	if o.has("top_hz"):
+		fx.append({type = "filter", mode = "lowpass", cutoff_hz = float(o.top_hz), slope_db = 12.0})
 	for e: Dictionary in o.get("eqs", []):
 		fx.append(e)
-	fx.append({type = "body", low_hz = float(o.hp), high_hz = 9000.0, modes = 64, q = 8.0, spread_db = 4.0, seed = int(o.get("seed", 1)), width = 0.6, mix = float(o.get("bell", 0.25))})
+	fx.append({type = "body", low_hz = float(o.hp), high_hz = 9000.0, modes = 64, q = 8.0, spread_db = float(o.get("bell_db", 4.0)), seed = int(o.get("seed", 1)), width = 0.6, mix = float(o.get("bell", 0.25))})
 	# The player moves a little before the microphone: a faint reflection sliding past, each harmonic rising
 	# and falling on its own (theirs 1-2.5 dB).
 	fx.append({type = "chorus", rate_hz = 0.11, depth_ms = 5.0, delay_ms = 6.0, voices = 2, spread = 0.5, mix = float(o.get("move", 0.22))})
+	if o.has("growl"):
+		# The player humming into the horn: a rasp brought in by the mod wheel.
+		fx.append({type = "growl", rate_hz = 38.0, depth = 0.7, jitter = 0.5, mix = 0.0})
+		p.mods.append({source = "mod_wheel", dest = "fx%d.mix" % fx.size(), amount = float(o.growl)})
 	fx.append(_rev(float(o.get("room", 0.18)), 0.75, 15.0))
 	p.effects = fx
-	p.category = "brass"
+	p.category = String(o.get("category", "brass"))
 	return p
 
 
 static func _solo_brass(program: int) -> AKPatch:
 	match program:
-		56: return _horn({cutoff = 270.0, attack = 0.016, speak = 0.8, vary = 0.6, lips = 1.7, hp = 150.0, width = 0.035, edge = 0.06, key_cut = 0.0, seed = 1, kl = [[52, 0.0], [60, 0.0], [88, 7.0]]})
-		57: return _horn({cutoff = 185.0, attack = 0.04, hp = 170.0, edge = 0.015, key_cut = 0.1, scoop = 0.5, vib = 0.025, lips = 0.6, room = 0.2, seed = 2, kl = [[36, 0.0], [48, 0.0], [76, 7.0]]})
-		58: return _horn({cutoff = 125.0, attack = 0.05, lips = 1.6, breath_move = 0.7, move = 0.16, hp = 55.0, edge = 0.01, key_cut = 0.25, vel_cut = 2.4, scoop = 0.4, vib = 0.0, speak = 0.58, grow_s = 0.3, release = 0.16, seed = 3, kl = [[26, 0.0], [40, 0.0], [64, 5.0]]})
+		56: return _wind({cutoff = 270.0, attack = 0.012, speak = 0.8, vary = 0.6, lips = 1.7, hp = 150.0, width = 0.035, edge = 0.06, key_cut = 0.0, honk = 1.0, honk_st = 0.1, honk_cut = 0.4, honk_thin = 1.0, honk_edge = 0.03, honk_rough = 0.5, honk_over = 0.15, bright_s = 0.018, hum_soft = 1.8, scoop_s = 0.06, soft_slow = 0.8, puff = 0.5, scoop = 0.3, bright_start = 0.45, seed = 1, kl = [[52, 0.0], [60, 0.0], [88, 7.0]]})
+		57: return _wind({cutoff = 185.0, attack = 0.026, hp = 170.0, edge = 0.015, key_cut = 0.1, scoop = 0.35, vib = 0.025, lips = 0.6, room = 0.2, honk = 1.0, honk_st = 0.15, honk_cut = 0.7, honk_thin = 0.0, honk_edge = 0.02, honk_rough = 0.6, honk_over = 0.15, bright_s = 0.04, hum_soft = 1.2, soft_slow = 0.8, puff = 0.5, seed = 2, kl = [[36, 0.0], [48, 0.0], [76, 7.0]]})
+		58: return _wind({cutoff = 125.0, attack = 0.035, lips = 1.6, breath_move = 0.7, move = 0.16, hp = 55.0, edge = 0.01, key_cut = 0.25, vel_cut = 2.4, scoop = 0.3, vib = 0.0, speak = 0.58, grow_s = 0.3, release = 0.16, honk = 1.0, honk_st = 0.0, honk_cut = 0.3, honk_thin = 0.0, honk_edge = 0.01, honk_rough = 1.0, honk_over = 0.1, bright_s = 0.05, hum_soft = 1.0, soft_slow = 0.6, puff = 0.5, bright_start = 0.3, seed = 3, kl = [[26, 0.0], [40, 0.0], [64, 5.0]]})
 		59:  # a harmon mute: the fundamental, a hole to 1.5 kHz, then the buzz at 2-3 kHz and 5; the wheel opens it
-			return _horn({cutoff = 480.0, attack = 0.015, lips = 1.4, breath_move = 0.7, move = 0.12, hp = 150.0, width = 0.03, edge = 0.08, key_cut = 0.2, vel_cut = 2.6, bell = 0.4, seed = 5, eqs = [
+			return _wind({cutoff = 480.0, attack = 0.01, lips = 1.4, breath_move = 0.7, move = 0.12, hp = 150.0, width = 0.03, edge = 0.08, key_cut = 0.2, vel_cut = 2.6, bell = 0.4, honk = 1.0, honk_st = 0.1, honk_cut = 0.3, honk_thin = 0.0, honk_edge = 0.03, honk_rough = 0.5, honk_over = 0.15, bright_s = 0.015, hum_soft = 1.6, scoop_s = 0.06, soft_slow = 0.8, puff = 0.4, scoop = 0.3, bright_start = 0.4, seed = 5, eqs = [
 				{type = "eq", mid_db = -22.0, mid_hz = 900.0, mid_q = 0.9, low_db = 8.0, low_hz = 350.0},
 				{type = "eq", mid_db = -8.0, mid_hz = 1350.0, mid_q = 1.5},
 				{type = "eq", mid_db = 11.0, mid_hz = 2300.0, mid_q = 1.6, high_db = -3.0, high_hz = 8000.0},
 				{type = "eq", mid_db = 5.0, mid_hz = 5000.0, mid_q = 2.0}]})
-		60: return _horn({cutoff = 145.0, attack = 0.042, hp = 270.0, hp_slope = 24.0, edge = 0.0, key_cut = 0.0, vel_cut = 1.4, bright_s = 0.1, vib = 0.0, lips = 0.4, breath_move = 0.5, move = 0.14, speak = 0.76, grow_s = 0.22, room = 0.3, release = 0.22, seed = 4, kl = [[34, 0.0], [46, 0.0], [60, 3.5], [74, 7.0], [80, 11.0]]})
+		60: return _wind({cutoff = 145.0, attack = 0.03, hp = 270.0, hp_slope = 24.0, edge = 0.0, key_cut = 0.0, vel_cut = 1.4, bright_s = 0.05, vib = 0.0, lips = 0.4, breath_move = 0.5, move = 0.14, speak = 0.76, grow_s = 0.22, room = 0.3, release = 0.22, honk = 1.0, honk_st = -0.5, honk_cut = 0.3, honk_thin = 0.0, honk_edge = 0.0, honk_rough = 0.6, honk_over = 0.1, hum_soft = 0.8, soft_slow = 0.6, puff = 0.5, scoop = 0.1, bright_start = 0.5, seed = 4, kl = [[34, 0.0], [46, 0.0], [60, 3.5], [74, 7.0], [80, 11.0]]})
 	return null
 
 
-## Woodwind model (reeds 64-71): a reed's source (a pulse: narrow and nasal for double reeds, a
+## An older, simpler reed (the bagpipe and the shehnai, 109 and 111): a reed's source (a pulse: narrow and nasal for double reeds, a
 ## square's odd harmonics for the clarinet, a saw and pulse for saxes) through a key-tracked
 ## low-pass breathed brighter by velocity and aftertouch, a body (three resonances: a double reed's
 ## formants, a sax's bore), breath noise, a key click, a scoop and delayed vibrato. Saxes growl on
@@ -2708,14 +2755,39 @@ static func _woodwind(o: Dictionary) -> AKPatch:
 
 static func _reeds(program: int) -> AKPatch:
 	match program:
-		64: return _woodwind({reed = "sax", cutoff = 2400.0, body = [1200.0, 2600.0, 4200.0], breath = 0.03, vib = 0.12, scoop = -0.4})
-		65: return _woodwind({reed = "sax", cutoff = 1900.0, body = [900.0, 2000.0, 3400.0], breath = 0.035, vib = 0.12, scoop = -0.5})
-		66: return _woodwind({reed = "sax", cutoff = 1400.0, body = [600.0, 1500.0, 2800.0], breath = 0.04, vib = 0.11, vib_hz = 5.0, scoop = -0.6})
-		67: return _woodwind({reed = "sax", cutoff = 900.0, body = [380.0, 1000.0, 2200.0], breath = 0.04, vib = 0.08, vib_hz = 4.8, scoop = -0.5, release = 0.14})
-		68: return _woodwind({reed = "double", width = 0.16, cutoff = 2800.0, body = [1100.0, 2700.0, 4500.0], breath = 0.02, vib = 0.07, vib_hz = 5.6, scoop = -0.2, body_mix = 0.55})
-		69: return _woodwind({reed = "double", width = 0.2, cutoff = 2100.0, body = [900.0, 2300.0, 3800.0], breath = 0.022, vib = 0.07, vib_hz = 5.4, scoop = -0.2, body_mix = 0.55})
-		70: return _woodwind({reed = "double", width = 0.22, cutoff = 1300.0, body = [480.0, 1150.0, 2600.0], breath = 0.025, vib = 0.05, vib_hz = 5.0, scoop = -0.2, body_mix = 0.55, release = 0.12})
-		71: return _woodwind({reed = "clarinet", cutoff = 1800.0, body = [1500.0, 3000.0, 4500.0], breath = 0.025, vib = 0.0, scoop = -0.15, body_mix = 0.25})
+		64: return _wind(_REED.merged({
+			kl = [[54, -1.0], [60, 0.0], [66, 0.3], [72, 0.6], [78, 1.4], [84, 3.3], [88, 5.5]],
+			cutoff = 820.0, slope = 12.0, vel_cut = 0.7, key_cut = 0.1, attack = 0.007, hp = 200.0, edge = 0.33, edge_soft = 0.05, edge_key = [68, -14.0], top_hz = 5500.0, vib = 0.07, vib_delay = 0.6, lips = 0.9, growl = 0.5, honk = 1.0, soft_slow = 1.7, hum_s = 0.004, hum_soft = 2.4, bright_s = 0.008, bloom = 1.4, scoop_s = 0.042, scoop_curve = -1.5, honk_hold = 0.01, puff = 0.7, honk_st = 0.55, honk_over = 0.2, honk_nasal = 0.3, honk_thin = 0.8, honk_tone = "env5", honk_edge = 0.15, honk_cut = 0.3, seed = 11,
+			bark = [[2, 1.0], [3, 0.6]], bark_level = 0.25,
+			eqs = [{type = "eq", mid_db = 8.0, mid_hz = 650.0, mid_q = 1.2}, {type = "eq", mid_db = 5.0, mid_hz = 1150.0, mid_q = 1.5}, {type = "eq", low_db = -6.0, low_hz = 300.0, high_db = -9.0, high_hz = 4500.0}]}, true))
+		65: return _wind(_REED.merged({
+			kl = [[47, -1.7], [53, -0.7], [59, -0.1], [65, 0.6], [71, 1.9], [77, 4.2], [82, 7.2]],
+			cutoff = 560.0, slope = 12.0, vel_cut = 0.6, key_cut = 0.1, attack = 0.008, hp = 130.0, edge = 0.32, edge_soft = 0.08, edge_key = [61, -13.0], top_hz = 5000.0, vib = 0.07, vib_delay = 0.6, lips = 0.9, growl = 0.5, honk = 1.0, soft_slow = 1.7, hum_s = 0.004, hum_soft = 2.4, bright_s = 0.008, bloom = 1.4, scoop_s = 0.042, scoop_curve = -1.5, honk_hold = 0.01, puff = 0.7, honk_st = 0.8, honk_nasal = 0.3, honk_thin = 1.1, honk_over = 0.28, honk_tone = "env5", honk_edge = 0.15, honk_cut = 0.3, seed = 12,
+			bark = [[2, 1.0], [3, 0.9], [4, 0.5]], bark_level = 0.3,
+			eqs = [{type = "eq", mid_db = 6.0, mid_hz = 340.0, mid_q = 1.2}, {type = "eq", mid_db = 3.0, mid_hz = 500.0, mid_q = 1.5}, {type = "eq", mid_db = -4.5, mid_hz = 2200.0, mid_q = 0.7}]}, true))
+		66: return _wind(_REED.merged({
+			kl = [[42, -3.1], [48, -1.7], [54, -0.8], [60, 0.0], [66, 0.9], [72, 2.3], [78, 4.4], [80, 5.4]],
+			cutoff = 440.0, slope = 12.0, vel_cut = 0.6, key_cut = 0.3, attack = 0.009, hp = 100.0, edge = 0.3, edge_soft = 0.06, edge_key = [58, -6.0], top_hz = 4800.0, vib = 0.07, vib_delay = 0.6, vib_hz = 5.2, lips = 0.9, growl = 0.5, honk = 1.0, soft_slow = 1.7, hum_s = 0.004, hum_soft = 2.4, bright_s = 0.008, bloom = 1.4, scoop_s = 0.042, scoop_curve = -1.5, honk_hold = 0.01, puff = 0.7, honk_st = 0.9, honk_nasal = 0.3, honk_thin = 1.1, honk_over = 0.28, honk_tone = "env5", honk_edge = 0.15, honk_cut = 0.3, seed = 13,
+			bark = [[2, 0.5], [3, 1.0], [4, 0.9], [5, 0.5]], bark_level = 0.3,
+			eqs = [{type = "eq", mid_db = 12.0, mid_hz = 470.0, mid_q = 1.3}, {type = "eq", mid_db = -9.0, mid_hz = 850.0, mid_q = 1.6}, {type = "eq", mid_db = -4.0, mid_hz = 3000.0, mid_q = 0.9}]}, true))
+		67: return _wind(_REED.merged({
+			kl = [[35, -1.8], [41, -2.3], [47, -1.7], [53, -0.8], [59, -0.1], [65, 0.0], [70, -0.8]],
+			cutoff = 440.0, slope = 12.0, vel_cut = 0.6, key_cut = 0.15, attack = 0.008, hp = 65.0, width = 0.03, edge = 0.65, edge_soft = 0.22, edge_wave = "pulse", edge_key = [48, -6.0], top_hz = 4300.0, vib = 0.05, vib_delay = 0.7, vib_hz = 5.0, lips = 0.7, growl = 0.5, honk = 1.0, soft_slow = 1.7, hum_s = 0.004, hum_soft = 2.4, bright_s = 0.008, bloom = 1.4, scoop_s = 0.04, scoop_curve = -1.5, honk_hold = 0.01, puff = 0.7, honk_st = 1.0, honk_over = 0.32, honk_nasal = 0.3, honk_thin = 1.4, honk_tone = "env5", honk_edge = 0.15, honk_cut = 0.3, seed = 14,
+			bark = [[3, 0.7], [4, 1.0], [5, 1.0], [6, 0.7]], bark_level = 0.32,
+			eqs = [{type = "eq", mid_db = 4.0, mid_hz = 190.0, mid_q = 0.7}, {type = "eq", mid_db = -7.0, mid_hz = 950.0, mid_q = 1.2}, {type = "eq", mid_db = 10.0, mid_hz = 3300.0, mid_q = 1.0}]}, true))
+		68: return _wind(_REED.merged({
+			kl = [[56, 0.4], [62, 0.1], [68, 1.2], [74, 2.9], [80, 4.5], [84, 5.2], [85, 8.5], [86, 8.3], [87, 5.3], [92, 4.4]],
+			cutoff = 980.0, q = 1.3, vel_cut = 0.15, key_cut = 0.05, attack = 0.03, hp = 380.0, edge = 0.04, edge_soft = 0.04, top_hz = 7000.0, vib = 0.04, vib_delay = 0.6, lips = 0.6, honk = 1.0, honk_st = 0.05, honk_cut = 0.15, honk_thin = 0.5, honk_edge = 0.1, honk_rough = 0.3, honk_over = 0.1, puff = 0.13, soft_slow = 1.1, puff_path = "2", puff_color = "white", puff_s = 0.014, seed = 15}, true))
+		69: return _wind(_REED.merged({
+			kl = [[50, -1.0], [56, -0.6], [62, 0.4], [68, 1.7], [74, 2.9], [78, 3.5], [79, 6.9], [80, 3.7], [84, 3.7]],
+			cutoff = 700.0, q = 1.3, vel_cut = 0.15, key_cut = 0.05, attack = 0.033, hp = 270.0, edge = 0.04, edge_soft = 0.04, top_hz = 6000.0, vib = 0.04, vib_delay = 0.6, vib_hz = 5.4, lips = 0.5, honk = 1.0, honk_st = 0.05, honk_cut = 0.15, honk_thin = 0.5, honk_edge = 0.1, honk_rough = 0.3, honk_over = 0.1, puff = 0.13, soft_slow = 1.1, puff_path = "2", puff_color = "white", puff_s = 0.014, seed = 18}, true))
+		70: return _wind(_REED.merged({
+			kl = [[32, -2.4], [38, -2.7], [44, -2.5], [50, -1.8], [56, -0.8], [62, 0.4], [68, 1.9], [70, 2.4], [71, 5.7], [72, 6.7], [73, 3.1], [74, 3.4], [75, 3.6], [76, 1.4]],
+			cutoff = 480.0, q = 1.2, vel_cut = 0.45, key_cut = 0.15, attack = 0.028, hp = 150.0, edge = 0.03, edge_soft = 0.03, top_hz = 4000.0, vib = 0.025, vib_delay = 0.7, vib_hz = 5.2, lips = 0.3, honk = 1.0, honk_st = 0.1, honk_cut = 0.2, honk_thin = 0.0, honk_edge = 0.1, honk_rough = 0.5, honk_over = 0.1, puff = 0.12, soft_slow = 1.1, puff_path = "2", puff_color = "white", puff_s = 0.02, seed = 16}, true))
+		71: return _wind(_REED.merged({
+			kl = [[48, 2.8], [54, 0.7], [60, 0.0], [63, -0.0], [64, 6.8], [65, 0.1], [66, 0.1], [69, 0.3], [70, -2.7], [71, 0.5], [72, 0.5], [74, 0.6], [75, 3.3], [76, 0.7], [78, 0.7], [83, 0.2], [84, 2.6], [85, 4.4], [86, 3.7], [87, -0.9], [90, -2.2], [92, -3.3]],
+			width = 0.5, even = 1.1, cutoff = 440.0, vel_cut = 1.6, key_cut = 0.3, attack = 0.02, hp = 90.0, edge = 0.4, edge_soft = 0.03, edge_wave = "square", edge_key = [66, -8.0], top_hz = 5000.0, vib = 0.0, lips = 0.5, speak = 0.8, grow_s = 0.2, bell = 0.4, honk = 1.0, honk_st = 0.25, honk_cut = 1.2, honk_thin = 0.0, honk_edge = 0.4, honk_rough = 0.2, honk_over = 0.15, scoop_s = 0.1, puff = 0.08, hum_s = 0.004, hum_soft = 3.2, bright_s = 0.015, bloom = 1.0, soft_slow = 2.0, puff_path = "2", puff_color = "white", seed = 17,
+			eqs = [{type = "eq", mid_db = 6.0, mid_hz = 1400.0, mid_q = 0.8}]}, true))
 	return null
 
 

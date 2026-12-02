@@ -97,13 +97,14 @@ envelopes = Array[Dictionary]([{
 &"amount": 0.3,
 &"curve": "power",
 &"level": 1.0,
-&"time_s": 0.09
+&"time_s": 0.035
 }, {
 &"level": 0.8,
 &"time_s": 0.5
 }],
-&"start": 0.0,
-&"sustain": 1
+&"start": 0.2,
+&"sustain": 1,
+&"time_velocity": 1.4
 }, {
 &"release_s": 0.05,
 &"stages": [{
@@ -268,7 +269,7 @@ mods = Array[Dictionary]([{
 polyphony = 12
 velocity_sens = 0.6
 key_levels = [[36, 0.0], [54, 0.0], [88, 6.0]]
-gain_db = -8.7
+gain_db = -8.8
 seed = 61
 effects = Array[Dictionary]([{
 &"high_hz": 9000.0,
