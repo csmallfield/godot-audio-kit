@@ -220,7 +220,7 @@ static func _tom(hz: float, decay_s: float, floor := false) -> AKRecipe:
 
 ## Levels so one C4 note (velocity 1, held 1.5 s) of each program patch peaks near -6 dBFS
 ## (measured by tools/measure_levels.gd; BALANCE_DB is added on top).
-const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: 1.9, 5: -5.8, 6: -5.2, 7: -7.5, 8: -5.7, 9: -14.2,
+const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: 1.9, 5: -5.8, 6: -2.1, 7: -7.5, 8: -5.7, 9: -14.2,
 	10: -7.9, 11: -8.5, 12: -10.5, 13: -7.6, 14: -18.7, 15: 2.7, 16: -3.4, 17: -4.2, 18: -10.8, 19: -14.3,
 	20: -14.0, 21: -11.5, 22: -14.6, 23: -15.1, 24: -0.2, 25: 7.4, 26: -0.8, 27: -1.7, 28: 3.5, 29: -11.1,
 	30: -5.3, 31: -3.1, 32: 1.4, 33: -0.8, 34: -2.1, 35: -0.2, 36: -4.2, 37: -4.4, 38: -5.2, 39: -12.3,
@@ -242,7 +242,7 @@ const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: 1.9, 5: -5.8, 6: -5
 ## for the rest; tests/test_midi.gd test_bank_balance): -16.3 LUFS, the basses 1.8 LU under (as the
 ## earlier by-ear pass left them against the keys in tests/midi/groove_meter_pedal.mid; loudness
 ## weighting under-reads bass). Families get their own per-key fitting as they are rebuilt.
-const BALANCE_DB := {0: -0.8, 2: 1.2, 3: 2.2, 4: 3.4, 5: -4.5, 6: -2.1, 7: 3.0, 8: -6.4, 9: -3.2,
+const BALANCE_DB := {0: -0.8, 2: 1.2, 3: 2.2, 4: 3.4, 5: -4.5, 6: -1.4, 7: 3.0, 8: -6.4, 9: -3.2,
 	10: -2.0, 11: -1.8, 12: -2.6, 13: 0.6, 14: -0.7, 15: -1.5, 16: -8.3, 17: -7.5, 18: -8.6, 19: -7.4,
 	20: -6.5, 21: -5.8, 22: -8.8, 23: -8.1, 24: -2.0, 25: -2.0, 26: -2.2, 27: 0.4, 28: 2.0, 29: -4.0,
 	30: -2.9, 31: -4.1, 32: -3.8, 33: -0.4, 34: -0.3, 35: -2.0, 36: 2.1, 37: -3.7, 38: -1.9, 39: -0.3,
@@ -1410,30 +1410,24 @@ static func _add_key_levels(a: Array, b: Array) -> Array:
 	return out
 
 
-## Harpsichord: a quill's burst (a bright saw and noise for a few ms) into a comb tuned to the note,
-## feedback near the cap and damped little, so the note rings bright and long while the key is held
-## and stops at the key-up with the jack's click; a light chorus for the two 8' choirs; hardly any
-## velocity (a harpsichord has none); the mod wheel couples a 4' choir (brighter).
+## Harpsichord, measured on VCSL's French harpsichord ("Normal" registration, 28 notes D1-C6, named an
+## octave low; CC0, measured only, see docs/plans/gm-v2.md), on the guitars' string model (_eguitar): a
+## quill plucks a thin brass or iron string near its end (a sharp, narrow pluck), the string loses
+## little (the upper partials ring long: 3-13 dB/s in the bass and middle, 45-75 at the top) and is a
+## little stiff; no pickups, a soundboard (a low cut and mid lift), the two 8' choirs a little apart (a
+## chorus); bright (2-3.5 kHz at 50 ms). The key-up drops the damper: a quick stop and the jack's
+## click. Hardly any velocity (a harpsichord has none); the mod wheel couples a 4' choir.
 static func _harpsichord() -> AKPatch:
-	var p := _new([{shape = "pulse", width = 0.12, level = 0.8, level_env = 3, drift = 0.0}, {shape = "noise", level = 0.08, level_env = 3},
-		{shape = "pulse", width = 0.2, semitones = 12.0, level = 0.0, level_env = 3, drift = 0.0},
-		_layer(_rcp(&"click", {mode = "band", freq_hz = 3200.0, q = 2.0, decay_s = 0.004, body_hz = 300.0, body = 0.3}), 0.12, 0.0, {level_env = 4})],
-		{type = "highpass", cutoff_hz = 160.0, q = 0.6}, {attack_s = 0.0, decay_s = 0.1, sustain = 1.0, release_s = 0.09})
-	p.comb = {semitones = 0.0, feedback = 0.9985, damp_hz = 8000.0, damp_track = 1.0, interp = "allpass"}
-	p.filter2 = {type = "bandshelf", cutoff_hz = 2600.0, q = 0.9, gain_db = 3.0}
-	p.env3 = _burst(0.005)
-	p.envelopes = [_keyup(0.02)]
-	p.mods = [{source = "mod_wheel", dest = "osc3.level", amount = 0.6}, {source = "velocity", dest = "comb.damp", amount = 0.4},
-		{source = "key", dest = "cutoff", amount = 0.8}]
-	# Fitted to the loudness map (velocity 0.66); the top notes, short and thin, lifted (capped at +8).
-	p.key_levels = [[21, 4.0], [24, 4.0], [28, 3.6], [31, 3.2], [36, 2.6], [40, 1.7], [48, 1.8], [55, 0.6], [60, 0.0], [67, -0.9], [72, -2.7],
-		[84, -0.4], [96, 5.5], [102, 9.0], [108, 14.0]]
-	p.velocity_sens = 0.15
-	p.polyphony = 24
-	p.effects = [{type = "chorus", rate_hz = 0.25, depth_ms = 0.8, delay_ms = 5.0, voices = 1, mix = 0.2},
-		{type = "eq", low_db = -2.0, low_hz = 140.0, mid_db = 1.5, mid_hz = 1200.0, mid_q = 0.8}, _rev(0.18, 0.6, 15.0)]
-	p.category = "keys"
-	return p
+	return _eguitar(_HPSD)
+
+
+const _HPSD := {stiffness = 0.0001, pick_width = 0.06, pick_noise = 0.1, click_hz = 3200.0, click = 0.05, click_key_db = 0.0, burst_s = 0.04, burst_oct = 0.0,
+	pickup_mult = 7.0, pickup_comb = 0.0, periods = 0.3, pluck_key = 0.0, lift = 0.12, lift_hz = 3200.0, pickup_hz = 12000.0, pickup_q = 0.6, pickup_key = 0.0,
+	hp_hz = 120.0, fb = 0.997, fb_key = 0.0015, damp_hz = 15000.0, damp_track = 1.0, vel_damp = 0.4, t60 = 20.0, t60_key = 1.4, release = 0.09, amp_vs = 0.15,
+	coupler = 0.6, amp = "", room = 0.18, limit_db = -3.0,
+	fx = [{type = "chorus", rate_hz = 0.3, depth_ms = 1.2, delay_ms = 6.0, voices = 2, mix = 0.35},
+		{type = "eq", low_db = -2.0, low_hz = 140.0, mid_db = 1.5, mid_hz = 1200.0, mid_q = 0.8}],
+	kl = [[21, 9.0], [28, 9.0], [36, 8.0], [41, 6.3], [48, 4.3], [53, 2.6], [60, 0.0], [65, -0.7], [72, -0.3], [77, -0.9], [84, 1.6], [89, 1.6], [96, 3.9], [102, 7.8], [108, 8.0]]}
 
 
 ## Clavinet model, measured on a sampled Hohner D6 (STM D6 Clavinet, 13 notes C1-C6, one velocity
@@ -1766,7 +1760,9 @@ static func _dulcimer() -> AKPatch:
 			filter = "none", drift = 0.0, velocity_sens = 0.5},
 		_layer(_rcp(&"click", {mode = "band", freq_hz = 2800.0, q = 1.0, decay_s = 0.003, body_hz = 250.0, body = 0.3}), 0.08, 0.4, {velocity_sens = 0.8})],
 		{type = "lowpass", cutoff_hz = 6000.0, q = 0.6}, {attack_s = 0.0, decay_s = 0.1, sustain = 1.0, release_s = 1.2})
-	p.comb = {semitones = 0.0, feedback = 0.9975, damp_hz = 4500.0, damp_track = 0.8, interp = "allpass"}
+	# Thin steel strings, a little stiff (B about 0.00008 for their gauge and tension: no recording to
+	# measure): the hammer's sharp pulse spreads as the course rings.
+	p.comb = {semitones = 0.0, feedback = 0.9975, damp_hz = 4500.0, damp_track = 0.8, interp = "allpass", stiffness = 0.00008}
 	p.env3 = _burst(0.003)
 	p.mods = [{source = "velocity", dest = "comb.damp", amount = 0.8}, {source = "mod_wheel", dest = "comb.damp", amount = -1.5}]
 	p.key_levels = [[24, -1.0], [60, 0.0], [84, 3.5], [108, 6.0]]
@@ -1912,7 +1908,7 @@ static func _eguitar(c: Dictionary) -> AKPatch:
 			# 50 ms in the bass, 15-19 from C4 up).
 			_layer(_rcp(&"click", {mode = "band", freq_hz = float(c.click_hz), q = 1.0, decay_s = 0.003}), float(c.click), 0.4, {velocity_sens = 0.8,
 				key_scaling = {break_key = 48, left_db_oct = -3.0, right_db_oct = float(c.click_key_db), left_curve = "lin", right_curve = "lin"}}),
-			_layer(_rcp(&"click", {mode = "band", freq_hz = 1400.0, q = 4.0, attack_s = 0.004, decay_s = 0.018}), float(c.lift), 0.5, {level_env = 4})],
+			_layer(_rcp(&"click", {mode = "band", freq_hz = float(c.get("lift_hz", 1400.0)), q = 4.0, attack_s = 0.004, decay_s = 0.018}), float(c.lift), 0.5, {level_env = 4})],
 		# The pickups: a resonant low-pass.
 		{type = "lowpass", cutoff_hz = float(c.pickup_hz), q = float(c.pickup_q)},
 		{stages = [{time_s = 0.0, level = 1.0}, {time_s = float(c.t60), level = 0.001, curve = "power", amount = -6.9}],
@@ -1938,18 +1934,26 @@ static func _eguitar(c: Dictionary) -> AKPatch:
 		{source = "velocity", dest = "comb.damp", amount = float(c.vel_damp)}, {source = "velocity", dest = "cutoff", amount = 0.4},
 		# Up the neck the pickups hear less of the shortened string's overtones.
 		{source = "key", dest = "cutoff", amount = float(c.pickup_key)}]
-	_vibrato(p, 5.5, 0.0, 0.0, 0.25)
+	if c.has("coupler"):
+		# A coupled choir an octave up (the harpsichord's 4'), brought in by the mod wheel.
+		p.oscillators.append({shape = "pulse", width = float(c.pick_width), semitones = 12.0, level = 0.0, level_env = 3, drift = 0.0})
+		p.mods.append({source = "mod_wheel", dest = "osc5.level", amount = float(c.coupler)})
+	else:
+		_vibrato(p, 5.5, 0.0, 0.0, 0.25)
 	p.velocity_sens = float(c.amp_vs)
 	p.polyphony = 12
 	var fx := _body_fx(String(c.get("body", "")))
 	if c.has("eq"):
 		fx.append(c.eq)
+	if c.has("fx"):
+		for f: Dictionary in c.fx:
+			fx.append(f)
 	fx.append_array(_amp_fx(String(c.get("amp", ""))))
 	if float(c.get("room", 0.0)) > 0.0:
 		fx.append(_rev(float(c.room), 0.5, 10.0))
 	if c.has("limit_db"):
-		# A short, peaky note (the muted guitar's thump) brought to the bank's loudness would peak past
-		# full scale: a limiter takes the pick's first cycles down.
+		# A short, peaky note (the muted guitar's thump) brought to the bank's loudness, or long bright
+		# notes piling up (the harpsichord), would peak past full scale: a limiter catches them.
 		fx.append({type = "limiter", ceiling_db = float(c.limit_db), release_s = 0.05})
 	p.effects = fx
 	p.key_levels = c.kl
