@@ -224,7 +224,7 @@ const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: 1.9, 5: -5.8, 6: -2
 	10: -7.9, 11: -8.5, 12: -10.5, 13: -7.6, 14: -18.7, 15: 2.7, 16: -3.4, 17: -4.2, 18: -10.8, 19: -14.3,
 	20: -14.0, 21: -11.5, 22: -14.6, 23: -15.1, 24: -0.2, 25: 7.4, 26: -0.8, 27: -1.7, 28: 3.5, 29: -11.1,
 	30: -5.3, 31: -3.1, 32: -0.2, 33: 0.0, 34: -3.2, 35: -4.0, 36: -3.5, 37: -5.4, 38: -4.0, 39: -4.5,
-	40: 0.6, 41: 1.4, 42: 3.8, 43: 1.1, 44: -9.6, 45: 1.4, 46: -2.4, 47: -8.4, 48: -6.0, 49: -3.7,
+	40: 0.6, 41: 1.4, 42: 3.8, 43: 1.1, 44: -9.6, 45: 14.7, 46: -2.4, 47: -8.4, 48: -6.0, 49: -3.7,
 	50: -7.4, 51: -5.1, 52: 9.9, 53: 8.3, 54: 4.4, 55: -6.8, 56: -5.5, 57: -6.4, 58: -4.7, 59: 10.0,
 	60: -5.9, 61: -9.0, 62: -0.9, 63: -6.2, 64: -2.1, 65: -2.6, 66: -1.9, 67: -4.4, 68: -3.1, 69: -3.7,
 	70: -2.0, 71: -3.1, 72: -4.1, 73: -2.1, 74: -4.1, 75: -5.7, 76: -3.0, 77: -6.0, 78: -4.2, 79: -1.9,
@@ -246,14 +246,14 @@ const BALANCE_DB := {0: -0.8, 2: 1.2, 3: 2.2, 4: 3.4, 5: -4.5, 6: -1.4, 7: 3.0, 
 	10: -2.0, 11: -1.8, 12: -2.6, 13: 0.6, 14: -0.7, 15: -1.5, 16: -8.3, 17: -7.5, 18: -8.6, 19: -7.4,
 	20: -6.5, 21: -5.8, 22: -8.8, 23: -8.1, 24: -2.0, 25: -2.0, 26: -2.2, 27: 0.4, 28: 2.0, 29: -4.0,
 	30: -2.9, 31: -4.1, 32: -4.2, 33: -4.9, 34: -0.7, 35: -6.1, 36: -0.3, 37: -3.3, 38: -6.5, 39: -7.0,
-	40: -3.6, 41: -3.2, 42: -6.6, 43: -3.5, 44: 3.1, 45: 4.2, 46: -1.6, 47: 1.7, 48: -2.4, 49: -3.9,
+	40: -1.6, 41: -0.6, 42: -4.7, 43: -3.6, 44: 3.1, 45: -2.8, 46: -1.6, 47: 1.7, 48: -2.4, 49: -3.9,
 	50: -0.1, 51: -2.9, 52: -2.3, 53: -8.0, 54: -2.4, 55: 1.5, 56: -7.2, 57: -6.3, 58: -8.9, 59: -14.2,
 	60: -4.9, 61: -2.4, 62: -6.4, 63: -7.1, 64: -0.7, 65: -2.0, 66: -2.0, 67: -1.2, 68: -3.0, 69: -2.7,
 	70: -5.1, 71: -6.7, 72: -5.4, 73: -6.9, 74: -5.4, 75: -3.3, 76: -5.6, 77: -2.9, 78: -5.5, 79: -6.5,
 	80: -6.7, 81: -5.2, 82: -3.9, 83: -6.2, 84: -4.5, 85: -8.7, 86: -1.7, 87: -2.9, 88: -5.0, 89: -4.3,
 	90: -6.1, 91: -8.5, 92: 0.4, 93: -5.2, 94: -6.6, 95: -6.5, 96: -3.0, 97: -4.1, 98: -6.0, 99: -7.0,
 	100: -4.6, 101: -7.3, 102: -5.6, 103: -4.4, 104: -0.7, 105: 3.0, 106: 1.1, 107: 0.9, 108: -7.4,
-	109: -0.9, 110: -5.8, 111: -2.9, 112: 0.3, 113: -1.7, 114: -3.7, 115: 5.1, 116: 1.4, 117: 0.6,
+	109: -0.9, 110: -3.5, 111: -2.9, 112: 0.3, 113: -1.7, 114: -3.7, 115: 5.1, 116: 1.4, 117: 0.6,
 	118: -4.7, 119: -3.9, 120: 5.0, 121: -3.7, 122: -3.2, 123: -9.9, 124: -7.2, 125: 0.6, 126: -3.7,
 	127: 1.6}
 
@@ -1925,14 +1925,16 @@ static func _eguitar(c: Dictionary) -> AKPatch:
 		# Start at the wave's zero crossing: the pluck's envelope opens at once, and a triangle starting
 		# at its trough would be a hard step into the loop.
 		ex.phase = 0.25
-	var p := _new([ex,
+	var oscs: Array = [ex,
 			{shape = "noise", level = float(c.pick_noise), level_env = 3},
 			# The pick's own click, apart from the string.
 			# (louder against the string up the neck: the recordings' attack stands 11 dB over the note at
 			# 50 ms in the bass, 15-19 from C4 up).
 			_layer(_rcp(&"click", {mode = "band", freq_hz = float(c.click_hz), q = 1.0, decay_s = 0.003}), float(c.click), 0.4, {velocity_sens = 0.8,
-				key_scaling = {break_key = 48, left_db_oct = -3.0, right_db_oct = float(c.click_key_db), left_curve = "lin", right_curve = "lin"}}),
-			_layer(_rcp(&"click", {mode = "band", freq_hz = float(c.get("lift_hz", 1400.0)), q = 4.0, attack_s = 0.004, decay_s = 0.018}), float(c.lift), 0.5, {level_env = 4})],
+				key_scaling = {break_key = 48, left_db_oct = -3.0, right_db_oct = float(c.click_key_db), left_curve = "lin", right_curve = "lin"}})]
+	if float(c.lift) > 0.0:
+		oscs.append(_layer(_rcp(&"click", {mode = "band", freq_hz = float(c.get("lift_hz", 1400.0)), q = 4.0, attack_s = 0.004, decay_s = 0.018}), float(c.lift), 0.5, {level_env = 4}))
+	var p := _new(oscs,
 		# The pickups: a resonant low-pass.
 		{type = "lowpass", cutoff_hz = float(c.pickup_hz), q = float(c.pickup_q)},
 		{stages = [{time_s = 0.0, level = 1.0}, {time_s = float(c.t60), level = 0.001, curve = "power", amount = -6.9}],
@@ -2250,6 +2252,7 @@ static func _bowed(o: Dictionary) -> AKPatch:
 	p.slop = {pitch_cents = 3.0, env_time = 0.1}
 	p.velocity_sens = 0.5
 	p.polyphony = 8
+	p.key_levels = o.get("kl", [])
 	p.effects = _bowed_body(scale, float(o.get("body_depth", 0.7)), float(o.get("hill_db", 4.0)))
 	# The body's many modes above the signature ones: a dense, irregular response that scatters the
 	# harmonics' phases (no spike per period) and makes each harmonic swell and dip on its own as the
@@ -2261,13 +2264,33 @@ static func _bowed(o: Dictionary) -> AKPatch:
 	return p
 
 
+## Pizzicato strings on the guitars' string, measured on VSCO-2's violin section pizzicato (CC0, measured
+## only): a fingertip's wide pluck with some flesh noise, a short string that loses a lot every pass
+## (a 20 dB fall in 0.1-0.4 s, the upper partials at 150-250 dB/s, nearly a pure tone by 0.6 s), nothing
+## under the note. The recording isn't one pluck: the players land over 20-120 ms, left and right
+## unrelated. One string here is dry and on time; two slow choruses add the others, 4-60 ms late and a few
+## cents off, moving so no two notes line up alike; the violin's body (`body`, its sides different).
+const _PIZZ := {stiffness = 0.00008, wave = "pulse", pick_width = 0.45, pick_noise = 0.15, click_hz = 1800.0, click = 0.04, click_key_db = 3.0, burst_s = 0.03, burst_oct = 0.8,
+	pickup_mult = 7.0, pickup_comb = 0.0, periods = 1.0, pluck_key = 0.6, lift = 0.0, pickup_hz = 4000.0, pickup_q = 0.7, pickup_key = -0.1, hp_hz = 190.0,
+	fb = 0.986, fb_key = 0.0, damp_hz = 1800.0, damp_track = 0.6, vel_damp = 1.0, t60 = 3.0, t60_key = 0.3, release = 0.12, amp_vs = 0.6,
+	fx = [{type = "body", low_hz = 200.0, high_hz = 7000.0, modes = 80, q = 10.0, spread_db = 4.0, seed = 19, width = 1.0, mix = 0.7},
+		{type = "chorus", rate_hz = 0.05, depth_ms = 40.0, delay_ms = 8.0, voices = 3, mix = 0.6, spread = 0.7},
+		{type = "chorus", rate_hz = 0.11, depth_ms = 14.0, delay_ms = 4.0, voices = 2, mix = 0.5, spread = 1.0},
+		{type = "reverb", room = 0.6, mix = 0.12, predelay_ms = 15.0}],
+	amp = "", room = 0.0, kl = [[48, 4.7], [54, 1.7], [60, 0.0], [66, -0.8], [72, -1.0], [78, -1.2], [84, -1.8], [90, -3.0], [91, -3.4]]}
+
+
 ## Strings family (40-47): the four bowed solos, a tremolo section, pizzicato, harp, timpani.
 static func _orchestral(program: int) -> AKPatch:
 	match program:
-		40: return _bowed({cutoff = 2400.0, hp = 200.0, hp_q = 1.0, pre_hp = 220.0, attack = 0.08, scale = 1.0, vib = 0.2, key_cut = 0.95, hill_db = 2.0, body_depth = 0.9, seed = 1})
-		41: return _bowed({cutoff = 2000.0, key_cut = 0.8, hp = 160.0, pre_hp = 130.0, attack = 0.11, scale = 0.85, vib = 0.18, body_hi = 6000.0, body_mix = 0.85, scratch_s = 0.045, seed = 2})
-		42: return _bowed({cutoff = 1900.0, key_cut = 0.7, hp = 60.0, attack = 0.12, scale = 0.4, vib = 0.16, vib_hz = 5.3, hill_db = 3.0, body_hi = 4500.0, body_q = 25.0, body_mix = 0.8, scratch_s = 0.06, slip = 1.5, seed = 3})
-		43: return _bowed({cutoff = 1700.0, key_cut = 0.7, hp = 35.0, attack = 0.15, scale = 0.24, vib = 0.08, vib_hz = 4.6, release = 0.35, room = 0.24, hill_db = -2.0, body_hi = 3500.0, body_q = 20.0, body_mix = 0.75, scratch_s = 0.08, hair = 0.03, slip = 1.2, seed = 4})
+		40: return _bowed({cutoff = 2400.0, hp = 200.0, hp_q = 1.0, pre_hp = 220.0, attack = 0.08, scale = 1.0, vib = 0.2, key_cut = 0.95, hill_db = 2.0, body_depth = 0.9, seed = 1,
+			kl = [[55, 5.0], [56, 4.4], [57, 1.2], [60, 0.0], [61, -9.5], [62, -0.8], [67, -2.7], [68, -3.1], [69, -6.5], [70, -3.8], [72, -4.5], [73, -8.1], [74, -5.2], [79, -6.8], [85, -8.4], [91, -9.6]]})
+		41: return _bowed({cutoff = 2000.0, key_cut = 0.8, hp = 160.0, pre_hp = 130.0, attack = 0.11, scale = 0.85, vib = 0.18, body_hi = 6000.0, body_mix = 0.85, scratch_s = 0.045, seed = 2,
+			kl = [[48, 6.0], [54, 3.0], [55, 2.5], [56, -1.7], [57, 1.5], [60, 0.0], [66, -2.8], [72, -5.2], [78, -7.2], [84, -8.6]]})
+		42: return _bowed({cutoff = 1900.0, key_cut = 0.7, hp = 60.0, attack = 0.12, scale = 0.4, vib = 0.16, vib_hz = 5.3, hill_db = 3.0, body_hi = 4500.0, body_q = 25.0, body_mix = 0.8, scratch_s = 0.06, slip = 1.5, seed = 3,
+			kl = [[36, 8.9], [42, 6.2], [48, 3.9], [54, 1.9], [58, 0.6], [59, -2.2], [60, 0.0], [66, -1.9], [70, -3.3], [71, -6.9], [72, -4.1], [76, -5.7]]})
+		43: return _bowed({cutoff = 1700.0, key_cut = 0.7, hp = 35.0, attack = 0.15, scale = 0.24, vib = 0.08, vib_hz = 4.6, release = 0.35, room = 0.24, hill_db = -2.0, body_hi = 3500.0, body_q = 20.0, body_mix = 0.75, scratch_s = 0.08, hair = 0.03, slip = 1.2, seed = 4,
+			kl = [[28, 9.2], [29, 6.0], [30, 8.4], [34, 6.9], [35, 6.6], [36, 3.0], [37, 6.0], [40, 5.2], [46, 3.8], [47, 3.5], [48, -1.9], [49, 3.1], [52, 2.3], [55, 1.5], [56, -2.0], [57, 1.0], [58, 0.7], [60, 0.0]]})
 		44:  # tremolo strings: a section, each player's bow reversing fast and unevenly
 			var p := _strings({attack_s = 0.12, release_s = 0.5, cutoff_hz = 3200.0, octave = 0.15, stack = 2, unison = 2, vib = 0.05, reverb = 0.28})
 			p.lfos = [{shape = "smooth", rate_hz = 13.0}, {shape = "triangle", rate_hz = 12.0}]
@@ -2276,13 +2299,8 @@ static func _orchestral(program: int) -> AKPatch:
 			p.mods.append({source = "lfo4", dest = "amp", amount = 0.25})
 			p.mods.append({source = "lfo4", dest = "osc3.level", amount = 0.03})
 			return p
-		45:  # pizzicato: plucked section strings, short, woody, a hall
-			# Measured on VSCO-2's violin section pizzicato: a 20 dB fall in 0.1-0.4 s, the upper partials
-			# gone at 75-150 dB/s, a bright snap at the pluck (1.1-2.4 kHz at 50 ms).
-			var p := _string({fb = 0.985, damp = 1400.0, damp_track = 0.9, wave = "triangle", periods = 0.8, noise = 0.06, pick = [2400.0, 0.2], fret = 0.0,
-				cutoff = 5000.0, decay = 0.3, release = 0.15, vel_sens = 0.6, room = 0.0, category = "pluck"})
-			p.effects = [{type = "resonator", freq1_hz = 200.0, freq2_hz = 450.0, freq3_hz = 1200.0, q1 = 2.5, q2 = 2.0, q3 = 1.5, mix = 0.35},
-				{type = "chorus", rate_hz = 0.4, depth_ms = 3.0, delay_ms = 10.0, mix = 0.35}, _rev(0.18, 0.7, 20.0)]
+		45:  # pizzicato: a section plucking the guitars' string (see _PIZZ)
+			var p := _eguitar(_PIZZ)
 			p.slop = {pitch_cents = 6.0, env_time = 0.15, level_db = 1.0}
 			return p
 		46:  # harp: finger plucks ringing long (no dampers but the hand), a soundbox, a hall
@@ -2626,7 +2644,8 @@ static func _ethnic(program: int) -> AKPatch:
 			p.polyphony = 1
 			return p
 		110:  # fiddle: the violin played folk: quicker bow, scratchier, less vibrato, brighter
-			return _bowed({cutoff = 4800.0, hp = 190.0, attack = 0.035, vib = 0.07, vib_delay = 0.5, hair = 0.02, room = 0.14, seed = 5})
+			return _bowed({cutoff = 4800.0, hp = 190.0, attack = 0.035, vib = 0.07, vib_delay = 0.5, hair = 0.02, room = 0.14, seed = 5,
+				kl = [[55, 1.7], [61, -0.3], [67, -2.0], [71, -3.1], [72, -6.5], [73, -3.6], [79, -5.0], [83, -6.0], [84, -8.8], [85, -6.5], [88, -7.2]]})
 		111:  # shehnai: a small, very nasal double reed, a wide vibrato and bends into notes
 			return _woodwind({reed = "double", width = 0.1, cutoff = 3800.0, body = [1300.0, 2700.0, 4300.0], breath = 0.03, vib = 0.18, vib_hz = 5.8, vib_delay = 0.25,
 				scoop = -0.8, body_mix = 0.6})

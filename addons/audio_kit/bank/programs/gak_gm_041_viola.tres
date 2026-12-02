@@ -121,7 +121,8 @@ mods = Array[Dictionary]([{
 &"dest": "pitch",
 &"source": "lfo6"
 }])
-gain_db = -1.8000000000000003
+key_levels = [[48, 6.0], [54, 3.0], [55, 2.5], [56, -1.7], [57, 1.5], [60, 0.0], [66, -2.8], [72, -5.2], [78, -7.2], [84, -8.6]]
+gain_db = 0.7999999999999999
 seed = 41
 effects = Array[Dictionary]([{
 &"high_hz": 6000.0,
