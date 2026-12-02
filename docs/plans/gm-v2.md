@@ -517,6 +517,29 @@ References, measured only: VSCO-2's violin section sustained (CC0, 11 notes, nam
 
 Cost, native: 48 about 3% of a core for one note and 14% for eight, 52 and 53 about 3% and 20%. Demos `out/gm_v2/ensembles/` (and `ensembles_before/`), the A/B `ab_section_real_old_new.wav`.
 
+## 8. Brass (56-63)
+
+References: VSCO-2 (CC0, measured only, `D:/12_library/gak/reference/brass`, 157 files named an octave low): trumpet held, with vibrato, with harmon and straight mutes; tenor trombone, tuba, horn held; two to four loudnesses each. No free section recording.
+
+What the recordings show (`brs.py`, `onpic.py` in the session scratchpad):
+
+- **The wave is one narrow spike a cycle**, every harmonic in phase (the lips let through a short puff). Ours was a saw with a second step in mid-cycle.
+- **Brightness is loudness.** The harmonics stay level up to a break that hardly follows the note, then fall steeply: loud trumpet about 1.4 kHz, trombone 0.9, horn and tuba 0.6; soft, an octave or more lower (trumpet C4 centroid 880 to 1,510 Hz soft to loud; ours had moved 1,070 to 1,270).
+- **The attack**: a puff of breath gone in 30 ms, the pitch 30-85 cents flat and locked in by 60-90 ms, the brightness arriving 60-150 ms after the loudness. Held notes are nearly steady.
+- **The harmon mute**: the fundamental, a hole to about 1.5 kHz, a buzz at 2-3 kHz and again near 5.
+
+Built: `_horn` on a narrow pulse through a 24 dB low-pass on velocity, the bell's high-pass, a quiet unfiltered `edge` at loud velocities, the attack as measured, small wandering vibrato, a light `body` for the bell and room. Trumpet C4 centroid now 790 to 1,570 Hz soft to loud, trombone D3 460 to 910 (recording 430 to 940), horn D3 470 to 700 (390 to 630), tuba F2 240 to 530 (230 to 600). Trumpet (key 74) is still somewhat brighter than the recording. The muted trumpet (59) is the harmon mute on the same model, through EQs (centroid C4 1,630 to 3,530 Hz; recording 870 to 2,410). **Brass Section (61)**, `_brass_section`: three pairs of these players with their own tuning, place, vibrato and entry. 62 and 63 copy synths and are unchanged.
+
+**Second pass: the players.** The user heard them as good but missing "that elusive human quality". `hum.py` (movement inside held notes, checked on synthetic signals) and `ntn.py` (note to note) measured it:
+
+- **No two notes start alike.** Loud trumpet: 19 to 71 ms to speak, the pitch 70 cents flat to 5 sharp, 1.8 dB under full at 0.1 s and growing; the horn 39 to 110 ms, the tuba 4.7 dB under. Ours were the same within a few ms and cents, at full level at once. Now each note draws its own speed, scoop, breath and brightness (`random`, and two `random` LFOs so slow they hold one value a note), and grows into its level.
+- **Held notes are plain but alive.** The players' breath moves level and brightness together (0.4-0.9 dB, 40-95 cents below 3 Hz), each harmonic drifts by 1-2.5 dB on its own, the lips' cycles differ by 0.1-0.6% in length and 0.1-0.35 dB in strength, and there is almost no vibrato. Ours had a steady vibrato and little else. Now a slow breath LFO on level and cutoff, a fast random LFO on pitch and strength (`lips`), a faint sliding reflection (a chorus) as the player moves, and only a late, small vibrato; what vibrato there is swings level and brightness with the pitch, as the trumpeter's does (7 cents, 1 dB).
+- **The mod wheel** brought 0.8 octave of brightness; the demo raised it in one step, a sudden jump in the last note. Now 0.3, and the demo moves it over half a second and shapes the line's dynamics.
+
+The section (61) takes the same: each pair its own scoop, the entries varying.
+
+Levels by the held chord (-16.3 LUFS). Demos `out/gm_v2/brass/` (and `brass_before/`), the A/B `ab_brass_real_old_new.wav`.
+
 ## Revisit: the string programs with stiffness
 
 - **Harpsichord (6): rebuilt** on the guitars' string model, measured on VCSL's French harpsichord ("Normal", 28 notes D1-C6, named an octave low; CC0, `D:/12_library/gak/reference/vcsl/harpsichord_french_normal`). The recording is bright (2-3.5 kHz at 50 ms against the old 0.7-1.3 kHz in the bass and middle) and its upper partials ring long (3-13 dB/s in the bass and middle; the old 10-55). `_HPSD`: a quill's narrow pluck of fixed length (1.1 ms: brighter in the bass, where it is a smaller share of the period), little loss a pass (fb 0.997), very light damping, B 0.0001, a high-pass for the weak low fundamentals, no pickups, the soundboard EQ, a wider chorus for the two 8' choirs, the key-up click; the top shortened by a key-timed envelope; a -3 dB limiter for long notes piling up (the demo phrase peaked past +6 dBFS without it). `_eguitar` gained `fx` (extra effects) and `coupler` (the mod wheel's 4' choir). To -20 dB 1.6-2.7 s in the bass and middle (recording 1.5-4.6; the old ran into the held key), 0.64-1.1 s at the top (0.4-0.9). Still a cleaner pulse than the recording's grainy two-choir texture. C4 at velocity 0.66 at -19.5 LUFS, as the keys family.
