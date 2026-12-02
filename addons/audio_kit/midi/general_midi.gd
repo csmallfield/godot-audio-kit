@@ -214,7 +214,7 @@ static func _tom(hz: float, decay_s: float, floor := false) -> AKRecipe:
 # ------------------------------------------------------------------ the per-program bank
 #
 # Each GM family has a sound model: a function building a patch from a handful of parameters
-# (`_organ`, `_reed`, `_lead`, `_pad`, `_fx`, `_epiano`, `_synth_bass`, `_strings`, `_brass`), and
+# (`_organ`, `_reed`, `_lead`, `_pad`, `_fx`, `_epiano`, `_moog_bass`, `_fm_bass`, `_strings`, `_brass`), and
 # each program in it is a variant: the model's parameters plus, where a program needs it, a
 # touch of its own (`program_patch`; docs/plans/gm-bank.md).
 
@@ -223,7 +223,7 @@ static func _tom(hz: float, decay_s: float, floor := false) -> AKRecipe:
 const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: 1.9, 5: -5.8, 6: -2.1, 7: -7.5, 8: -5.7, 9: -14.2,
 	10: -7.9, 11: -8.5, 12: -10.5, 13: -7.6, 14: -18.7, 15: 2.7, 16: -3.4, 17: -4.2, 18: -10.8, 19: -14.3,
 	20: -14.0, 21: -11.5, 22: -14.6, 23: -15.1, 24: -0.2, 25: 7.4, 26: -0.8, 27: -1.7, 28: 3.5, 29: -11.1,
-	30: -5.3, 31: -3.1, 32: -0.2, 33: 0.0, 34: -3.2, 35: -4.0, 36: -3.5, 37: -5.4, 38: -5.2, 39: -12.3,
+	30: -5.3, 31: -3.1, 32: -0.2, 33: 0.0, 34: -3.2, 35: -4.0, 36: -3.5, 37: -5.4, 38: -4.0, 39: -4.5,
 	40: -4.4, 41: -4.5, 42: -2.1, 43: -1.6, 44: -9.6, 45: -0.6, 46: -2.5, 47: -9.0, 48: -6.0, 49: -3.7,
 	50: -7.4, 51: -5.1, 52: 9.9, 53: 8.3, 54: 4.4, 55: -6.8, 56: -5.5, 57: -6.4, 58: -4.7, 59: 10.0,
 	60: -5.9, 61: -9.0, 62: -0.9, 63: -6.2, 64: -2.1, 65: -2.6, 66: -1.9, 67: -4.4, 68: -3.1, 69: -3.7,
@@ -245,7 +245,7 @@ const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: 1.9, 5: -5.8, 6: -2
 const BALANCE_DB := {0: -0.8, 2: 1.2, 3: 2.2, 4: 3.4, 5: -4.5, 6: -1.4, 7: 3.0, 8: -6.4, 9: -3.2,
 	10: -2.0, 11: -1.8, 12: -2.6, 13: 0.6, 14: -0.7, 15: -1.5, 16: -8.3, 17: -7.5, 18: -8.6, 19: -7.4,
 	20: -6.5, 21: -5.8, 22: -8.8, 23: -8.1, 24: -2.0, 25: -2.0, 26: -2.2, 27: 0.4, 28: 2.0, 29: -4.0,
-	30: -2.9, 31: -4.1, 32: -4.2, 33: -4.9, 34: -0.7, 35: -6.1, 36: -0.3, 37: -3.3, 38: -1.9, 39: -0.3,
+	30: -2.9, 31: -4.1, 32: -4.2, 33: -4.9, 34: -0.7, 35: -6.1, 36: -0.3, 37: -3.3, 38: -6.5, 39: -7.0,
 	40: -4.7, 41: -5.3, 42: -8.2, 43: -7.5, 44: 0.2, 45: 3.2, 46: -2.2, 47: -2.6, 48: -2.4, 49: -3.9,
 	50: -0.1, 51: -2.9, 52: -2.3, 53: -8.0, 54: -2.4, 55: 1.5, 56: -7.2, 57: -6.3, 58: -8.9, 59: -14.2,
 	60: -4.9, 61: -2.4, 62: -6.4, 63: -7.1, 64: -0.7, 65: -2.0, 66: -2.0, 67: -1.2, 68: -3.0, 69: -2.7,
@@ -326,8 +326,8 @@ static func _program(program: int) -> AKPatch:
 		22: return _harmonica()
 		23: return _free_reed({ranks = [[0.0, 0.0, 0.6], [12.0, 2.0, 0.35]], slope = 0.9, formant_hz = 1500.0, formant_db = 8.0, cutoff = 7000.0, click = 0.03, catch_s = 0.02, attack = 0.035, release = 0.07, room = 0.12, kl = [[36, 2.5], [41, 1.8], [48, 1.3], [53, 0.7], [60, 0.0], [65, -0.9], [72, -2.0], [77, -2.7], [84, -2.5], [89, -3.2], [96, -1.4]]})
 		# ---- synth bass (family 4)
-		38: return _synth_bass({wave = "saw", sub = 0.45, cutoff_hz = 260.0, res = 0.35, env = 3.2, decay_s = 0.2, poles = 4.0, drive = 1.8})
-		39: return _synth_bass({wave = "pulse", sub = 0.35, cutoff_hz = 160.0, res = 0.78, env = 3.8, decay_s = 0.32, poles = 2.0, drive = 2.4, sat = true})
+		38: return _moog_bass()
+		39: return _fm_bass()
 		# ---- ensembles (family 6)
 		48: return _strings({attack_s = 0.22, release_s = 0.6, cutoff_hz = 3000.0, octave = 0.18, stack = 2, unison = 3, vib = 0.07, reverb = 0.26})
 		49: return _strings({attack_s = 0.65, release_s = 1.1, cutoff_hz = 1700.0, octave = 0.08, stack = 2, unison = 3, vib = 0.05, reverb = 0.34, dark = true})
@@ -791,31 +791,55 @@ static func _rhodes(o: Dictionary) -> AKPatch:
 	return p
 
 
-## Synth bass model: a saw or pulse and a sub square through a driven ladder with a filter blip,
-## accents from velocity; `poles` 2 for a rubbery 12 dB squelch.
-static func _synth_bass(o: Dictionary) -> AKPatch:
-	var wave := String(o.wave)
-	var main := {shape = wave, level = 0.6, drift = 0.6}
-	if wave == "pulse":
-		main.width = 0.3
-	var p := _new([main, {shape = "saw", cents = 7.0, level = 0.25}, {shape = "square", semitones = -12.0, level = float(o.sub), drift = 0.0}],
-		{type = "ladder", cutoff_hz = float(o.cutoff_hz), resonance = float(o.res), drive = float(o.drive), poles = float(o.poles)},
-		{attack_s = 0.002, decay_s = 0.4, sustain = 0.7, release_s = 0.08})
-	p.env2 = {attack_s = 0.0, decay_s = float(o.decay_s), sustain = 0.05, release_s = 0.1, curve = "exp"}
-	p.mods = [{source = "env2", dest = "cutoff", amount = float(o.env)}, {source = "env2", via = "velocity", dest = "cutoff", amount = 1.0},
-		{source = "key", dest = "cutoff", amount = 0.5}, {source = "mod_wheel", dest = "cutoff", amount = 1.5}]
-	if wave == "pulse":
-		p.lfo2 = {shape = "triangle", rate_hz = 0.7, free = true}
-		p.mods.append({source = "lfo2", dest = "osc1.width", amount = 0.12})
-	p.drift = {cents = 2.0, rate_hz = 0.5}
-	p.velocity_sens = 0.55
+## Synth Bass 1, a Minimoog Model D bass (as the programming guides set one up; no recording measured):
+## the lowest oscillator a saw and loudest, two squares an octave up 5 cents either side, all
+## drifting a little (the Model D's oscillators were never quite in step), the mixer driven into the
+## 24 dB ladder (a warm bump and some grit), cutoff low and emphasis low (more emphasis thins the bass),
+## half keyboard tracking, the filter contour opening a couple of octaves and closing in about
+## 0.4 s to nothing, the loudness contour full on and holding. Velocity (the Model D had none) opens
+## the filter and the level a little; the mod wheel opens the filter.
+static func _moog_bass() -> AKPatch:
+	var p := _new([{shape = "saw", level = 0.7, drift = 0.8},
+			{shape = "square", semitones = 12.0, cents = 5.0, level = 0.18, drift = 0.8},
+			{shape = "square", semitones = 12.0, cents = -5.0, level = 0.18, drift = 0.8}],
+		{type = "ladder", cutoff_hz = 450.0, resonance = 0.15, drive = 2.2},
+		{attack_s = 0.002, decay_s = 1.0, sustain = 0.9, release_s = 0.06})
+	p.env2 = {attack_s = 0.006, decay_s = 0.45, sustain = 0.0, release_s = 0.1, curve = "exp"}
+	p.mods = [{source = "env2", dest = "cutoff", amount = 2.6}, {source = "env2", via = "velocity", dest = "cutoff", amount = 1.2},
+		{source = "key", dest = "cutoff", amount = 0.5}, {source = "mod_wheel", dest = "cutoff", amount = 2.0}]
+	p.drift = {cents = 3.0, rate_hz = 0.3}
+	p.velocity_sens = 0.35
 	p.polyphony = 8
-	var fx: Array[Dictionary] = []
-	if bool(o.get("sat", false)):
-		fx.append({type = "saturate", drive_db = 8.0, tone_hz = 3500.0, asymmetry = 0.25, mix = 0.4})
-	fx.append({type = "compressor", threshold_db = -18.0, ratio = 3.0, attack_s = 0.005, release_s = 0.1, makeup_db = 2.0})
-	fx.append({type = "eq", low_db = 1.5, low_hz = 80.0, mid_db = -1.5, mid_hz = 400.0, mid_q = 1.0})
-	p.effects = fx
+	# The overdriven mixer's bump near 100 Hz and a little console warmth.
+	p.effects = [{type = "eq", low_db = 2.5, low_hz = 100.0, mid_db = -1.0, mid_hz = 500.0, mid_q = 0.9},
+		{type = "saturate", drive_db = 4.0, tone_hz = 4000.0, asymmetry = 0.15, mix = 0.3}]
+	p.category = "bass"
+	return p
+
+
+## Synth Bass 2, an FM bass in the manner of the TX81Z's famous "Lately" bass (its published outline:
+## a four-operator stack on algorithm 2, all sines bar one bright operator; our own values, tuned by
+## ear and measurement). The carrier at the note; a modulator at the note into it, its index high at
+## the strike and falling in a few tenths (the woody, rubbery "dow"); feeding that modulator, a second
+## at the note with feedback (grit) and a third at twice the note on a very short envelope (standing in
+## for the TX81Z's half-sine wave: the bright click of the attack). Velocity squared deepens the
+## modulators (a harder note barks more), the level moves only a little.
+static func _fm_bass() -> AKPatch:
+	var p := _new([{shape = "sine", level = 0.75, fm_from = 2, fm_index = 1.1},
+			{shape = "sine", level = 0.0, ratio = 1.0, level_env = 2, drift = 0.0, fm = [{from = 3, index = 0.9}, {from = 4, index = 1.4}],
+				key_scaling = {break_key = 48, left_db_oct = 0.0, right_db_oct = -3.0, left_curve = "lin", right_curve = "lin"}},
+			{shape = "sine", level = 0.0, ratio = 1.0, level_env = 4, feedback = 1.2, drift = 0.0},
+			{shape = "sine", level = 0.0, ratio = 2.0, level_env = 3, drift = 0.0}],
+		{type = "off"},
+		{attack_s = 0.001, decay_s = 1.6, sustain = 0.55, release_s = 0.08, curve = "exp"})
+	p.env2 = {attack_s = 0.0, decay_s = 0.32, sustain = 0.25, release_s = 0.08, curve = "exp"}
+	p.env3 = {attack_s = 0.0, decay_s = 0.05, sustain = 0.0, release_s = 0.05, curve = "exp"}
+	p.envelopes = [{attack_s = 0.0, decay_s = 0.18, sustain = 0.15, release_s = 0.08, curve = "exp"}]
+	p.mods = [{source = "velocity", via = "velocity", dest = "osc1.fm", amount = 1.6},
+		{source = "key", dest = "osc1.fm", amount = -0.35}]
+	p.velocity_sens = 0.3
+	p.polyphony = 8
+	p.effects = [{type = "eq", low_db = 1.5, low_hz = 90.0, mid_db = 1.0, mid_hz = 800.0, mid_q = 0.8}]
 	p.category = "bass"
 	return p
 
