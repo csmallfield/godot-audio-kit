@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // See synth.h. Every function here follows its namesake in synth_core.gd.
 #include "synth.h"
+#include "flush.h"
 
 #include <algorithm>
 #include <cmath>
@@ -563,6 +564,7 @@ int SynthEngine::voice_count() const {
 }
 
 void SynthEngine::render(float *out_l, float *out_r, int n) {
+	const ak::FlushDenormals flush;
 	for (int i = 0; i < n; i++) {
 		while (ev_head < events.size() && events[ev_head].frame <= frame) {
 			const Event e = events[ev_head++];

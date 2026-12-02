@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "live_core.h"
+#include "flush.h"
 
 #include <algorithm>
 
@@ -126,6 +127,7 @@ void LiveCore::seek(int64_t f) {
 }
 
 void LiveCore::render(float *out_l, float *out_r, int n) {
+	const ak::FlushDenormals flush;
 	if ((int)dl.size() < n) {
 		dl.resize(n);
 		dr.resize(n);

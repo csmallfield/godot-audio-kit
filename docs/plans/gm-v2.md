@@ -502,6 +502,21 @@ The engine gained a `body` effect (`docs/synth.md`): 64-96 seeded band-passes sp
 
 Role phrases at -16.3 LUFS (pizzicato -19). Demos: `out/gm_v2/strings/` (and `strings_before/`), the A/B `strings/ab_real_then_gak_violin_viola_cello_bass_trem_pizz_harp_timpani.wav`.
 
+## 7. Ensembles (48-55)
+
+References, measured only: VSCO-2's violin section sustained (CC0, 11 notes, named an octave low; `D:/12_library/gak/reference/strings/Violin_Section_susvib`), with its viola and cello sections from section 6; VocalSet (CC BY 4.0, zenodo 1193957; 180 of its files, 20 trained singers holding and scaling ah, oh, oo; `D:/12_library/gak/reference/vocalset`). The choir datasets found are non-commercial or very large, so the group is ours and the voice is measured.
+
+- **String Ensemble 1 and 2 (48, 49), tremolo (44): `_section`.** The old ones rolled off smoothly (no body) and dark, their sides alike (0.3-0.5 against the violins' 0.1). Three groups of three players, each group with its own vibrato, tuning, place and entry, through a broad `body`; the tone within a few dB of the violin section from 400 Hz to 8 kHz, brightness alike across the keyboard, harmonics 12-14 cents wide (recording 10-13), left and right unrelated above 2 kHz and half alike below (the viola and cello sections' way, and safe in mono). 49: slower, darker. 44 keeps its measured flutter on the new section.
+- **Choir Aahs (52), Voice Oohs (53): `_singers`.** Three groups with their own vibrato (the singers': 5.2 Hz, +-28 cents held straight, +-65-75 singing out, the rate wandering 15-20%), breath, more at the start; the vowels brought to the measured ones (ah: the first two formants run together at 800-1100 Hz and fall steeply, where the old had a hole at 1 kHz; oo: 25-40 dB down from 1.3 kHz, where the old let through far more).
+- **Orchestra Hit (55)**: no free recording (the famous one is sampled from a record), so an original built from the bank's parts: strings and brass over three octaves on the root and fifth, the timpani's modes, a thump, a crash, played short into a big hall.
+- **50, 51, 54** copy synths and are unchanged.
+- **Key levels** on all of 44, 48, 49, 52, 53 (the formants swung the voices by 10-20 dB note to note): about 1 dB of unevenness left.
+- **Levels.** The bank's measure for strings and brass is a held chord at -16.3 LUFS; the bowed solos (section 6) had been set with short notes and stood about 5 dB over it. Now by the chord; 52 and 53 at -14.5 on the same chord.
+- **`body` gained `wide_hz`** (1 kHz): below it both sides are alike. Without it some violin notes lost nearly all their fundamental in mono.
+- **Denormals**: the native engine now flushes them to zero while it renders (`native/src/flush.h`). A `body` fading into silence cost 43% of a core, the EQs about 15 times their cost with sound.
+
+Cost, native: 48 about 3% of a core for one note and 14% for eight, 52 and 53 about 3% and 20%. Demos `out/gm_v2/ensembles/` (and `ensembles_before/`), the A/B `ab_section_real_old_new.wav`.
+
 ## Revisit: the string programs with stiffness
 
 - **Harpsichord (6): rebuilt** on the guitars' string model, measured on VCSL's French harpsichord ("Normal", 28 notes D1-C6, named an octave low; CC0, `D:/12_library/gak/reference/vcsl/harpsichord_french_normal`). The recording is bright (2-3.5 kHz at 50 ms against the old 0.7-1.3 kHz in the bass and middle) and its upper partials ring long (3-13 dB/s in the bass and middle; the old 10-55). `_HPSD`: a quill's narrow pluck of fixed length (1.1 ms: brighter in the bass, where it is a smaller share of the period), little loss a pass (fb 0.997), very light damping, B 0.0001, a high-pass for the weak low fundamentals, no pickups, the soundboard EQ, a wider chorus for the two 8' choirs, the key-up click; the top shortened by a key-timed envelope; a -3 dB limiter for long notes piling up (the demo phrase peaked past +6 dBFS without it). `_eguitar` gained `fx` (extra effects) and `coupler` (the mod wheel's 4' choir). To -20 dB 1.6-2.7 s in the bass and middle (recording 1.5-4.6; the old ran into the held key), 0.64-1.1 s at the top (0.4-0.9). Still a cleaner pulse than the recording's grainy two-choir texture. C4 at velocity 0.66 at -19.5 LUFS, as the keys family.

@@ -122,7 +122,7 @@ mods = Array[Dictionary]([{
 &"source": "lfo6"
 }])
 key_levels = [[48, 6.0], [54, 3.0], [55, 2.5], [56, -1.7], [57, 1.5], [60, 0.0], [66, -2.8], [72, -5.2], [78, -7.2], [84, -8.6]]
-gain_db = 0.7999999999999999
+gain_db = -3.6
 seed = 41
 effects = Array[Dictionary]([{
 &"high_hz": 6000.0,
@@ -133,6 +133,7 @@ effects = Array[Dictionary]([{
 &"seed": 2,
 &"spread_db": 6.0,
 &"type": "body",
+&"wide_hz": 1000.0,
 &"width": 0.5
 }, {
 &"mid_db": 4.199999999999999,

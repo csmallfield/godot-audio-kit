@@ -7,6 +7,7 @@ resource_name = "gak_gm_053_voice_oohs"
 script = ExtResource("1_41qex")
 category = "voice"
 oscillators = Array[Dictionary]([{
+&"cents": 0.0,
 &"filter": "1",
 &"key_scaling": {
 &"break_key": 60,
@@ -15,12 +16,12 @@ oscillators = Array[Dictionary]([{
 &"right_curve": "lin",
 &"right_db_oct": -9.0
 },
-&"level": 0.45,
+&"level": 0.27,
+&"pan": 0.0,
 &"shape": "pulse",
-&"stack": 2,
-&"stack_cents": 14.0,
 &"width": 0.3
 }, {
+&"cents": 0.0,
 &"filter": "2",
 &"key_scaling": {
 &"break_key": 60,
@@ -29,19 +30,83 @@ oscillators = Array[Dictionary]([{
 &"right_curve": "lin",
 &"right_db_oct": 0.0
 },
-&"level": 0.45,
+&"level": 0.27,
+&"pan": 0.0,
 &"shape": "pulse",
-&"stack": 2,
-&"stack_cents": 14.0,
+&"width": 0.3
+}, {
+&"cents": -7.0,
+&"filter": "1",
+&"key_scaling": {
+&"break_key": 60,
+&"left_curve": "lin",
+&"left_db_oct": 0.0,
+&"right_curve": "lin",
+&"right_db_oct": -9.0
+},
+&"level": 0.27,
+&"level_env": 2,
+&"pan": -0.5,
+&"shape": "pulse",
+&"width": 0.3
+}, {
+&"cents": -7.0,
+&"filter": "2",
+&"key_scaling": {
+&"break_key": 60,
+&"left_curve": "lin",
+&"left_db_oct": -9.0,
+&"right_curve": "lin",
+&"right_db_oct": 0.0
+},
+&"level": 0.27,
+&"level_env": 2,
+&"pan": -0.5,
+&"shape": "pulse",
+&"width": 0.3
+}, {
+&"cents": 6.0,
+&"filter": "1",
+&"key_scaling": {
+&"break_key": 60,
+&"left_curve": "lin",
+&"left_db_oct": 0.0,
+&"right_curve": "lin",
+&"right_db_oct": -9.0
+},
+&"level": 0.27,
+&"level_env": 4,
+&"pan": 0.5,
+&"shape": "pulse",
+&"width": 0.3
+}, {
+&"cents": 6.0,
+&"filter": "2",
+&"key_scaling": {
+&"break_key": 60,
+&"left_curve": "lin",
+&"left_db_oct": -9.0,
+&"right_curve": "lin",
+&"right_db_oct": 0.0
+},
+&"level": 0.27,
+&"level_env": 4,
+&"pan": 0.5,
+&"shape": "pulse",
 &"width": 0.3
 }, {
 &"color": "pink",
 &"level": 0.03,
 &"shape": "noise"
+}, {
+&"color": "pink",
+&"level": 0.12,
+&"level_env": 3,
+&"shape": "noise"
 }])
 unison = 2
-detune_cents = 10.0
-spread = 0.8
+detune_cents = 14.0
+spread = 0.9
 filter = {
 &"formant_q": 1.15,
 &"formant_set": "tenor",
@@ -50,14 +115,41 @@ filter = {
 &"vowel": 0.88
 }
 amp_env = {
-&"attack_s": 0.35,
+&"attack_s": 0.3,
 &"decay_s": 0.6,
 &"release_s": 0.5,
 &"sustain": 0.9
 }
+env2 = {
+&"delay_s": 0.03,
+&"release_s": 0.5,
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.24
+}],
+&"start": 0.0,
+&"sustain": 1
+}
+env3 = {
+&"attack_s": 0.03,
+&"curve": "exp",
+&"decay_s": 0.15,
+&"release_s": 0.1,
+&"sustain": 0.0
+}
+envelopes = Array[Dictionary]([{
+&"delay_s": 0.07,
+&"release_s": 0.5,
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.33
+}],
+&"start": 0.0,
+&"sustain": 1
+}])
 lfo1 = {
-&"delay_s": 0.4,
-&"rate_hz": 5.0,
+&"delay_s": 0.5,
+&"rate_hz": 5.2,
 &"shape": "sine"
 }
 lfo2 = {
@@ -65,6 +157,26 @@ lfo2 = {
 &"rate_hz": 0.25,
 &"shape": "smooth"
 }
+lfos = Array[Dictionary]([{
+&"delay_s": 0.7,
+&"phase": 0.4,
+&"rate_hz": 5.7,
+&"shape": "sine"
+}, {
+&"delay_s": 0.4,
+&"phase": 0.7,
+&"rate_hz": 4.7,
+&"shape": "sine"
+}, {
+&"rate_hz": 1.3,
+&"shape": "smooth"
+}, {
+&"rate_hz": 0.9,
+&"shape": "smooth"
+}, {
+&"rate_hz": 7.0,
+&"shape": "smooth"
+}])
 filter2 = {
 &"formant_q": 1.15,
 &"formant_set": "soprano",
@@ -79,15 +191,15 @@ slop = {
 &"pitch_cents": 6.0
 }
 drift = {
-&"cents": 5.0,
-&"rate_hz": 0.4
+&"cents": 8.0,
+&"rate_hz": 0.7
 }
 mods = Array[Dictionary]([{
-&"amount": 0.06,
+&"amount": 0.03,
 &"dest": "vowel",
 &"source": "lfo2"
 }, {
-&"amount": 0.06,
+&"amount": 0.03,
 &"dest": "vowel2",
 &"source": "lfo2"
 }, {
@@ -98,28 +210,92 @@ mods = Array[Dictionary]([{
 &"amount": 0.5,
 &"dest": "vowel2",
 &"source": "mod_wheel"
+}, {
+&"amount": 0.25,
+&"dest": "lfo1.rate",
+&"source": "lfo5"
+}, {
+&"amount": 0.25,
+&"dest": "lfo3.rate",
+&"source": "lfo6"
+}, {
+&"amount": -0.25,
+&"dest": "lfo4.rate",
+&"source": "lfo5"
+}, {
+&"amount": 0.05,
+&"dest": "pitch",
+&"source": "lfo7"
+}, {
+&"amount": 0.22,
+&"dest": "osc1.pitch",
+&"source": "lfo1"
 }, {
 &"amount": 0.08,
-&"dest": "pitch",
+&"dest": "osc1.level",
+&"source": "lfo5"
+}, {
+&"amount": 0.22,
+&"dest": "osc2.pitch",
 &"source": "lfo1"
+}, {
+&"amount": 0.08,
+&"dest": "osc2.level",
+&"source": "lfo5"
+}, {
+&"amount": 0.264,
+&"dest": "osc3.pitch",
+&"source": "lfo3"
+}, {
+&"amount": 0.08,
+&"dest": "osc3.level",
+&"source": "lfo6"
+}, {
+&"amount": 0.264,
+&"dest": "osc4.pitch",
+&"source": "lfo3"
+}, {
+&"amount": 0.08,
+&"dest": "osc4.level",
+&"source": "lfo6"
+}, {
+&"amount": 0.17600000000000002,
+&"dest": "osc5.pitch",
+&"source": "lfo4"
+}, {
+&"amount": -0.08,
+&"dest": "osc5.level",
+&"source": "lfo6"
+}, {
+&"amount": 0.17600000000000002,
+&"dest": "osc6.pitch",
+&"source": "lfo4"
+}, {
+&"amount": -0.08,
+&"dest": "osc6.level",
+&"source": "lfo6"
 }])
 polyphony = 16
 velocity_sens = 0.4
-key_levels = [[36, 4.0], [60, 0.0], [84, 8.0], [108, 12.0]]
-gain_db = 0.3000000000000007
+key_levels = [[36, 3.6], [38, -0.1], [40, 2.9], [42, 2.1], [44, 5.4], [46, 5.2], [48, 3.8], [50, 2.0], [52, -3.0], [54, -9.1], [56, -5.2], [58, 0.6], [60, 0.0], [62, -3.1], [64, -7.6], [66, -13.1], [68, -10.5], [70, -3.0], [72, 2.8], [74, 7.6], [76, 11.8], [78, 3.6], [80, 6.0], [82, 11.2], [84, 15.2], [86, 18.5], [88, 19.8], [90, 21.1], [92, 21.4], [94, 21.7], [96, 22.3]]
+gain_db = 3.9000000000000004
 seed = 53
 effects = Array[Dictionary]([{
-&"fast_depth": 0.2,
-&"fast_hz": 5.5,
-&"mix": 0.3,
-&"slow_depth": 0.5,
-&"slow_hz": 0.5,
-&"type": "ensemble"
+&"cutoff_hz": 900.0,
+&"mode": "lowpass",
+&"slope_db": 6.0,
+&"type": "filter"
 }, {
-&"high_db": -3.0,
-&"high_hz": 7000.0,
-&"low_db": -2.0,
+&"low_db": -1.0,
 &"low_hz": 140.0,
+&"mid_db": -6.0,
+&"mid_hz": 3200.0,
+&"mid_q": 1.5,
+&"type": "eq"
+}, {
+&"mid_db": -6.0,
+&"mid_hz": 1400.0,
+&"mid_q": 1.5,
 &"type": "eq"
 }, {
 &"damp": 0.5,

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "ak_native.h"
+#include "flush.h"
 #include "dsp.h"
 #include "ak_synth.h"
 #include "ak_fx.h"
@@ -519,6 +520,7 @@ Array AKNative::synth_render(const Dictionary &patch, const Array &events, int f
 // ------------------------------------------------------------------ AKStreamFx
 
 Array AKNative::fx_process(const Array &compiled, const PackedFloat32Array &l, const PackedFloat32Array &r, int sr) {
+	const ak::FlushDenormals flush;
 	ak::FxChain chain;
 	for (int i = 0; i < compiled.size(); i++) {
 		ak::Fx f = fx_from(compiled[i]);

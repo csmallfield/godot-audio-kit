@@ -39,7 +39,7 @@
 ##   {type = "geq", band1_db .. band11_db, output_db}   (30 Hz .. 16 kHz, peaks of +-12 dB)
 ##   {type = "resonator", freq1_hz, freq2_hz, freq3_hz, q1 .. q3, gain1_db .. gain3_db, series, output_db, mix}
 ##   {type = "exciter", freq_hz = 3000.0, drive = 0.5, mix = 0.5}
-##   {type = "body", low_hz = 600.0, high_hz = 5500.0, modes = 64, q = 25.0, spread_db = 6.0, seed = 1, width = 0.5, output_db = 0.0, mix = 1.0}
+##   {type = "body", low_hz = 600.0, high_hz = 5500.0, modes = 64, q = 25.0, spread_db = 6.0, seed = 1, width = 0.5, wide_hz = 1000.0, output_db = 0.0, mix = 1.0}
 ##   {type = "waveshaper", curve = "soft", drive_db = 6.0, bias, pre_hp_hz, post_lp_hz, output_db, mix}
 ##   {type = "midside", mid_db, side_db, side_hp_hz, mid_pan}
 ##   {type = "ensemble", slow_hz, slow_depth, fast_hz, fast_depth, center_ms, tone_hz, width, mix}
@@ -185,7 +185,7 @@ const DEFAULTS := {
 	"granular": {position = 0.5, size = 0.5, pitch = 0.0, density = 0.7, texture = 0.5, recycle = 0.0, pan_spread = 0.5, reverb = 0.0,
 		freeze = 0.0, mix = 0.5},
 	"airwindows": {algo = 0.0, a = -1.0, b = -1.0, c = -1.0, d = -1.0, e = -1.0, f = -1.0},
-	"body": {low_hz = 600.0, high_hz = 5500.0, modes = 64.0, q = 25.0, spread_db = 6.0, seed = 1.0, width = 0.5, output_db = 0.0, mix = 1.0},
+	"body": {low_hz = 600.0, high_hz = 5500.0, modes = 64.0, q = 25.0, spread_db = 6.0, seed = 1.0, width = 0.5, output_db = 0.0, wide_hz = 1000.0, mix = 1.0},
 }
 ## The newer types' own knobs: [name, default, low, high] in the order ak::Fx::xkeys
 ## keeps them (its xk[]); compile fills and clamps them.
@@ -201,7 +201,8 @@ const XKEYS := {
 	"resonator": [["freq1_hz", 300.0, 20.0, 20000.0], ["freq2_hz", 1200.0, 20.0, 20000.0], ["freq3_hz", 3500.0, 20.0, 20000.0], ["q1", 8.0, 0.5, 100.0], ["q2", 8.0, 0.5, 100.0], ["q3", 8.0, 0.5, 100.0], ["gain1_db", 0.0, -48.0, 24.0], ["gain2_db", 0.0, -48.0, 24.0], ["gain3_db", 0.0, -48.0, 24.0], ["series", 0.0, 0.0, 1.0], ["output_db", 0.0, -24.0, 24.0]],
 	"exciter": [["freq_hz", 3000.0, 500.0, 16000.0], ["drive", 0.5, 0.0, 1.0]],
 	"body": [["low_hz", 600.0, 50.0, 10000.0], ["high_hz", 5500.0, 100.0, 20000.0], ["modes", 64.0, 1.0, 96.0], ["q", 25.0, 1.0, 200.0],
-		["spread_db", 6.0, 0.0, 24.0], ["seed", 1.0, 0.0, 9999.0], ["width", 0.5, 0.0, 1.0], ["output_db", 0.0, -24.0, 24.0]],
+		["spread_db", 6.0, 0.0, 24.0], ["seed", 1.0, 0.0, 9999.0], ["width", 0.5, 0.0, 1.0], ["output_db", 0.0, -24.0, 24.0],
+		["wide_hz", 1000.0, 0.0, 20000.0]],
 	"waveshaper": [["curve", 0.0, 0.0, 5.0], ["drive_db", 6.0, -24.0, 48.0], ["bias", 0.0, -1.0, 1.0], ["pre_hp_hz", 0.0, 0.0, 2000.0], ["post_lp_hz", 0.0, 0.0, 20000.0], ["output_db", 0.0, -48.0, 24.0]],
 	"midside": [["mid_db", 0.0, -48.0, 24.0], ["side_db", 0.0, -48.0, 24.0], ["side_hp_hz", 0.0, 0.0, 2000.0], ["mid_pan", 0.0, -1.0, 1.0]],
 	"ensemble": [["slow_hz", 0.6, 0.01, 10.0], ["slow_depth", 0.5, 0.0, 1.0], ["fast_hz", 6.0, 0.5, 20.0], ["fast_depth", 0.2, 0.0, 1.0],
@@ -991,7 +992,7 @@ class Effect:
 
 	# Body (ak::Fx::setup_body): modes band-passes (0 dB peaks, constant Q) spread evenly in Hz from
 	# low_hz to high_hz, each moved up to 0.4 of the spacing, its gain up to +-spread_db and its sign
-	# a fixed hash of (mode, seed); the right channel's signs differ on a width/2 share of them. Each
+	# a fixed hash of (mode, seed); the right channel's signs differ on a width/2 share of those above wide_hz. Each
 	# side is scaled to unit mean power over low_hz..high_hz (256 log-spaced points), then output_db.
 	# xb: per mode b0, a1, a2, left gain, right gain, s1, s2 (transposed direct form II).
 	static func _bhash(k: int, salt: float) -> float:
@@ -1019,7 +1020,7 @@ class Effect:
 			var g := pow(10.0, xk[4] * (2.0 * _bhash(k, 2.7) - 1.0) / 20.0)
 			var s := 1.0 if _bhash(k, 4.1) < 0.5 else -1.0
 			gl[i] = g * s
-			gr[i] = g * s * (-1.0 if _bhash(k, 5.9) < 0.5 * xk[6] else 1.0)
+			gr[i] = g * s * (-1.0 if f >= xk[8] and _bhash(k, 5.9) < 0.5 * xk[6] else 1.0)
 			var w0 := TAU * f / sr
 			var alpha := sin(w0) / (2.0 * xk[3])
 			var a0 := 1.0 + alpha

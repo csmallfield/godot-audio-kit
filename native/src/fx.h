@@ -51,7 +51,7 @@ struct Fx {
 		static const XKey EX[] = { { "freq_hz", 3000.0, 500.0, 16000.0 }, { "drive", 0.5, 0.0, 1.0 } };
 		static const XKey BD[] = { { "low_hz", 600.0, 50.0, 10000.0 }, { "high_hz", 5500.0, 100.0, 20000.0 }, { "modes", 64.0, 1.0, 96.0 },
 			{ "q", 25.0, 1.0, 200.0 }, { "spread_db", 6.0, 0.0, 24.0 }, { "seed", 1.0, 0.0, 9999.0 }, { "width", 0.5, 0.0, 1.0 },
-			{ "output_db", 0.0, -24.0, 24.0 } };
+			{ "output_db", 0.0, -24.0, 24.0 }, { "wide_hz", 1000.0, 0.0, 20000.0 } };
 		static const XKey WS[] = { { "curve", 0.0, 0.0, 5.0 }, { "drive_db", 6.0, -24.0, 48.0 }, { "bias", 0.0, -1.0, 1.0 },
 			{ "pre_hp_hz", 0.0, 0.0, 2000.0 }, { "post_lp_hz", 0.0, 0.0, 20000.0 }, { "output_db", 0.0, -48.0, 24.0 } };
 		static const XKey MS[] = { { "mid_db", 0.0, -48.0, 24.0 }, { "side_db", 0.0, -48.0, 24.0 }, { "side_hp_hz", 0.0, 0.0, 2000.0 },
@@ -80,7 +80,7 @@ struct Fx {
 			{ "d", -1.0, -1.0, 1.0 }, { "e", -1.0, -1.0, 1.0 }, { "f", -1.0, -1.0, 1.0 } };
 		switch (t) {
 			case AIRWINDOWS: n = 7; return AW;
-			case BODY: n = 8; return BD;
+			case BODY: n = 9; return BD;
 			case GRANULAR: n = 9; return GR;
 			case ENSEMBLE: n = 7; return EN;
 			case COMBULATOR: n = 10; return CB;
@@ -1262,7 +1262,8 @@ struct Fx {
 
 	// Body: modes band-passes (0 dB peaks, constant Q) spread evenly in Hz from low_hz to high_hz,
 	// each moved up to 0.4 of the spacing, its gain up to +-spread_db and its sign a fixed hash of
-	// (mode, seed); the right channel's signs differ on a width/2 share of them. Each side is scaled
+	// (mode, seed); the right channel's signs differ on a width/2 share of those above wide_hz
+	// (two microphones hear the lows alike, and a mono sum keeps the fundamentals). Each side is scaled
 	// to unit mean power over low_hz..high_hz (256 log-spaced points), then output_db. A dense,
 	// irregular response (an instrument body's many modes): harmonics come out uneven, their phases
 	// scattered, and vibrato sweeping them through the peaks makes each one rise and fall on its own.
@@ -1288,7 +1289,7 @@ struct Fx {
 			const double g = std::pow(10.0, xk[4] * (2.0 * bhash(k, 2.7) - 1.0) / 20.0);
 			const double s = bhash(k, 4.1) < 0.5 ? 1.0 : -1.0;
 			gl[i] = g * s;
-			gr[i] = g * s * (bhash(k, 5.9) < 0.5 * xk[6] ? -1.0 : 1.0);
+			gr[i] = g * s * (f >= xk[8] && bhash(k, 5.9) < 0.5 * xk[6] ? -1.0 : 1.0);
 			const double w0 = TAU * f / sr;
 			const double alpha = std::sin(w0) / (2.0 * xk[3]);
 			const double a0 = 1.0 + alpha;

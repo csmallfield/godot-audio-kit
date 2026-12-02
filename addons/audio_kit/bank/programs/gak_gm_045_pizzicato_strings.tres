@@ -159,7 +159,7 @@ mods = Array[Dictionary]([{
 polyphony = 12
 velocity_sens = 0.6
 key_levels = [[48, 4.7], [54, 1.7], [60, 0.0], [66, -0.8], [72, -1.0], [78, -1.2], [84, -1.8], [90, -3.0], [91, -3.4]]
-gain_db = 11.899999999999999
+gain_db = 11.9
 seed = 45
 effects = Array[Dictionary]([{
 &"high_hz": 7000.0,
