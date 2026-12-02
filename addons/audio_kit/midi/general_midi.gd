@@ -227,7 +227,7 @@ const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: 1.9, 5: -5.8, 6: -2
 	40: 0.9, 41: 1.6, 42: 3.9, 43: 1.6, 44: 1.4, 45: 12.0, 46: -2.4, 47: -8.4, 48: -0.3, 49: 2.7,
 	50: -7.4, 51: -5.1, 52: 3.0, 53: 8.0, 54: 4.4, 55: -5.9, 56: -5.4, 57: -8.8, 58: -5.8, 59: -8.1,
 	60: -1.3, 61: -6.6, 62: -0.9, 63: -6.2, 64: -8.3, 65: -3.9, 66: -5.6, 67: -11.1, 68: -9.1, 69: -4.8,
-	70: -1.8, 71: -14.1, 72: -4.1, 73: -2.1, 74: -4.1, 75: -5.7, 76: -3.0, 77: -6.0, 78: -4.2, 79: -1.9,
+	70: -1.8, 71: -14.1, 72: 4.2, 73: -0.5, 74: -4.4, 75: -6.9, 76: -4.1, 77: 1.6, 78: -4.4, 79: -5.5,
 	80: -7.0, 81: -0.9, 82: -2.7, 83: -5.6, 84: -8.5, 85: 11.2, 86: -4.3, 87: -3.8, 88: -3.2, 89: -2.8,
 	90: -2.2, 91: 14.8, 92: -5.2, 93: -1.5, 94: 5.2, 95: 0.5, 96: -7.0, 97: -7.4, 98: -4.8, 99: 3.2,
 	100: -0.8, 101: 10.1, 102: 0.8, 103: -0.6, 104: -3.4, 105: -1.5, 106: -2.8, 107: -2.2, 108: -3.6,
@@ -249,7 +249,7 @@ const BALANCE_DB := {0: -0.8, 2: 1.2, 3: 2.2, 4: 3.4, 5: -4.5, 6: -1.4, 7: 3.0, 
 	40: -7.3, 41: -5.2, 42: -9.5, 43: -9.3, 44: -6.7, 45: -0.1, 46: -1.6, 47: 1.7, 48: -4.5, 49: -6.3,
 	50: -0.1, 51: -2.9, 52: -4.6, 53: -4.1, 54: -2.4, 55: 2.1, 56: -2.8, 57: -2.7, 58: -3.9, 59: -1.6,
 	60: -4.4, 61: -2.2, 62: -6.4, 63: -7.1, 64: -1.5, 65: -2.2, 66: 0.2, 67: 5.8, 68: 1.6, 69: -0.2,
-	70: -2.3, 71: -0.1, 72: -5.4, 73: -6.9, 74: -5.4, 75: -3.3, 76: -5.6, 77: -2.9, 78: -5.5, 79: -6.5,
+	70: -2.3, 71: -0.1, 72: -0.2, 73: 1.7, 74: -7.5, 75: -5.6, 76: -3.7, 77: 0.2, 78: -4.4, 79: -5.3,
 	80: -6.7, 81: -5.2, 82: -3.9, 83: -6.2, 84: -4.5, 85: -8.7, 86: -1.7, 87: -2.9, 88: -5.0, 89: -4.3,
 	90: -6.1, 91: -8.5, 92: 0.4, 93: -5.2, 94: -6.6, 95: -6.5, 96: -3.0, 97: -4.1, 98: -6.0, 99: -7.0,
 	100: -4.6, 101: -7.3, 102: -5.6, 103: -4.4, 104: -0.7, 105: 3.0, 106: 1.1, 107: 0.9, 108: -7.4,
@@ -2791,54 +2791,85 @@ static func _reeds(program: int) -> AKPatch:
 	return null
 
 
-## Pipe model (72-79): an edge tone (a sine, a little triangle for the odd harmonics, an octave
-## overblown harder with velocity) around the filters, breath noise pitched by a comb tuned to the
-## note (the air column ringing), a chiff at each note (a noise puff and a high blip), an amplitude
-## and pitch vibrato delayed and deepened by the mod wheel, a scoop where the player bends in.
-static func _flute(o: Dictionary) -> AKPatch:
-	var semis := float(o.get("semis", 0.0))
-	var p := _new([{shape = "sine", level = 0.55, semitones = semis, filter = "none"},
-		{shape = "triangle", level = float(o.get("tri", 0.1)), semitones = semis, filter = "none"},
-		{shape = "sine", level = float(o.get("oct", 0.08)), semitones = semis + 12.0, filter = "none", velocity_sens = 1.0},
-		{shape = "noise", color = "pink", level = float(o.get("breath", 0.05)) * 0.5},
-		{shape = "noise", level = float(o.get("chiff", 0.15)), level_env = 3, velocity_sens = 0.8},
-		{shape = "sine", level = float(o.get("chiff", 0.15)) * 0.3, semitones = semis + 19.0, level_env = 3, filter = "none", drift = 0.0}],
-		{type = "lowpass", cutoff_hz = float(o.get("cutoff", 4000.0)), q = 0.7},
-		{attack_s = float(o.get("attack", 0.05)), decay_s = 0.3, sustain = 0.9, release_s = float(o.get("release", 0.12))})
-	# The comb lifts a steady input by up to 1 / (1 - feedback) at the harmonics: breath levels are low.
-	p.comb = {semitones = semis, feedback = float(o.get("comb", 0.85)), damp_hz = 2500.0, damp_track = 1.0}
-	p.env3 = {attack_s = 0.0, decay_s = float(o.get("chiff_s", 0.035)), sustain = 0.0, release_s = 0.03, curve = "exp"}
-	p.mods = [{source = "key", dest = "cutoff", amount = 0.7}, {source = "velocity", dest = "cutoff", amount = 0.8},
-		{source = "aftertouch", dest = "osc3.level", amount = 0.1}]
-	var scoop := float(o.get("scoop", 0.0))
-	if scoop != 0.0:
-		p.env2 = {attack_s = 0.0, decay_s = float(o.get("scoop_s", 0.05)), sustain = 0.0, release_s = 0.05, curve = "exp"}
-		p.mods.append({source = "env2", dest = "pitch", amount = scoop})
-	_vibrato(p, float(o.get("vib_hz", 5.0)), float(o.get("vib", 0.08)) * 0.5, float(o.get("vib_delay", 0.4)), 0.25)
-	p.mods.append({source = "lfo1", dest = "amp", amount = float(o.get("vib", 0.08))})
-	p.mods.append({source = "lfo1", via = "mod_wheel", dest = "amp", amount = 0.12})
-	if o.has("flutter"):
-		# Muraiki: breath bursts, the air roughening at random.
-		p.lfo2 = {shape = "smooth", rate_hz = 6.0}
-		p.mods.append({source = "lfo2", dest = "osc4.level", amount = float(o.flutter)})
+## Pipes (72-79): air blown across an edge, measured on VSCO-2's flute and piccolo, VCSL's alto recorder and ocarina,
+## a pan flute from OpenGameArt, a shakuhachi and whistling from Wikimedia Commons (free recordings, measured only; the
+## blown bottle, a hollow body of air as the ocarina is, has none).
+## The tone: soft, almost a sine; blown hard a low flute's 2nd and 3rd harmonics pass its fundamental, so a pulse through
+## a steep low-pass that velocity opens (recorder and pan flute, closed or nearly: a square, odd harmonics).
+## The breath comes first and stays: its own layer past the tone's filter, leading the tone, which speaks out of it
+## (`tone_s`; the pan flute after 60-100 ms of air), often jumping an octave up for 10-20 ms before it settles (`jump`, more or less
+## of it every note), the pitch arriving from below or above (`bend`). Each note its own start; the breath moves the level.
+static func _pipe(o: Dictionary) -> AKPatch:
+	var p := _new([{shape = "pulse", width = float(o.get("width", 0.05)), level = 1.0, level_env = 2, drift = 0.0, filter = "1"},
+			{shape = "sine", semitones = float(o.get("jump_st", 12.0)), level = float(o.get("jump", 0.1)), level_env = 3, drift = 0.0, filter = "2"},
+			{shape = "noise", color = String(o.get("breath_color", "pink")), level = float(o.get("breath", 0.02)), level_env = 6, velocity_sens = 0.5, filter = "2"},
+			{shape = "noise", color = "white", level = float(o.get("chiff", 0.05)), level_env = 4, velocity_sens = 0.7, filter = "2"},
+			{shape = "sine", level = float(o.get("core", 0.0)), level_env = 2, drift = 0.0, filter = "none",   # the fundamental itself, which the low-pass would lose up the range
+				key_scaling = {break_key = 76, left_db_oct = -12.0, right_db_oct = 0.0, left_curve = "lin", right_curve = "lin"}}],
+		{type = "lowpass", cutoff_hz = float(o.cutoff), q = float(o.get("q", 0.7)), slope_db = 24.0},
+		{stages = [{time_s = 0.006, level = 1.0}], start = 0.0, sustain = 0, release_s = float(o.get("release", 0.07))})
+	p.filter2 = {type = "highpass", cutoff_hz = float(o.get("breath_hp", 300.0)), q = 0.6}
+	p.filter_routing = "parallel"
+	p.pre_filter = {highpass_hz = 90.0}   # the pulse's offset, which the low-pass would let through
+	var tone := float(o.get("tone_s", 0.03))
+	var soft := float(o.get("soft_slow", 0.8))
+	p.env2 = {stages = [{time_s = float(o.get("lead_s", 0.005)), level = 0.02}, {time_s = tone, level = float(o.get("speak", 0.85)), curve = "power", amount = float(o.get("rise", 1.0))}, {time_s = float(o.get("grow_s", 0.12)), level = 1.0}],
+		start = 0.0, sustain = 2, release_s = float(o.get("release", 0.07)), time_velocity = soft}
+	p.env3 = {stages = [{time_s = float(o.get("lead_s", 0.005)) * 0.5, level = 0.1}, {time_s = tone * 0.5, level = 1.0}, {time_s = float(o.get("jump_s", 0.03)), level = 0.0}], start = 0.0, sustain = -1, time_velocity = soft}
+	p.envelopes = [{stages = [{time_s = tone * 0.8, level = 1.0, curve = "power", amount = 1.5}, {time_s = float(o.get("chiff_s", 0.1)), level = 0.0, curve = "power", amount = -1.0}], start = 0.0, sustain = -1, time_velocity = soft},
+		{stages = [{time_s = float(o.get("bend_s", 0.04)), level = 0.0, curve = "power", amount = -1.5}], start = 1.0, sustain = 0, release_s = 0.05},
+		# the breath: it swells in with the tone (any faster is a hard puff), then sinks slowly under it (left at its level it is a layer of static)
+		{stages = [{time_s = tone + 0.01, level = 1.0, curve = "power", amount = 1.5}, {time_s = float(o.get("breath_s", 0.35)), level = float(o.get("breath_hold", 0.12)), curve = "power", amount = -1.5}],
+			start = 0.0, sustain = 1, release_s = float(o.get("release", 0.07)), time_velocity = soft}]
+	var bend := float(o.get("bend", 0.1))
+	var vary := float(o.get("vary", 0.7))
+	p.lfo1 = {shape = "sine", rate_hz = float(o.get("vib_hz", 5.4)), delay_s = float(o.get("vib_delay", 0.45))}
+	p.lfo2 = {shape = "smooth", rate_hz = 0.9}
+	p.lfos = [{shape = "smooth", rate_hz = 1.2}, {shape = "smooth", rate_hz = 0.8}, {shape = "smooth", rate_hz = 11.0}, {shape = "random", rate_hz = 400.0},
+		{shape = "random", rate_hz = 0.02}, {shape = "random", rate_hz = 0.02}]
+	var vib := float(o.get("vib", 0.0))
+	var bm := float(o.get("breath_move", 1.0))
+	p.mods = [{source = "velocity", dest = "cutoff", amount = float(o.get("vel_cut", 1.5))}, {source = "key", dest = "cutoff", amount = float(o.get("key_cut", 0.5))}, {source = "aftertouch", dest = "cutoff", amount = 0.8},
+		{source = "random", dest = "env2.time", amount = vary}, {source = "random", dest = "env3.time", amount = vary},
+		# no two notes jump, chiff or bend alike (lfo7, lfo8: a random value a note)
+		{source = "lfo7", dest = "osc2.level", amount = float(o.get("jump", 0.1)) * 0.95}, {source = "lfo8", dest = "osc4.level", amount = float(o.get("chiff", 0.05)) * 0.7}, {source = "lfo8", dest = "osc3.level", amount = float(o.get("breath", 0.02)) * 0.35},
+		{source = "env5", dest = "pitch", amount = -bend}, {source = "env5", via = "lfo7", dest = "pitch", amount = float(o.get("bend_vary", 0.15))},
+		# the breath: level, tone and air together
+		{source = "lfo2", dest = "amp", amount = 0.07 * bm}, {source = "lfo2", dest = "cutoff", amount = 0.14 * bm}, {source = "lfo5", dest = "osc3.level", amount = float(o.get("breath", 0.02)) * float(o.get("flutter", 0.3))},
+		{source = "lfo6", dest = "pitch", amount = float(o.get("rough", 0.04))}, {source = "lfo5", dest = "pitch", amount = float(o.get("wander", 0.01))},
+		{source = "lfo3", dest = "lfo1.rate", amount = 0.15}, {source = "lfo1", via = "mod_wheel", dest = "pitch", amount = 0.1}, {source = "lfo1", via = "mod_wheel", dest = "amp", amount = 0.12},
+		{source = "lfo1", via = "mod_wheel", dest = "cutoff", amount = 0.15}, {source = "mod_wheel", dest = "osc3.level", amount = float(o.get("breath", 0.02)) * 0.2}]
+	if vib > 0.0:
+		# A pipe's vibrato is the breath's: more level and tone than pitch.
+		p.mods.append_array([{source = "lfo1", dest = "pitch", amount = vib}, {source = "lfo1", via = "lfo4", dest = "pitch", amount = vib * 0.5},
+			{source = "lfo1", dest = "amp", amount = float(o.get("vib_amp", 0.1))}, {source = "lfo1", via = "lfo4", dest = "amp", amount = float(o.get("vib_amp", 0.1)) * 0.5}, {source = "lfo1", dest = "cutoff", amount = float(o.get("vib_amp", 0.1)) * 1.5}])
 	p.drift = {cents = 2.0, rate_hz = 0.4}
+	p.slop = {pitch_cents = float(o.get("pitch_slop", 3.0)), env_time = 0.12, level_db = 0.7, cutoff_octaves = 0.06}
 	p.velocity_sens = 0.5
 	p.polyphony = 8
-	p.effects = [{type = "eq", low_db = -1.0, low_hz = 150.0, high_db = float(o.get("air", 0.0)), high_hz = 7000.0}, _rev(float(o.get("room", 0.2)), 0.75, 15.0)]
+	p.key_levels = o.get("kl", [])
+	var fx: Array[Dictionary] = []
+	if o.has("top_hz"):
+		fx.append({type = "filter", mode = "lowpass", cutoff_hz = float(o.top_hz), slope_db = 12.0})
+	for e: Dictionary in o.get("eqs", []):
+		fx.append(e)
+	fx.append({type = "chorus", rate_hz = 0.11, depth_ms = 5.0, delay_ms = 6.0, voices = 2, spread = 0.5, mix = float(o.get("move", 0.12))})
+	fx.append(_rev(float(o.get("room", 0.2)), 0.75, 15.0))
+	p.effects = fx
 	p.category = "woodwind"
 	return p
 
 
 static func _pipes(program: int) -> AKPatch:
 	match program:
-		72: return _flute({semis = 12.0, tri = 0.15, oct = 0.05, breath = 0.04, chiff = 0.22, vib = 0.08, vib_hz = 5.4, cutoff = 7000.0, air = 1.5})
-		73: return _flute({tri = 0.12, oct = 0.1, breath = 0.05, chiff = 0.15, vib = 0.1})
-		74: return _flute({tri = 0.22, oct = 0.15, breath = 0.03, chiff = 0.35, chiff_s = 0.025, vib = 0.0, attack = 0.03})
-		75: return _flute({tri = 0.04, oct = 0.04, breath = 0.13, comb = 0.95, chiff = 0.4, chiff_s = 0.05, vib = 0.06, attack = 0.03, scoop = 0.3, scoop_s = 0.08, room = 0.25})
-		76: return _flute({tri = 0.0, oct = 0.0, breath = 0.16, comb = -0.95, chiff = 0.1, vib = 0.0, attack = 0.12, cutoff = 1500.0, release = 0.2, room = 0.18})
-		77: return _flute({tri = 0.08, oct = 0.06, breath = 0.14, chiff = 0.3, chiff_s = 0.05, vib = 0.12, vib_hz = 4.5, vib_delay = 0.6, scoop = -1.0, scoop_s = 0.2, flutter = 0.08, room = 0.28})
-		78: return _flute({semis = 12.0, tri = 0.2, oct = 0.08, breath = 0.03, chiff = 0.2, vib = 0.05, vib_hz = 6.0, scoop = -0.5, scoop_s = 0.03, cutoff = 6000.0})
-		79: return _flute({tri = 0.0, oct = 0.02, breath = 0.04, chiff = 0.08, vib = 0.06, cutoff = 2500.0, attack = 0.06, room = 0.22})
+		72: return _pipe({kl = [[72, -2.0], [78, -0.8], [84, 0.2], [90, 1.4], [96, 2.9], [102, 5.1], [108, 8.2]], cutoff = 300.0, vel_cut = 0.7, key_cut = 0.75, tone_s = 0.02, jump = 0.015, breath = 0.0063, breath_hp = 800.0, chiff = 0.011, bend = 0.25, bend_s = 0.03, vib = 0.04, vib_amp = 0.12, vib_hz = 5.6, room = 0.2, top_hz = 9000.0, core = 0.08, breath_hold = 0.14})
+		73: return _pipe({kl = [[58, -2.2], [64, -2.4], [70, -1.0], [76, 1.4], [82, 4.5], [88, 7.7], [94, 10.7], [98, 12.2]], cutoff = 270.0, vel_cut = 1.9, key_cut = 0.3, tone_s = 0.03, jump = 0.04, breath = 0.0115, breath_hp = 500.0, chiff = 0.0145, bend = 0.0, vib = 0.05, vib_amp = 0.1, top_hz = 6000.0, core = 0.12, chiff_s = 0.182, breath_hold = 0.15})
+		74: return _pipe({kl = [[60, -2.5], [66, -1.1], [72, 0.2], [78, 1.2], [84, 1.9], [90, 2.2], [96, 2.2]], width = 0.47, cutoff = 420.0, vel_cut = 0.4, key_cut = 0.9, tone_s = 0.016, jump = 0.1, jump_s = 0.02, breath = 0.0108, breath_hp = 500.0, chiff = 0.0147, chiff_s = 0.052, bend = 0.0, bend_vary = 0.3, wander = 0.02, top_hz = 7000.0, bend_s = 0.06, breath_hold = 0.2857})
+		75: return _pipe({kl = [[50, -1.7], [56, -1.2], [62, -0.8], [68, -0.5], [74, -0.3], [75, 2.2], [76, -0.3], [80, -0.1], [86, -0.2], [90, -0.4]], width = 0.49, cutoff = 520.0, vel_cut = 0.8, key_cut = 0.8, tone_s = 0.035, lead_s = 0.014, jump = 0.0, jump_st = 19.0, breath = 0.048, breath_color = "white", breath_hp = 900.0, chiff = 0.0158, chiff_s = 0.234, bend = 0.15, rough = 0.1, flutter = 0.5, release = 0.05, vib = 0.04, vib_amp = 0.06, room = 0.25, top_hz = 7500.0, soft_slow = 1.7, vary = 0.5, breath_hold = 0.17})
+		76: return _pipe({kl = [[40, 0.8], [46, 0.6], [52, 0.3], [58, 0.1], [64, -0.2], [70, -0.4], [76, -0.7], [82, -1.1], [84, -1.2]], width = 0.5, cutoff = 250.0, vel_cut = 0.2, key_cut = 1.0, tone_s = 0.035, lead_s = 0.01, jump = 0.0, breath = 0.021, breath_hp = 200.0, chiff = 0.0084, chiff_s = 0.26, bend = 0.35, bend_s = 0.08, rough = 0.08, flutter = 0.5, release = 0.12, room = 0.18, top_hz = 5000.0, soft_slow = 1.5, vary = 0.5, breath_hold = 0.1667})
+		77: return _pipe({kl = [[54, -2.4], [60, -2.0], [66, -0.9], [72, 1.1], [78, 3.8], [84, 7.5], [90, 12.2], [91, 13.1], [92, 11.2]], cutoff = 270.0, vel_cut = 1.5, key_cut = 0.3, tone_s = 0.04, lead_s = 0.01, jump = 0.05, breath = 0.0084, breath_hp = 700.0, chiff = 0.0101, chiff_s = 0.156, bend = 0.5, bend_s = 0.14, bend_vary = 0.5, rough = 0.1, flutter = 0.5, vib = 0.13, vib_amp = 0.1, vib_hz = 5.6, vib_delay = 0.8, room = 0.28, top_hz = 8000.0, core = 0.1, breath_hold = 0.1667})
+		78: return _pipe({kl = [[64, -1.7], [70, -1.0], [76, -0.8], [82, -1.1], [88, -1.5], [94, -2.0], [100, -2.3], [104, -2.2]], width = 0.5, cutoff = 300.0, vel_cut = 0.0, key_cut = 1.0, tone_s = 0.022, jump = 0.0, breath = 0.0147, breath_hp = 900.0, chiff = 0.0126, bend = 0.2, bend_s = 0.05, bend_vary = 0.9, wander = 0.04, vib = 0.06, vib_amp = 0.15, vib_hz = 6.2, vib_delay = 0.3, top_hz = 9000.0, breath_hold = 0.2143})
+		79: return _pipe({kl = [[60, -1.0], [66, -0.3], [72, 0.0], [78, 0.0], [84, -0.3], [90, -0.8], [96, -1.5]], width = 0.49, cutoff = 330.0, vel_cut = 0.1, key_cut = 1.0, tone_s = 0.02, jump = 0.0, breath = 0.0088, breath_hp = 400.0, chiff = 0.0084, chiff_s = 0.052, bend = 0.45, bend_s = 0.055, wander = 0.03, vib = 0.05, vib_amp = 0.07, room = 0.22, rough = 0.09, breath_hold = 0.2857})
 	return null
 
 

@@ -80,7 +80,7 @@ The reader handles formats 0, 1 and 2, running status, note-on with velocity 0 a
 | 52–55 | Voices: choir aahs and voice oohs (tenor and soprano formants crossfading up the keyboard; the mod wheel moves the vowel), a robotic synth voice, an orchestra hit |
 | 56–60 | Solo brass: trumpet, trombone, tuba, muted trumpet (a harmon mute's formants; the mod wheel is a wah), French horn: a blat at the attack, a scoop, a bell resonance; the mod wheel blows brighter |
 | 64–71 | Reeds: four saxes (the mod wheel growls), oboe, English horn, bassoon (double-reed formants), clarinet (odd harmonics, straight until the mod wheel adds vibrato) |
-| 72–79 | Pipes: piccolo, flute, recorder, pan flute, blown bottle, shakuhachi, whistle, ocarina: an edge tone, breath pitched by a note-tuned comb, a chiff; the mod wheel deepens the vibrato |
+| 72–79 | Pipes: piccolo, flute, recorder, pan flute, blown bottle, shakuhachi, whistle, ocarina: a breath that comes before the tone and stays under it, a tone that gains harmonics as it is blown harder, every note starting its own way; the mod wheel deepens the vibrato |
 | 4–5 | Electric pianos: a Rhodes-like FM tine piano with bark, drive and suitcase autopan; a bright DX-style one with a bell partial and chorus |
 | 16–19 | Organs: drawbar (888000000, slow rotary), percussive (fading 2 2/3' percussion), rock (fast rotary, tube drive), church (pipe ranks, chiff, cathedral hall). The mod wheel switches the rotor speed |
 | 20–23 | Free reeds: reed organ, musette accordion (three detuned reeds), harmonica (scoop, vibrato; the mod wheel is a hand wah), tango accordion (bandoneon). The mod wheel is the bellows (brighter) |

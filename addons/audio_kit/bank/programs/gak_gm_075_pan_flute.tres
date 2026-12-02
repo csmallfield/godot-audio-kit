@@ -7,121 +7,307 @@ resource_name = "gak_gm_075_pan_flute"
 script = ExtResource("1_qmchm")
 category = "woodwind"
 oscillators = Array[Dictionary]([{
-&"filter": "none",
-&"level": 0.55,
-&"semitones": 0.0,
-&"shape": "sine"
-}, {
-&"filter": "none",
-&"level": 0.04,
-&"semitones": 0.0,
-&"shape": "triangle"
-}, {
-&"filter": "none",
-&"level": 0.04,
-&"semitones": 12.0,
-&"shape": "sine",
-&"velocity_sens": 1.0
-}, {
-&"color": "pink",
-&"level": 0.065,
-&"shape": "noise"
-}, {
-&"level": 0.4,
-&"level_env": 3,
-&"shape": "noise",
-&"velocity_sens": 0.8
+&"drift": 0.0,
+&"filter": "1",
+&"level": 1.0,
+&"level_env": 2,
+&"shape": "pulse",
+&"width": 0.49
 }, {
 &"drift": 0.0,
-&"filter": "none",
-&"level": 0.12,
+&"filter": "2",
+&"level": 0.0,
 &"level_env": 3,
 &"semitones": 19.0,
 &"shape": "sine"
+}, {
+&"color": "white",
+&"filter": "2",
+&"level": 0.048,
+&"level_env": 6,
+&"shape": "noise",
+&"velocity_sens": 0.5
+}, {
+&"color": "white",
+&"filter": "2",
+&"level": 0.0158,
+&"level_env": 4,
+&"shape": "noise",
+&"velocity_sens": 0.7
+}, {
+&"drift": 0.0,
+&"filter": "none",
+&"key_scaling": {
+&"break_key": 76,
+&"left_curve": "lin",
+&"left_db_oct": -12.0,
+&"right_curve": "lin",
+&"right_db_oct": 0.0
+},
+&"level": 0.0,
+&"level_env": 2,
+&"shape": "sine"
 }])
 filter = {
-&"cutoff_hz": 4000.0,
+&"cutoff_hz": 520.0,
 &"q": 0.7,
+&"slope_db": 24.0,
 &"type": "lowpass"
 }
 amp_env = {
-&"attack_s": 0.03,
-&"decay_s": 0.3,
-&"release_s": 0.12,
-&"sustain": 0.9
+&"release_s": 0.05,
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.006
+}],
+&"start": 0.0,
+&"sustain": 0
 }
 env2 = {
-&"attack_s": 0.0,
-&"curve": "exp",
-&"decay_s": 0.08,
 &"release_s": 0.05,
-&"sustain": 0.0
+&"stages": [{
+&"level": 0.02,
+&"time_s": 0.014
+}, {
+&"amount": 1.0,
+&"curve": "power",
+&"level": 0.85,
+&"time_s": 0.035
+}, {
+&"level": 1.0,
+&"time_s": 0.12
+}],
+&"start": 0.0,
+&"sustain": 2,
+&"time_velocity": 1.7
 }
 env3 = {
-&"attack_s": 0.0,
-&"curve": "exp",
-&"decay_s": 0.05,
-&"release_s": 0.03,
-&"sustain": 0.0
+&"stages": [{
+&"level": 0.1,
+&"time_s": 0.007
+}, {
+&"level": 1.0,
+&"time_s": 0.0175
+}, {
+&"level": 0.0,
+&"time_s": 0.03
+}],
+&"start": 0.0,
+&"sustain": -1,
+&"time_velocity": 1.7
 }
+envelopes = Array[Dictionary]([{
+&"stages": [{
+&"amount": 1.5,
+&"curve": "power",
+&"level": 1.0,
+&"time_s": 0.028000000000000004
+}, {
+&"amount": -1.0,
+&"curve": "power",
+&"level": 0.0,
+&"time_s": 0.234
+}],
+&"start": 0.0,
+&"sustain": -1,
+&"time_velocity": 1.7
+}, {
+&"release_s": 0.05,
+&"stages": [{
+&"amount": -1.5,
+&"curve": "power",
+&"level": 0.0,
+&"time_s": 0.04
+}],
+&"start": 1.0,
+&"sustain": 0
+}, {
+&"release_s": 0.05,
+&"stages": [{
+&"amount": 1.5,
+&"curve": "power",
+&"level": 1.0,
+&"time_s": 0.045000000000000005
+}, {
+&"amount": -1.5,
+&"curve": "power",
+&"level": 0.17,
+&"time_s": 0.35
+}],
+&"start": 0.0,
+&"sustain": 1,
+&"time_velocity": 1.7
+}])
 lfo1 = {
-&"delay_s": 0.4,
-&"rate_hz": 5.0,
+&"delay_s": 0.45,
+&"rate_hz": 5.4,
 &"shape": "sine"
 }
-comb = {
-&"damp_hz": 2500.0,
-&"damp_track": 1.0,
-&"feedback": 0.95,
-&"semitones": 0.0
+lfo2 = {
+&"rate_hz": 0.9,
+&"shape": "smooth"
+}
+lfos = Array[Dictionary]([{
+&"rate_hz": 1.2,
+&"shape": "smooth"
+}, {
+&"rate_hz": 0.8,
+&"shape": "smooth"
+}, {
+&"rate_hz": 11.0,
+&"shape": "smooth"
+}, {
+&"rate_hz": 400.0,
+&"shape": "random"
+}, {
+&"rate_hz": 0.02,
+&"shape": "random"
+}, {
+&"rate_hz": 0.02,
+&"shape": "random"
+}])
+pre_filter = {
+&"highpass_hz": 90.0
+}
+filter2 = {
+&"cutoff_hz": 900.0,
+&"q": 0.6,
+&"type": "highpass"
+}
+filter_routing = "parallel"
+slop = {
+&"cutoff_octaves": 0.06,
+&"env_time": 0.12,
+&"level_db": 0.7,
+&"pitch_cents": 3.0
 }
 drift = {
 &"cents": 2.0,
 &"rate_hz": 0.4
 }
 mods = Array[Dictionary]([{
-&"amount": 0.7,
+&"amount": 0.8,
+&"dest": "cutoff",
+&"source": "velocity"
+}, {
+&"amount": 0.8,
 &"dest": "cutoff",
 &"source": "key"
 }, {
 &"amount": 0.8,
 &"dest": "cutoff",
-&"source": "velocity"
-}, {
-&"amount": 0.1,
-&"dest": "osc3.level",
 &"source": "aftertouch"
 }, {
-&"amount": 0.3,
-&"dest": "pitch",
-&"source": "env2"
+&"amount": 0.5,
+&"dest": "env2.time",
+&"source": "random"
 }, {
-&"amount": 0.03,
-&"dest": "pitch",
-&"source": "lfo1"
+&"amount": 0.5,
+&"dest": "env3.time",
+&"source": "random"
 }, {
-&"amount": 0.25,
+&"amount": 0.0,
+&"dest": "osc2.level",
+&"source": "lfo7"
+}, {
+&"amount": 0.01106,
+&"dest": "osc4.level",
+&"source": "lfo8"
+}, {
+&"amount": 0.0168,
+&"dest": "osc3.level",
+&"source": "lfo8"
+}, {
+&"amount": -0.15,
+&"dest": "pitch",
+&"source": "env5"
+}, {
+&"amount": 0.15,
+&"dest": "pitch",
+&"source": "env5",
+&"via": "lfo7"
+}, {
+&"amount": 0.07,
+&"dest": "amp",
+&"source": "lfo2"
+}, {
+&"amount": 0.14,
+&"dest": "cutoff",
+&"source": "lfo2"
+}, {
+&"amount": 0.024,
+&"dest": "osc3.level",
+&"source": "lfo5"
+}, {
+&"amount": 0.1,
+&"dest": "pitch",
+&"source": "lfo6"
+}, {
+&"amount": 0.01,
+&"dest": "pitch",
+&"source": "lfo5"
+}, {
+&"amount": 0.15,
+&"dest": "lfo1.rate",
+&"source": "lfo3"
+}, {
+&"amount": 0.1,
 &"dest": "pitch",
 &"source": "lfo1",
 &"via": "mod_wheel"
-}, {
-&"amount": 0.06,
-&"dest": "amp",
-&"source": "lfo1"
 }, {
 &"amount": 0.12,
 &"dest": "amp",
 &"source": "lfo1",
 &"via": "mod_wheel"
+}, {
+&"amount": 0.15,
+&"dest": "cutoff",
+&"source": "lfo1",
+&"via": "mod_wheel"
+}, {
+&"amount": 0.009600000000000001,
+&"dest": "osc3.level",
+&"source": "mod_wheel"
+}, {
+&"amount": 0.04,
+&"dest": "pitch",
+&"source": "lfo1"
+}, {
+&"amount": 0.02,
+&"dest": "pitch",
+&"source": "lfo1",
+&"via": "lfo4"
+}, {
+&"amount": 0.06,
+&"dest": "amp",
+&"source": "lfo1"
+}, {
+&"amount": 0.03,
+&"dest": "amp",
+&"source": "lfo1",
+&"via": "lfo4"
+}, {
+&"amount": 0.09,
+&"dest": "cutoff",
+&"source": "lfo1"
 }])
-gain_db = -9.0
+key_levels = [[50, -1.7], [56, -1.2], [62, -0.8], [68, -0.5], [74, -0.3], [75, 2.2], [76, -0.3], [80, -0.1], [86, -0.2], [90, -0.4]]
+gain_db = -12.5
 seed = 75
 effects = Array[Dictionary]([{
-&"high_db": 0.0,
-&"high_hz": 7000.0,
-&"low_db": -1.0,
-&"low_hz": 150.0,
-&"type": "eq"
+&"cutoff_hz": 7500.0,
+&"mode": "lowpass",
+&"slope_db": 12.0,
+&"type": "filter"
+}, {
+&"delay_ms": 6.0,
+&"depth_ms": 5.0,
+&"mix": 0.12,
+&"rate_hz": 0.11,
+&"spread": 0.5,
+&"type": "chorus",
+&"voices": 2
 }, {
 &"damp": 0.5,
 &"low_cut_hz": 120.0,
