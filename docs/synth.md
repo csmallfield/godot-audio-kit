@@ -419,7 +419,7 @@ Settings that size a buffer (`window_ms`, `echo_ms`, `predelay_ms`, `spread_ms`)
 
 | Setting | What it does |
 | --- | --- |
-| `mode` | `poly`; `mono` (one voice, envelopes restart on each note); `legato` (one voice, envelopes carry on while notes overlap). In mono and legato, releasing the top note returns to the one still held |
+| `mode` | `poly`; `mono` (one voice, envelopes restart on each note: each rises from where it is, a stages envelope from no lower than its `start`, so a comb string's pluck burst fires again); `legato` (one voice, envelopes carry on while notes overlap). In mono and legato, releasing the top note returns to the one still held |
 | `polyphony` | 1–32 voices (default 8). A new note beyond that takes over the oldest releasing voice, else the oldest |
 | `glide_s` | Portamento time constant, 0–2 s (0, the default, jumps) |
 | `bend_range` | Semitones at full bend, 0–24 (default 2) |

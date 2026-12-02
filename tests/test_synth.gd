@@ -512,6 +512,34 @@ func test_mono_legato_and_glide() -> String:
 	return ""
 
 
+## A mono retrigger begins a stages envelope no lower than its `start`, as a note does: a comb
+## string's pluck burst (start 1, falling to 0) fires again on every mono note, so each note is
+## plucked (it used to rise from the burst's 0 to 0: one pluck, then the phrase faded out).
+func test_mono_retrigger_restarts_a_pluck() -> String:
+	var p := AKPatch.new()
+	p.oscillators = [{shape = "pulse", width = 0.2, level = 0.8, level_env = 3}]
+	p.filter = {type = "off"}
+	p.comb = {semitones = 0.0, feedback = 0.995, damp_hz = 4000.0}
+	p.env3 = {stages = [{time_s = 0.004, level = 0.0}], start = 1.0, sustain = -1}
+	p.amp_env = {attack_s = 0.0, decay_s = 1.0, sustain = 1.0, release_s = 0.05}
+	p.velocity_sens = 0.0
+	p.mode = "mono"
+	var notes := []
+	for k in 4:
+		notes.append({time_s = 0.5 * k, note = [40, 43, 45, 47][k], velocity = 0.8, length_s = 0.4})
+	var b := AKSynth.render_notes(p, notes, 2.0, SR)
+	var peaks: Array[float] = []
+	for k in 4:
+		var pk := 0.0
+		for i in range(int(0.5 * k * SR), int(0.5 * k * SR + 0.05 * SR)):
+			pk = maxf(pk, absf(b.l[i]))
+		peaks.append(pk)
+	for k in range(1, 4):
+		if peaks[k] < peaks[0] * 0.5:
+			return "mono note %d should be plucked again: peaks %s" % [k + 1, str(peaks)]
+	return _parity(p, notes, 2.0, "mono pluck")
+
+
 func test_bend_and_matrix_move_the_sound() -> String:
 	var p := AKPatch.new()
 	p.oscillators = [{shape = "sine", level = 1.0}]

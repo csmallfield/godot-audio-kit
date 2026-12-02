@@ -2721,6 +2721,10 @@ class _Voice:
 			pend[k] = 0
 			if pk == 1:
 				_note_scales(e, k, target, vel)
+				# A retrigger (or a key-up envelope's start) begins no lower than the envelope's
+				# `start`, as a note does: a pluck's burst (start 1, falling to 0) fires again on
+				# each mono or legato note; an envelope starting at 0 still rises from where it is.
+				level[k] = maxf(level[k], float(e.start) * lsc[k])
 				_stage_enter(core, e, k, 0)
 			else:
 				var sus := int(e.sustain)

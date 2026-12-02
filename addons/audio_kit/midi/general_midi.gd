@@ -223,7 +223,7 @@ static func _tom(hz: float, decay_s: float, floor := false) -> AKRecipe:
 const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: 1.9, 5: -5.8, 6: -2.1, 7: -7.5, 8: -5.7, 9: -14.2,
 	10: -7.9, 11: -8.5, 12: -10.5, 13: -7.6, 14: -18.7, 15: 2.7, 16: -3.4, 17: -4.2, 18: -10.8, 19: -14.3,
 	20: -14.0, 21: -11.5, 22: -14.6, 23: -15.1, 24: -0.2, 25: 7.4, 26: -0.8, 27: -1.7, 28: 3.5, 29: -11.1,
-	30: -5.3, 31: -3.1, 32: 1.4, 33: -0.8, 34: -2.1, 35: -0.2, 36: -4.2, 37: -4.4, 38: -5.2, 39: -12.3,
+	30: -5.3, 31: -3.1, 32: -0.2, 33: 0.0, 34: -3.2, 35: -4.0, 36: -3.5, 37: -5.4, 38: -5.2, 39: -12.3,
 	40: -4.4, 41: -4.5, 42: -2.1, 43: -1.6, 44: -9.6, 45: -0.6, 46: -2.5, 47: -9.0, 48: -6.0, 49: -3.7,
 	50: -7.4, 51: -5.1, 52: 9.9, 53: 8.3, 54: 4.4, 55: -6.8, 56: -5.5, 57: -6.4, 58: -4.7, 59: 10.0,
 	60: -5.9, 61: -9.0, 62: -0.9, 63: -6.2, 64: -2.1, 65: -2.6, 66: -1.9, 67: -4.4, 68: -3.1, 69: -3.7,
@@ -245,7 +245,7 @@ const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: 1.9, 5: -5.8, 6: -2
 const BALANCE_DB := {0: -0.8, 2: 1.2, 3: 2.2, 4: 3.4, 5: -4.5, 6: -1.4, 7: 3.0, 8: -6.4, 9: -3.2,
 	10: -2.0, 11: -1.8, 12: -2.6, 13: 0.6, 14: -0.7, 15: -1.5, 16: -8.3, 17: -7.5, 18: -8.6, 19: -7.4,
 	20: -6.5, 21: -5.8, 22: -8.8, 23: -8.1, 24: -2.0, 25: -2.0, 26: -2.2, 27: 0.4, 28: 2.0, 29: -4.0,
-	30: -2.9, 31: -4.1, 32: -3.8, 33: -0.4, 34: -0.3, 35: -2.0, 36: 2.1, 37: -3.7, 38: -1.9, 39: -0.3,
+	30: -2.9, 31: -4.1, 32: -4.2, 33: -4.9, 34: -0.7, 35: -6.1, 36: -0.3, 37: -3.3, 38: -1.9, 39: -0.3,
 	40: -4.7, 41: -5.3, 42: -8.2, 43: -7.5, 44: 0.2, 45: 3.2, 46: -2.2, 47: -2.6, 48: -2.4, 49: -3.9,
 	50: -0.1, 51: -2.9, 52: -2.3, 53: -8.0, 54: -2.4, 55: 1.5, 56: -7.2, 57: -6.3, 58: -8.9, 59: -14.2,
 	60: -4.9, 61: -2.4, 62: -6.4, 63: -7.1, 64: -0.7, 65: -2.0, 66: -2.0, 67: -1.2, 68: -3.0, 69: -2.7,
@@ -2059,36 +2059,116 @@ static func _guitar(program: int) -> AKPatch:
 	return null
 
 
-static func _bass(program: int) -> AKPatch:
-	var o: Dictionary
-	match program:
-		32:  # acoustic (upright): a finger's thump on gut, a woody body, a quick fall
-			o = {fb = 0.996, damp = 1100.0, wave = "triangle", periods = 1.2, noise = 0.03, pick = [900.0, 0.12], pick_body = 120.0, fret = 0.03,
-				cutoff = 2000.0, decay = 1.6, body = "upright", amp = "bass", sub = 0.15}
-		33:  # finger: round, a solid fundamental under the string
-			o = {fb = 0.998, damp = 1800.0, wave = "saw", periods = 1.1, noise = 0.03, pick = [1200.0, 0.08], pick_body = 100.0, fret = 0.02,
-				cutoff = 2500.0, decay = 4.0, sustain = 0.2, amp = "bass", sub = 0.25}
-		34:  # pick: brighter, a clack on each note, a grind of mid
-			o = {fb = 0.998, damp = 3800.0, wave = "saw", periods = 0.9, noise = 0.05, pick = [2600.0, 0.16], fret = 0.02,
-				cutoff = 4500.0, decay = 3.0, sustain = 0.2, amp = "bass", sub = 0.15}
-		35:  # fretless: a slide into each note (legato glides between them), singing, a little "mwah"
-			o = {fb = 0.9985, damp = 1500.0, wave = "saw", periods = 1.1, noise = 0.02, pick = [1000.0, 0.05], fret = 0.02,
-				cutoff = 2000.0, decay = 5.0, sustain = 0.3, amp = "bass", sub = 0.2, scoop = -0.6, legato = true}
-		36:  # slap 1: the thumb's slap: a bright, clanky string, a smiley EQ
-			o = {fb = 0.997, damp = 6000.0, wave = "saw", periods = 0.7, noise = 0.1, pick = [1800.0, 0.15], pick_body = 160.0, fret = 0.04,
-				cutoff = 7000.0, decay = 1.2, sustain = 0.25, amp = "slap", sub = 0.2, vel_bright = 1.4}
-		37:  # slap 2: popped: brighter and more metallic, the string snapping on the frets
-			o = {fb = 0.9975, damp = 8000.0, wave = "pulse", width = 0.2, periods = 0.7, noise = 0.12, pick = [3500.0, 0.18], pick_body = 200.0, fret = 0.05,
-				cutoff = 9000.0, decay = 1.0, sustain = 0.2, amp = "slap", sub = 0.15, vel_bright = 1.8}
-	o.category = "bass"
-	o.poly = 8
-	o.vel_sens = float(o.get("vel_sens", 0.55))
-	o.room = 0.0
-	o.damp_track = 0.4
-	var p := _string(o)
-	if program == 36 or program == 37:
-		p.effects.insert(0, {type = "exciter", freq_hz = 2500.0, drive = 0.5, mix = 0.3 if program == 36 else 0.45})
+## Electric bass on the guitar's string model (_eguitar), set up as MODO BASS sets its basses up:
+## a pluck (finger or pick) at a place on the string, the string's loss and stiffness, two
+## pickups at their places, and the amp. See _EBASS_FINGER.
+static func _ebass(c: Dictionary) -> AKPatch:
+	var p := _eguitar(c)
+	# The finger plucks a fixed distance from the bridge, so on a shorter (fretted) string it sits
+	# further along it: the pluck's missing partials move down the series up the neck.
+	if c.has("pluck_place_key"):
+		p.mods.append({source = "key", dest = "osc1.width", amount = float(c.pluck_place_key)})
+	if c.has("burst_key"):
+		# The fret rattle grows up the neck: env5's burst scaled by the key (octaves from C4, negative
+		# below), so the low E's attack is darker and settles sooner than the middle of the neck's.
+		p.mods.append({source = "env5", via = "key", dest = "comb.damp", amount = float(c.burst_key)})
+	if c.has("pulse_level"):
+		p.oscillators[0].level = float(c.pulse_level)
+	if c.has("rattle"):
+		# The string slapping the fingerboard: a short burst of noise that isn't the string's own
+		# period (it bypasses the loop).
+		p.oscillators.append(_layer(_rcp(&"click", {mode = "band", freq_hz = float(c.rattle_hz), q = 0.8, attack_s = 0.001, decay_s = float(c.rattle_s)}),
+			float(c.rattle), 0.0, {velocity_sens = 1.0}))
+	if c.get("fretless", false):
+		p.filter.q = float(c.pickup_q) * 1.6
+		p.env2 = {attack_s = 0.12, decay_s = 0.9, sustain = 0.25, release_s = 0.15}
+		p.mods.append({source = "env2", dest = "cutoff", amount = float(c.mwah)})
+		# Each note plucked again (mono: the envelopes restart, where legato carried them on and an
+		# overlapping phrase faded out on one pluck), sliding in from the last one.
+		p.mode = "mono"
+		p.glide_s = 0.04
+	p.category = "bass"
+	p.polyphony = 8
 	return p
+
+
+## The finger bass, measured on Project16's Rickenbacker 4001 (fingered, recorded direct; CC-BY-NC-SA,
+## measured only, see docs/plans/gm-v2.md). Measured, and how the string gets there: the fundamental
+## falls 2-5 dB/s and the 5th-10th partials 5-40 dB/s at any key, so the low notes ring 3-5 s (low
+## loss, `fb_key` making up for fewer passes a second down the neck; damping set by frequency more than
+## by note); each cycle one narrow, rounded bump and a flat stretch (a narrow pluck, no pluck notch,
+## rounded by the finger's flesh: a low-pass near 480 Hz at any key, the tone rolling off steeply
+## above about 300 Hz, 4 dB/oct on the low E to 18 at the top); a stiffness of B ~0.0001. Centroid
+## 300-550 Hz, the same at 50 ms as at 500 ms (no bright attack). The recording's low E has its fundamental 17-20 dB under
+## its 3rd-4th (a thin Rickenbacker); this keeps a fuller one, about 7 dB under.
+const _EBASS_FINGER := {stiffness = 0.00008, pick_width = 0.1, pluck_place_key = 0.02, pick_noise = 0.01, click_hz = 1500.0, click = 0.02, click_key_db = 3.0, burst_s = 0.05, burst_oct = -3.0,
+	pickup_mult = 3.4, pickup_comb = 0.0, pickup_mult_key = 0.4, periods = 1.3, pluck_key = 0.3, lift = 0.04, lift_hz = 900.0, pickup_hz = 480.0, pickup_q = 0.75, pickup_key = 0.1,
+	hp_hz = 10.0, fb = 0.9991, fb_key = 0.0028, damp_hz = 8000.0, damp_track = 0.5, vel_damp = 0.3, t60 = 30.0, t60_key = 1.0, release = 0.08, amp_vs = 0.5,
+	amp = "bass", room = 0.0, kl = [[28, 0.0], [60, 0.0]]}
+
+
+## The pick bass, measured on the same Rickenbacker picked: a narrower pluck nearer the bridge and the
+## pick's click, brighter at the attack (centroid 400-800 Hz at 50 ms, 300-500 by 500 ms), stiffer to
+## the ear (B 0.0001-0.0003 measured).
+const _EBASS_PICK := {stiffness = 0.0008, pick_width = 0.19, pluck_place_key = 0.025, pick_noise = 0.15, click_hz = 2800.0, click = 0.1, click_key_db = 3.0, burst_s = 0.05, burst_oct = 0.0,
+	pickup_mult = 3.4, pickup_comb = -0.35, pickup_mult_key = 0.4, periods = 0.6, pluck_key = 0.3, lift = 0.04, lift_hz = 900.0, pickup_hz = 1900.0, pickup_q = 0.8, pickup_key = 0.6,
+	hp_hz = 30.0, fb = 0.9991, fb_key = 0.0028, damp_hz = 8000.0, damp_track = 0.5, vel_damp = 0.6, t60 = 30.0, t60_key = 1.0, release = 0.08, amp_vs = 0.5,
+	amp = "bass", room = 0.0, kl = [[28, 0.0], [60, 0.0]]}
+
+
+## The slapped bass (thumb), measured on the Rickenbacker's first slap set: the thumb strikes the
+## string over the end of the neck and it slaps the frets, a bright rattle of 50-100 ms (centroid
+## 1-1.9 kHz at 50 ms in the middle of the neck, darker on the low E: env5 opening the loop's damping,
+## scaled by the key, `burst_key`) that settles to a darker note (400-800 Hz), shorter than a fingered
+## one, a scooped amp. Its brightness is harmonic with the phases scattered across each cycle, not one
+## spike a cycle: the pluck is mostly noise spread over two cycles inside the loop (`pulse_level`,
+## `pick_noise`), and the string is stiff enough to spread what spike there is within a cycle or two.
+const _EBASS_SLAP := {stiffness = 0.0015, pick_width = 0.12, pluck_place_key = 0.03, pick_noise = 0.4, burst_key = 1.0, pulse_level = 0.4, click_hz = 3500.0, click = 0.15, click_key_db = 3.0, burst_s = 0.1, burst_oct = 3.5,
+	pickup_mult = 3.4, pickup_comb = -0.35, pickup_mult_key = 0.4, periods = 2.0, pluck_key = 1.0, lift = 0.04, lift_hz = 900.0, pickup_hz = 3600.0, pickup_q = 0.8, pickup_key = 0.6,
+	hp_hz = 60.0, fb = 0.9986, fb_key = 0.0028, damp_hz = 6000.0, damp_track = 0.7, vel_damp = 1.0, t60 = 30.0, t60_key = 1.0, release = 0.08, amp_vs = 0.5,
+	amp = "slap", room = 0.0, kl = [[28, 0.0], [60, 0.0]]}
+
+
+## The popped bass, measured on the Rickenbacker's second slap set: the finger hooks the string and
+## pulls it away from the body, a big swing with a strong fundamental, snapping back onto the frets
+## (a longer, brighter rattle than the thumb's).
+const _EBASS_POP := {stiffness = 0.0015, pick_width = 0.15, pluck_place_key = 0.0, pick_noise = 0.4, burst_key = 1.0, pulse_level = 0.5, click_hz = 4500.0, click = 0.15, click_key_db = 3.0, burst_s = 0.1, burst_oct = 4.0,
+	pickup_mult = 3.4, pickup_comb = -0.35, pickup_mult_key = 0.4, periods = 2.0, pluck_key = 1.0, lift = 0.04, lift_hz = 900.0, pickup_hz = 4500.0, pickup_q = 0.8, pickup_key = 0.6,
+	hp_hz = 30.0, fb = 0.9986, fb_key = 0.0028, damp_hz = 6000.0, damp_track = 0.7, vel_damp = 1.0, t60 = 30.0, t60_key = 1.0, release = 0.08, amp_vs = 0.5,
+	amp = "slap", room = 0.0, kl = [[28, 0.0], [60, 0.0]]}
+
+
+## The fretless: the finger bass with no frets. The string stops on the fingertip against the
+## fingerboard's wood: it buzzes along the board as it rings, a swell of upper partials that comes
+## up after the pluck and slowly settles (the "mwah": env2 opening the pickups' low-pass, peakier),
+## and the note slides into the next one played legato.
+const _EBASS_FRETLESS := {stiffness = 0.00008, pick_width = 0.1, pluck_place_key = 0.02, pick_noise = 0.01, click_hz = 1500.0, click = 0.02, click_key_db = 3.0, burst_s = 0.05, burst_oct = -3.0,
+	pickup_mult = 3.4, pickup_comb = 0.0, pickup_mult_key = 0.4, periods = 1.3, pluck_key = 0.3, lift = 0.04, lift_hz = 900.0, pickup_hz = 480.0, pickup_q = 0.75, pickup_key = 0.1,
+	hp_hz = 10.0, fb = 0.9991, fb_key = 0.0028, damp_hz = 8000.0, damp_track = 0.5, vel_damp = 0.3, t60 = 30.0, t60_key = 1.0, release = 0.08, amp_vs = 0.5,
+	amp = "bass", room = 0.0, fretless = true, mwah = 1.2, kl = [[28, 0.0], [64, 0.0], [84, -5.0], [96, -8.0]]}
+
+
+## The upright (acoustic) bass, plucked, measured on Karoryfer's Meatbass (a 1958 double bass, CC0,
+## measured only): a fat fingertip well up the string (a wide pulse taken in for one full cycle at
+## every key, so the cycles come out round rather than a step and a ramp), heavy loss (a 20 dB fall
+## in 0.2-1.2 s, the upper partials gone in a few tenths), dark (centroid 130-280 Hz once settled), the
+## string's short slap on the fingerboard (`rattle`: noise outside the loop), heard through its body
+## and a microphone rather than pickups.
+const _UPRIGHT := {stiffness = 0.00008, pick_width = 0.4, pluck_place_key = 0.0, pick_noise = 0.12, rattle = 0.05, rattle_hz = 1800.0, rattle_s = 0.05, click_hz = 1400.0, click = 0.18, click_key_db = 3.0, burst_s = 0.05, burst_oct = 0.0,
+	pickup_mult = 3.4, pickup_comb = 0.0, pickup_mult_key = 0.4, periods = 1.0, pluck_key = 1.0, lift = 0.04, lift_hz = 900.0, pickup_hz = 700.0, pickup_q = 0.7, pickup_key = 0.3,
+	hp_hz = 30.0, fb = 0.9912, fb_key = 0.012, damp_hz = 2600.0, damp_track = 0.45, vel_damp = 0.3, t60 = 5.0, t60_key = 1.0, release = 0.08, amp_vs = 0.5,
+	body = "upright", amp = "", room = 0.0, kl = [[28, 0.0], [60, 0.0]]}
+
+
+static func _bass(program: int) -> AKPatch:
+	match program:
+		32: return _ebass(_UPRIGHT)
+		33: return _ebass(_EBASS_FINGER)
+		34: return _ebass(_EBASS_PICK)
+		35: return _ebass(_EBASS_FRETLESS)
+		36: return _ebass(_EBASS_SLAP)
+		37: return _ebass(_EBASS_POP)
+	return null
 
 
 ## Bowed string model (violin, viola, cello, contrabass): a saw (the bowed string's Helmholtz

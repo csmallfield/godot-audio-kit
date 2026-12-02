@@ -7,10 +7,8 @@
 script = ExtResource("1_8cvs5")
 voice = &"click"
 params = {
-&"body": 0.5,
-&"body_hz": 120.0,
 &"decay_s": 0.003,
-&"freq_hz": 900.0,
+&"freq_hz": 1400.0,
 &"mode": "band",
 &"q": 1.0
 }
@@ -21,9 +19,20 @@ voice = &"click"
 params = {
 &"attack_s": 0.004,
 &"decay_s": 0.018,
-&"freq_hz": 1400.0,
+&"freq_hz": 900.0,
 &"mode": "band",
 &"q": 4.0
+}
+
+[sub_resource type="Resource" id="Resource_oi00b"]
+script = ExtResource("1_8cvs5")
+voice = &"click"
+params = {
+&"attack_s": 0.001,
+&"decay_s": 0.05,
+&"freq_hz": 1800.0,
+&"mode": "band",
+&"q": 0.8
 }
 
 [resource]
@@ -34,23 +43,31 @@ oscillators = Array[Dictionary]([{
 &"drift": 0.0,
 &"level": 0.8,
 &"level_env": 3,
-&"shape": "triangle"
+&"shape": "pulse",
+&"width": 0.4
 }, {
-&"level": 0.03,
+&"level": 0.12,
 &"level_env": 3,
 &"shape": "noise"
 }, {
 &"drift": 0.0,
 &"filter": "none",
-&"level": 0.12,
+&"key_scaling": {
+&"break_key": 48,
+&"left_curve": "lin",
+&"left_db_oct": -3.0,
+&"right_curve": "lin",
+&"right_db_oct": 3.0
+},
+&"level": 0.18,
 &"sample": SubResource("Resource_q4vdd"),
 &"shape": "sample",
-&"track": 0.3,
-&"velocity_sens": 0.9
+&"track": 0.4,
+&"velocity_sens": 0.8
 }, {
 &"drift": 0.0,
 &"filter": "none",
-&"level": 0.03,
+&"level": 0.04,
 &"level_env": 4,
 &"sample": SubResource("Resource_udnep"),
 &"shape": "sample",
@@ -58,28 +75,39 @@ oscillators = Array[Dictionary]([{
 }, {
 &"drift": 0.0,
 &"filter": "none",
-&"level": 0.15,
-&"level_env": 5,
-&"shape": "sine"
+&"level": 0.05,
+&"sample": SubResource("Resource_oi00b"),
+&"shape": "sample",
+&"track": 0.0,
+&"velocity_sens": 1.0
 }])
 filter = {
-&"cutoff_hz": 2000.0,
-&"q": 0.6,
+&"cutoff_hz": 700.0,
+&"q": 0.7,
 &"type": "lowpass"
 }
 amp_env = {
-&"attack_s": 0.0,
-&"curve": "exp",
-&"decay_s": 1.6,
-&"release_s": 0.12,
-&"sustain": 0.0
+&"release_s": 0.08,
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.0
+}, {
+&"amount": -6.9,
+&"curve": "power",
+&"level": 0.001,
+&"time_s": 5.0
+}],
+&"sustain": 1,
+&"time_key": 1.0,
+&"time_key_center": 60,
+&"time_key_stages": [1]
 }
 env3 = {
 &"stages": [{
 &"amount": -1.5,
 &"curve": "power",
 &"level": 0.0,
-&"time_s": 0.004586629973626878
+&"time_s": 0.0038221916446890647
 }],
 &"start": 1.0,
 &"sustain": -1,
@@ -94,30 +122,61 @@ envelopes = Array[Dictionary]([{
 &"sustain": 0.0,
 &"trigger": "release"
 }, {
-&"attack_s": 0.0,
-&"curve": "exp",
-&"decay_s": 0.8,
-&"release_s": 0.1,
-&"sustain": 0.3
+&"release_s": 0.05,
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.0
+}, {
+&"amount": -2.0,
+&"curve": "power",
+&"level": 0.0,
+&"time_s": 0.05
+}],
+&"sustain": 1
 }])
 lfo1 = {
 &"delay_s": 0.0,
 &"rate_hz": 5.5,
 &"shape": "sine"
 }
+pre_filter = {
+&"highpass_hz": 30.0
+}
+filter2 = {
+&"comb_feedback": 0.0,
+&"cutoff_hz": 889.5419999999999,
+&"type": "comb"
+}
 comb = {
-&"damp_hz": 1100.0,
-&"damp_track": 0.4,
-&"feedback": 0.996,
+&"damp_hz": 2600.0,
+&"damp_track": 0.45,
+&"feedback": 0.9912,
 &"interp": "allpass",
-&"semitones": 0.0
+&"semitones": 0.0,
+&"stiffness": 8e-05
 }
 mods = Array[Dictionary]([{
-&"amount": 1.0,
+&"amount": 0.012,
+&"dest": "comb.feedback",
+&"source": "key"
+}, {
+&"amount": 0.0,
+&"dest": "comb.damp",
+&"source": "env5"
+}, {
+&"amount": 0.4,
+&"dest": "cutoff2",
+&"source": "key"
+}, {
+&"amount": 0.3,
 &"dest": "comb.damp",
 &"source": "velocity"
 }, {
 &"amount": 0.4,
+&"dest": "cutoff",
+&"source": "velocity"
+}, {
+&"amount": 0.3,
 &"dest": "cutoff",
 &"source": "key"
 }, {
@@ -125,13 +184,17 @@ mods = Array[Dictionary]([{
 &"dest": "pitch",
 &"source": "lfo1"
 }, {
-&"amount": 0.35,
+&"amount": 0.25,
 &"dest": "pitch",
 &"source": "lfo1",
 &"via": "mod_wheel"
+}, {
+&"amount": 0.0,
+&"dest": "osc1.width",
+&"source": "key"
 }])
-velocity_sens = 0.55
-gain_db = -2.4
+key_levels = [[28, 0.0], [60, 0.0]]
+gain_db = -4.4
 seed = 32
 effects = Array[Dictionary]([{
 &"freq1_hz": 70.0,
@@ -143,11 +206,4 @@ effects = Array[Dictionary]([{
 &"q2": 2.5,
 &"q3": 2.0,
 &"type": "resonator"
-}, {
-&"low_db": 2.0,
-&"low_hz": 90.0,
-&"mid_db": -2.0,
-&"mid_hz": 450.0,
-&"mid_q": 0.9,
-&"type": "eq"
 }])

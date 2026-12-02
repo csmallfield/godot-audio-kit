@@ -1842,6 +1842,9 @@ AK_NOINLINE double SynthVoice::stages_tick(const SynthEngine &e, int k) {
 		pend[k] = 0;
 		if (pk == 1) {
 			note_scales(en, k, target, vel);
+			// A retrigger (or a key-up envelope's start) begins no lower than the envelope's start,
+			// as a note does (see synth_core.gd).
+			level[k] = std::max(level[k], en.start * lsc[k]);
 			stage_enter(e, en, k, 0);
 		} else if (en.sustain >= 0) {
 			if (en.sustain + 1 < en.n) {

@@ -421,6 +421,44 @@ The attack stands 9-12 dB over the note at 50 ms from C4 up (the recording 15-19
 
 Key levels fitted flat for each; role phrases -16.3 LUFS. Demos: `out/gm_v2/guitars/` (and `guitars_before/`).
 
+## 5. Basses (32-39)
+
+Set up as IK Multimedia's MODO BASS sets its basses up (read from its reviews and launch material, not its manual: a modal string model with the player's pluck at a place on the string, two pickups at their places along it, string type, gauge and age, fret contact, and an amp), on the guitars' string model rather than a mode bank: GAK's `modal` oscillator stops at 32 partials (about 1.3 kHz on a low E), too dull for a pick or a slap.
+
+### References
+
+| Reference | What | Program |
+| --- | --- | --- |
+| Project16 Rickenbacker 4001 (sfzinstruments' conversion, CC-BY-NC-SA; measured only, `D:/12_library/gak/reference/bass/rickenbacker4001`) | fingered, picked and two slap sets (thumb, popped), recorded direct; 21 notes E1-D3 at three of five layers (its C and D files named an octave low) | 33, 34, 36, 37 (and 35) |
+| Karoryfer Meatbass (CC0, `.../bass/meatbass_pizz`) | a 1958 double bass, pizzicato, 14 notes A0-C4, four layers | 32 |
+| none found | a fretless | 35 |
+
+### The bass on the string model (`_ebass`)
+
+`_ebass(c)` is `_eguitar(c)` with two MODO ideas added: the pluck sits a fixed distance from the bridge, so on a shorter (fretted) string it is a larger share of it and its missing partials move down the series (`pluck_place_key`: the pulse widens with the key), and the pickups' notches move the same way (`pickup_mult_key` 0.4: within a string the notch frequency stays put, across the strings it rises). A finger's soft flesh is a smooth roll-off a few partials up (a low-pass that follows the key), where the bare pulse's spectrum rose again after each notch.
+
+| Finger (33), hard | E1 | A2 | E3 |
+| --- | --- | --- | --- |
+| Upper partials (5-10) decay, recording / old / now (dB/s) | 18 / 9 / 4 | 12 / 53 / 13 | 39 / 107 / 22 |
+| Centroid at 50 ms, recording / old / now (Hz) | 296 / 254 / 329 | 431 / 345 / 404 | 432 / 359 / 449 |
+| Centroid at 500 ms, recording / old / now (Hz) | 287 / 147 / 290 | 424 / 150 / 362 | 378 / 167 / 403 |
+
+The recording's low E has its fundamental 17-20 dB under its 3rd-4th (a thin Rickenbacker); ours keeps a fuller one, about 7 dB under. The recording rings 3-5 s to -20 dB (the renders were cut at 3.5 s).
+
+### Each bass
+
+Second pass: a waveform picture per bass and key (the envelope, the first 25 ms, three cycles at 60 and 600 ms, a spectrogram of the first 0.4 s), real against GAK.
+
+- **Finger (33)**: the real cycle is one narrow, rounded bump and a flat stretch (a plucked string read near the bridge). The first build had a bump with an equal dip after it and a double top: the pickup comb (now off) and a wide pluck (now 0.1, a narrow finger the low-pass rounds: no pluck notch, as the recording has none). The tone rolls off steeply above about 300 Hz at any key (the low-pass now 480 Hz, hardly following the key), where it had followed the note: slopes now -3 to -18 dB/oct against -4 to -21, centroid 330-560 Hz against 300-540. The measured string as before (B ~0.0001, low loss, damping set by frequency more than by note).
+- **Pick (34)**: a narrower pluck nearer the bridge, the pick's click, and the low E's ripple across the whole cycle (more stiffness, B 0.0003 measured, as the recording's 0.0001-0.0003; some noise in the pluck), where the first build's low notes were a clean pulse train. Partial levels within a few dB at E2, centroid 410-980 Hz at 50 ms (410-800).
+- **Slap (36)**: the first build was one sharp spike a cycle (a phase-aligned pulse train, vertical stripes in the spectrogram); the recording's brightness is harmonic, with its phases scattered across the cycle. The pluck is now mostly noise spread over two cycles inside the loop (it becomes harmonics with scattered phases, no hiss) and the string is stiffer (B 0.0005-0.0008: the four-allpass stiffness gives less than B predicts high up, and the spike needs spreading within a cycle or two). A noise layer outside the loop (a rattle) was tried and dropped: the recording has none. The low E is darker and settles sooner than the middle of the neck (the fret rattle, env5 on the loop's damping, scaled by the key; the pickups' low-pass following the key): centroid at 50 ms 0.7-1.7 kHz from the low E up (recording 0.5-0.7 kHz on the low E's notes, 1.4-1.9 from F2, 1.0 at D4; the model follows a smooth curve through them), 340-790 Hz by 500 ms (380-800).
+- **Pop (37)**: the same scattered pluck and stiffness, a wider pull (the recording's low notes have the fundamental strongest, its low E's partials now within a few dB), a brighter rattle. The recording's string also hits the frets once a cycle for its first 100 ms (a collision the loop can't make; the bursty pluck stands in for it). Centroid 0.6-1.6 kHz at 50 ms (0.7-1.4).
+- **Fretless (35)**: no recording: the finger bass, the "mwah" (env2 opening a peakier low-pass after the pluck, from the finger's 480 Hz toward 1 kHz, settling in about a second), each note plucked and sliding in from the last (mono, a 40 ms glide: legato mode carried the pluck on through overlapping notes, so a phrase faded out on its first pluck); the top two octaves turned down (its peaky filter peaked past full scale at C6).
+- **Upright (32)**: Meatbass's cycles are smooth and rounded (a miked double bass and its body) and its low notes die fast. The first build was a pulse train: the pluck lasted 9 ms where a low E-flat's cycle is 36 ms, so the string took in a step, not the pluck's shape. Now the pluck is a full cycle at every key (and a wide pulse), darker at the top, more loss low down (to -20 dB 0.6-1.2 s, recording 0.2-1.2), a short slap of the string on the fingerboard (noise outside the loop, 50 ms: the recording's attack has it, a vertical band in its spectrogram; centroid at 50 ms 360-560 Hz against 280-680), the upright body, no pickups or amp. A triangle pluck was tried (rounder) and dropped: it notched the 4th partial.
+- **Synth basses (38, 39)**: unchanged.
+
+Role phrases at -18.1 LUFS (the bass target); C4 at velocity 1.0 at its level. Demos: `out/gm_v2/bass/` (`bass_round1/` the first pass, `bass_before/` the old ones), the A/B `bass/ab_real_then_gak_upright_finger_pick_slap_pop.wav`, the slap's waveform pictures before and after `bass/slap_waveforms_*.png`.
+
 ## Revisit: the string programs with stiffness
 
 - **Harpsichord (6): rebuilt** on the guitars' string model, measured on VCSL's French harpsichord ("Normal", 28 notes D1-C6, named an octave low; CC0, `D:/12_library/gak/reference/vcsl/harpsichord_french_normal`). The recording is bright (2-3.5 kHz at 50 ms against the old 0.7-1.3 kHz in the bass and middle) and its upper partials ring long (3-13 dB/s in the bass and middle; the old 10-55). `_HPSD`: a quill's narrow pluck of fixed length (1.1 ms: brighter in the bass, where it is a smaller share of the period), little loss a pass (fb 0.997), very light damping, B 0.0001, a high-pass for the weak low fundamentals, no pickups, the soundboard EQ, a wider chorus for the two 8' choirs, the key-up click; the top shortened by a key-timed envelope; a -3 dB limiter for long notes piling up (the demo phrase peaked past +6 dBFS without it). `_eguitar` gained `fx` (extra effects) and `coupler` (the mod wheel's 4' choir). To -20 dB 1.6-2.7 s in the bass and middle (recording 1.5-4.6; the old ran into the held key), 0.64-1.1 s at the top (0.4-0.9). Still a cleaner pulse than the recording's grainy two-choir texture. C4 at velocity 0.66 at -19.5 LUFS, as the keys family.
