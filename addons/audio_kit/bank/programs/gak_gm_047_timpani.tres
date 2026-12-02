@@ -9,9 +9,9 @@ voice = &"click"
 params = {
 &"attack_s": 0.001,
 &"body": 0.6,
-&"body_hz": 60.0,
-&"decay_s": 0.012,
-&"freq_hz": 900.0,
+&"body_hz": 70.0,
+&"decay_s": 0.015,
+&"freq_hz": 1500.0,
 &"mode": "low",
 &"q": 0.8
 }
@@ -22,62 +22,73 @@ script = ExtResource("2_x6kvj")
 category = "perc"
 oscillators = Array[Dictionary]([{
 &"damping": 0.9,
-&"decay_s": 2.2,
+&"decay_s": 0.9,
 &"drift": 0.0,
-&"level": 0.7,
+&"level": 0.3,
 &"modes": [{
 &"level": 1.0,
 &"ratio": 1.0
 }, {
 &"level": 0.55,
-&"ratio": 1.5
+&"ratio": 1.47
 }, {
 &"level": 0.4,
-&"ratio": 1.98
+&"ratio": 1.93
 }, {
-&"level": 0.25,
-&"ratio": 2.44
+&"level": 0.28,
+&"ratio": 2.38
 }, {
 &"level": 0.15,
-&"ratio": 2.94
+&"ratio": 2.65
 }, {
-&"level": 0.08,
-&"ratio": 3.42
+&"level": 0.12,
+&"ratio": 3.15
+}, {
+&"level": 0.06,
+&"ratio": 3.65
 }],
 &"shape": "modal"
 }, {
 &"drift": 0.0,
-&"level": 0.4,
+&"level": 0.9,
 &"modes": [{
-&"decay_s": 0.12,
+&"decay_s": 0.1,
 &"level": 1.0,
 &"ratio": 0.62
 }, {
-&"decay_s": 0.3,
-&"level": 0.3,
-&"ratio": 1.5
-}, {
-&"decay_s": 0.2,
-&"level": 0.4,
-&"ratio": 2.44
+&"decay_s": 0.15,
+&"level": 0.5,
+&"ratio": 1.47
 }, {
 &"decay_s": 0.1,
-&"level": 0.25,
-&"ratio": 3.9
+&"level": 0.5,
+&"ratio": 2.38
+}, {
+&"decay_s": 0.06,
+&"level": 0.4,
+&"ratio": 3.15
+}, {
+&"decay_s": 0.04,
+&"level": 0.3,
+&"ratio": 4.2
+}, {
+&"decay_s": 0.03,
+&"level": 0.2,
+&"ratio": 5.3
 }],
 &"shape": "modal",
 &"velocity_sens": 1.0
 }, {
 &"drift": 0.0,
 &"filter": "none",
-&"level": 0.2,
+&"level": 0.45,
 &"sample": SubResource("Resource_4bs77"),
 &"shape": "sample",
 &"track": 0.2,
 &"velocity_sens": 0.8
 }])
 filter = {
-&"cutoff_hz": 1800.0,
+&"cutoff_hz": 3500.0,
 &"q": 0.6,
 &"type": "lowpass"
 }
@@ -114,7 +125,7 @@ mods = Array[Dictionary]([{
 &"source": "mod_wheel"
 }])
 velocity_sens = 0.75
-gain_db = -11.6
+gain_db = -6.7
 seed = 47
 effects = Array[Dictionary]([{
 &"low_db": 2.0,

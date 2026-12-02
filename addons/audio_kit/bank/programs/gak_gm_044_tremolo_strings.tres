@@ -110,7 +110,7 @@ mods = Array[Dictionary]([{
 &"source": "lfo4"
 }])
 polyphony = 16
-gain_db = -9.4
+gain_db = -6.5
 seed = 44
 effects = Array[Dictionary]([{
 &"depth_ms": 3.0,

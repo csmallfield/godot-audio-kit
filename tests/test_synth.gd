@@ -2580,6 +2580,39 @@ func test_live_edits_keep_notes_and_tails() -> String:
 	return ""
 
 
+## A live edit to an effect that keeps biquads takes hold: once its filters have settled, the held
+## note sounds as if it had been played on the edited patch (the old coefficients used to carry over).
+func test_live_edit_moves_biquad_effects() -> String:
+	var pairs := [
+		[{type = "body", seed = 1}, {type = "body", seed = 2, q = 15.0}],
+		[{type = "geq", band5_db = 0.0}, {type = "geq", band5_db = 12.0}],
+		[{type = "resonator", freq1_hz = 200.0}, {type = "resonator", freq1_hz = 500.0}],
+		[{type = "conditioner", bass_db = 0.0}, {type = "conditioner", bass_db = 12.0}],
+		[{type = "exciter", freq_hz = 1000.0, mix = 1.0}, {type = "exciter", freq_hz = 6000.0, mix = 1.0}]]
+	for native in ([true, false] if AKSynth.available() else [false]):
+		for pr: Array in pairs:
+			var p := AKPatch.new()
+			p.oscillators = [{shape = "saw", level = 0.3}]
+			p.amp_env = {attack_s = 0.0, decay_s = 1.0, sustain = 1.0, release_s = 0.05}
+			p.effects = [pr[0]]
+			var c1 := p.compile()
+			p.effects = [pr[1]]
+			var c2 := p.compile()
+			var edited: PackedFloat32Array = _live_edit(native, c1, c2, 57.0, 0.0, 0.05, 0.4)[1]
+			var fresh: PackedFloat32Array = _live_edit(native, c2, c2, 57.0, 0.0, 0.05, 0.4)[1]
+			var kept: PackedFloat32Array = _live_edit(native, c1, c1, 57.0, 0.0, 0.05, 0.4)[1]
+			var off := 0.0
+			var moved := 0.0
+			for i in range(edited.size() - 2400, edited.size()):
+				off = maxf(off, absf(edited[i] - fresh[i]))
+				moved = maxf(moved, absf(kept[i] - fresh[i]))
+			if moved < 0.01:
+				return "%s: the two settings should sound different (%f)" % [pr[0].type, moved]
+			if off > moved * 0.05:
+				return "%s %s: an edited setting should take hold on a held note (off by %.4f of %.4f)" % ["native" if native else "GDScript", pr[0].type, off, moved]
+	return ""
+
+
 ## Plays `note` (released after `off_s`, unless 0) on c1, renders `pre_s`, switches to c2,
 ## renders `post_s`: [before, after] (left channel).
 func _live_edit(native: bool, c1: Dictionary, c2: Dictionary, note: float, off_s: float, pre_s: float, post_s: float) -> Array:

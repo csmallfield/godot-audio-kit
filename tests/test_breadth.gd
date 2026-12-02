@@ -722,6 +722,58 @@ func test_resonator() -> String:
 	return _fx_everywhere({type = "resonator", mode = "series", freq1_hz = 400.0, freq2_hz = 500.0, q3 = 2.0}, nz, t, &"")
 
 
+## The body: white noise comes out near its level (unit mean power over the modes' band), uneven
+## across frequency (peaks and dips, the modes' fine structure), the two sides different with width,
+## the same seed the same; a click train's spike is spread through the period. Everywhere agrees.
+func test_body() -> String:
+	var n := SR / 2
+	var nz := PackedFloat32Array()
+	nz.resize(n)
+	seed(11)
+	for i in n:
+		nz[i] = randf_range(-0.5, 0.5)
+	var spec := {type = "body", low_hz = 500.0, high_hz = 5000.0, modes = 48, q = 25.0, spread_db = 6.0, seed = 3, width = 1.0}
+	var o := AKStreamFx.process([spec], nz, nz, SR)
+	# Level over the band: within 4 dB of the input's there.
+	var band_in := 0.0
+	var band_out := 0.0
+	var tones := []
+	for f in range(600, 4800, 37):
+		var a := _goertzel(nz, n / 4, 8192, float(f))
+		var b := _goertzel(o[0], n / 4, 8192, float(f))
+		band_in += a * a
+		band_out += b * b
+		tones.append(b / maxf(a, 1e-9))
+	var lvl := 10.0 * log(band_out / band_in) / log(10.0)
+	if absf(lvl) > 4.0:
+		return "the body's level over its band should stay near the input's (%.1f dB)" % lvl
+	tones.sort()
+	var spread := 20.0 * log(tones[tones.size() * 9 / 10] / maxf(tones[tones.size() / 10], 1e-9)) / log(10.0)
+	if spread < 10.0:
+		return "the body's response should be uneven (10th to 90th percentile only %.1f dB)" % spread
+	if _diff(o[0], o[1]) < 0.01:
+		return "width 1 should make the two sides differ"
+	var o2 := AKStreamFx.process([spec], nz, nz, SR)
+	if _diff(o[0], o2[0]) > 1e-9:
+		return "the same seed should give the same body"
+	# A click train at 220 Hz: the spike's share of each period's energy falls.
+	var ct := PackedFloat32Array()
+	ct.resize(n)
+	var per := SR / 220
+	for i in n:
+		ct[i] = 0.5 if i % per == 0 else 0.0
+	o = AKStreamFx.process([{type = "body", width = 0.0}], ct, ct, SR)
+	var peak := 0.0
+	var tot := 0.0
+	for i in range(n / 2, n / 2 + per * 20):
+		peak = maxf(peak, absf(o[0][i]))
+		tot += o[0][i] * o[0][i]
+	var crest := peak / sqrt(tot / (per * 20))
+	if crest > 6.0:   # 14.8 without it
+		return "the body should spread a click through the period (crest %.1f)" % crest
+	return _fx_everywhere(spec, nz, _sine_at(300.0, n, 0.2), &"")
+
+
 ## The exciter leaves lows alone and adds harmonics above its frequency to highs. Everywhere agrees.
 func test_exciter() -> String:
 	var n := SR / 2

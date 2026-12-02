@@ -20,7 +20,7 @@ namespace ak {
 struct Fx {
 	enum Type { NONE, CHORUS, FLANGER, PHASER, EQ, COMPRESSOR, SATURATE, PITCH, RING, GROWL, CRUSH, DELAY, REVERB, FILTER, LIMITER,
 		FREQSHIFT, ROTARY, STUTTER, CONDITIONER, GEQ, RESONATOR, EXCITER, WAVESHAPER, MIDSIDE,
-		ENSEMBLE, COMBULATOR, TAPE, TREEMONSTER, SPRING, BONSAI, CHOW, NEURON, GRANULAR, AIRWINDOWS, N_TYPES };
+		ENSEMBLE, COMBULATOR, TAPE, TREEMONSTER, SPRING, BONSAI, CHOW, NEURON, GRANULAR, AIRWINDOWS, BODY, N_TYPES };
 
 	// The newer effect types keep their own knobs in xk[], named and clamped by this table
 	// (AKStreamFx.XKEYS, keep the two in step), and their running state in xb / xs / xw, so
@@ -49,6 +49,9 @@ struct Fx {
 			{ "gain1_db", 0.0, -48.0, 24.0 }, { "gain2_db", 0.0, -48.0, 24.0 }, { "gain3_db", 0.0, -48.0, 24.0 }, { "series", 0.0, 0.0, 1.0 },
 			{ "output_db", 0.0, -24.0, 24.0 } };
 		static const XKey EX[] = { { "freq_hz", 3000.0, 500.0, 16000.0 }, { "drive", 0.5, 0.0, 1.0 } };
+		static const XKey BD[] = { { "low_hz", 600.0, 50.0, 10000.0 }, { "high_hz", 5500.0, 100.0, 20000.0 }, { "modes", 64.0, 1.0, 96.0 },
+			{ "q", 25.0, 1.0, 200.0 }, { "spread_db", 6.0, 0.0, 24.0 }, { "seed", 1.0, 0.0, 9999.0 }, { "width", 0.5, 0.0, 1.0 },
+			{ "output_db", 0.0, -24.0, 24.0 } };
 		static const XKey WS[] = { { "curve", 0.0, 0.0, 5.0 }, { "drive_db", 6.0, -24.0, 48.0 }, { "bias", 0.0, -1.0, 1.0 },
 			{ "pre_hp_hz", 0.0, 0.0, 2000.0 }, { "post_lp_hz", 0.0, 0.0, 20000.0 }, { "output_db", 0.0, -48.0, 24.0 } };
 		static const XKey MS[] = { { "mid_db", 0.0, -48.0, 24.0 }, { "side_db", 0.0, -48.0, 24.0 }, { "side_hp_hz", 0.0, 0.0, 2000.0 },
@@ -77,6 +80,7 @@ struct Fx {
 			{ "d", -1.0, -1.0, 1.0 }, { "e", -1.0, -1.0, 1.0 }, { "f", -1.0, -1.0, 1.0 } };
 		switch (t) {
 			case AIRWINDOWS: n = 7; return AW;
+			case BODY: n = 8; return BD;
 			case GRANULAR: n = 9; return GR;
 			case ENSEMBLE: n = 7; return EN;
 			case COMBULATOR: n = 10; return CB;
@@ -255,6 +259,13 @@ struct Fx {
 		t.rv_lcz = rv_lcz;
 		t.rv_hcz = rv_hcz;
 		t.lim_g = lim_g;
+		// Biquads keep their coefficients in xb beside their states: the old ones came over with
+		// the swap, so work the new ones out again.
+		if (t.type == BODY) {
+			t.setup_body();
+		} else if (t.type >= CONDITIONER && t.type <= NEURON) {
+			t.recoef_x();
+		}
 		*this = std::move(t);
 		return true;
 	}
@@ -881,6 +892,9 @@ struct Fx {
 			case AIRWINDOWS:
 				tick_aw(l, r);
 				break;
+			case BODY:
+				tick_body(l, r);
+				break;
 			case MIDSIDE: {
 				double m = (l + r) * 0.5, sd = (l - r) * 0.5;
 				if (xk[2] > 0.0) {
@@ -935,6 +949,9 @@ struct Fx {
 			xc[4] = std::cos(TAU * 0.25 * xk[5]);
 		} else if (type == GRANULAR) {
 			setup_g();
+		} else if (type == BODY) {
+			xb.clear();
+			setup_body();
 		} else if (type == AIRWINDOWS) {
 			setup_aw();
 		} else if (type >= ENSEMBLE) {
@@ -1241,6 +1258,92 @@ struct Fx {
 		}
 		l = io[0] * dm() + out[0] * wm();
 		r = io[1] * dm() + out[1] * wm();
+	}
+
+	// Body: modes band-passes (0 dB peaks, constant Q) spread evenly in Hz from low_hz to high_hz,
+	// each moved up to 0.4 of the spacing, its gain up to +-spread_db and its sign a fixed hash of
+	// (mode, seed); the right channel's signs differ on a width/2 share of them. Each side is scaled
+	// to unit mean power over low_hz..high_hz (256 log-spaced points), then output_db. A dense,
+	// irregular response (an instrument body's many modes): harmonics come out uneven, their phases
+	// scattered, and vibrato sweeping them through the peaks makes each one rise and fall on its own.
+	// xb: per mode b0, a1, a2, left gain, right gain, s1, s2 (transposed direct form II).
+	static double bhash(int k, double salt) {
+		const double v = std::sin((double)k * 12.9898 + salt) * 43758.5453;
+		return v - std::floor(v);
+	}
+	void setup_body() {
+		const int n = std::clamp((int)std::lround(xk[2]), 1, 96);
+		xb.resize(7 * n, 0.0);   // the states stay (retune); setup_x clears them
+		const double lo = xk[0], hi = std::max(xk[1], lo + 1.0);
+		const double sp = (hi - lo) / n;
+		const int sd = (int)std::lround(xk[5]);
+		std::vector<double> gl(n, 0.0), gr(n, 0.0);
+		for (int i = 0; i < n; i++) {
+			const int k = i + 1 + 131 * sd;
+			const double f = lo + ((double)i + 0.5 + 0.8 * (bhash(k, 1.3) - 0.5)) * sp;
+			if (f >= 0.45 * sr) {
+				xb[7 * i] = xb[7 * i + 1] = xb[7 * i + 2] = 0.0;
+				continue;
+			}
+			const double g = std::pow(10.0, xk[4] * (2.0 * bhash(k, 2.7) - 1.0) / 20.0);
+			const double s = bhash(k, 4.1) < 0.5 ? 1.0 : -1.0;
+			gl[i] = g * s;
+			gr[i] = g * s * (bhash(k, 5.9) < 0.5 * xk[6] ? -1.0 : 1.0);
+			const double w0 = TAU * f / sr;
+			const double alpha = std::sin(w0) / (2.0 * xk[3]);
+			const double a0 = 1.0 + alpha;
+			xb[7 * i] = alpha / a0;
+			xb[7 * i + 1] = -2.0 * std::cos(w0) / a0;
+			xb[7 * i + 2] = (1.0 - alpha) / a0;
+		}
+		double pl = 0.0, pr = 0.0;
+		for (int j = 0; j < 256; j++) {
+			const double w = TAU * lo * std::pow(hi / lo, ((double)j + 0.5) / 256.0) / sr;
+			const double c1 = std::cos(w), s1 = std::sin(w), c2 = std::cos(2.0 * w), s2 = std::sin(2.0 * w);
+			double lr = 0.0, li = 0.0, rr = 0.0, ri = 0.0;
+			for (int i = 0; i < n; i++) {
+				const double b0 = xb[7 * i];
+				if (b0 == 0.0) {
+					continue;
+				}
+				// H = b0 (1 - e^-2jw) / (1 + a1 e^-jw + a2 e^-2jw)
+				const double nr = b0 * (1.0 - c2);
+				const double ni = b0 * s2;
+				const double dr = 1.0 + xb[7 * i + 1] * c1 + xb[7 * i + 2] * c2;
+				const double di = -xb[7 * i + 1] * s1 - xb[7 * i + 2] * s2;
+				const double dd = dr * dr + di * di;
+				const double hr = (nr * dr + ni * di) / dd;
+				const double hi2 = (ni * dr - nr * di) / dd;
+				lr += gl[i] * hr;
+				li += gl[i] * hi2;
+				rr += gr[i] * hr;
+				ri += gr[i] * hi2;
+			}
+			pl += lr * lr + li * li;
+			pr += rr * rr + ri * ri;
+		}
+		const double og = std::pow(10.0, xk[7] / 20.0);
+		const double nl = pl > 0.0 ? og / std::sqrt(pl / 256.0) : 0.0;
+		const double nr2 = pr > 0.0 ? og / std::sqrt(pr / 256.0) : 0.0;
+		for (int i = 0; i < n; i++) {
+			xb[7 * i + 3] = gl[i] * nl;
+			xb[7 * i + 4] = gr[i] * nr2;
+		}
+	}
+	inline void tick_body(double &l, double &r) {
+		const double x = 0.5 * (l + r);
+		double yl = 0.0, yr = 0.0;
+		double *q = xb.data();
+		const int m = (int)xb.size();
+		for (int o = 0; o < m; o += 7) {
+			const double y = q[o] * x + q[o + 5];
+			q[o + 5] = q[o + 6] - q[o + 1] * y;
+			q[o + 6] = -q[o] * x - q[o + 2] * y;
+			yl += q[o + 3] * y;
+			yr += q[o + 4] * y;
+		}
+		l = l * dm() + yl * wm();
+		r = r * dm() + yr * wm();
 	}
 
 	// Waveshaper: an optional one-pole high-pass (pre_hp_hz), the curve on drive x input + bias

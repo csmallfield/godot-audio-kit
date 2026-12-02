@@ -460,6 +460,46 @@ Second pass: a waveform picture per bass and key (the envelope, the first 25 ms,
 
 Role phrases at -18.1 LUFS (the bass target); C4 at velocity 1.0 at its level. Demos: `out/gm_v2/bass/` (`bass_round1/` the first pass, `bass_before/` the old ones), the A/B `bass/ab_real_then_gak_upright_finger_pick_slap_pop.wav`, the slap's waveform pictures before and after `bass/slap_waveforms_*.png`.
 
+## 6. Strings (40-47)
+
+### References
+
+| Reference | What | Program |
+| --- | --- | --- |
+| VSCO-2 CE (CC0, `D:/12_library/gak/reference/strings`; measured only) | solo violin, arco with vibrato, 15 notes G3-C7, loud | 40 (and 110) |
+| VSCO-2 CE | viola section and cello section, sustained with vibrato, 13 notes each; solo contrabass, 13 notes | 41, 42, 43 |
+| VSCO-2 CE | violin section tremolo (10 notes) and pizzicato (11 notes) | 44, 45 |
+| VSCO-2 CE | concert harp, 21 notes | 46 |
+| VCSL (CC0) | eight timpani at several tunings, hit hard, 34 hits | 47 |
+
+VSCO-2's viola, cello, contrabass, tremolo and pizzicato files are named an octave below the pitch they sound (the solo violin and the harp are named at pitch); every note was keyed by its measured pitch. No solo viola or cello is in either library, so the sections stand in for them.
+
+### The bowed strings (40-43)
+
+Sustained notes measured with a new analysis (`sus.py` in the session scratchpad: attack time, steady harmonics, a body curve pooling the harmonics into third-octave bands by absolute frequency, vibrato rate and depth from a pitch track). Attack and vibrato were already right (violin 5-6.5 Hz, ±13-28 cents; sections about 5 Hz). Two things weren't:
+
+- **The body.** The recordings' harmonics jump note to note (a violin body's dense modes, which the vibrato sweeps through), and the violin holds a "bridge hill" at 2-4 kHz; ours fell off smoothly. `_bowed_body`: the violin's modes from the literature (the air mode near 275 Hz, the corpus modes near 405, 460 and 540 Hz, narrower ones to 1.4 kHz) as nine narrow EQ peaks and dips, scaled for the larger instruments (viola 0.85, cello 0.4, contrabass 0.24), and the bridge hill (2.6 kHz on the violin). Three resonators in a row were tried first: a resonator crossfades the dry sound away, so above its last mode the highs fell by up to 18 dB.
+- **The low fundamental.** The body hardly radiates below its air mode, so the lowest string's fundamental is weak (the violin's G3 28 dB under its 3rd, the viola's C3 and the contrabass's lowest notes similar); ours was the strongest partial. A steeper, resonant high-pass near the air mode (and a gentle second one) thins it, though the violin's G3 is still stronger than the recording's.
+
+Body curves then matched within a few dB, but the user heard them as artificial. A second pass looked at how the sound moves rather than its average spectrum (`dyn.py`, `onset.py`, `onpic.py` in the session scratchpad):
+
+- **The waveform.** Ours was one sharp spike per period (a saw and a narrow pulse, every harmonic in phase) with flat stretches between; the recording's energy is spread through the period in an irregular shape. A real body has hundreds of modes, which scatter the harmonics' phases.
+- **Harmonic movement.** The recording's harmonics each rise and fall 3-5 dB with the vibrato, some in step with it and some against (each sits on a different slope of the body's response); ours moved 1-2 dB, all together (an amplitude LFO).
+- **Vibrato.** The player's rate wanders (cycle-to-cycle spread about 5%) and the depth breathes (10-20%); ours was a steady sine (1-2%).
+- **The attack** (the user: "the start of the sound is different and pretty crucial"). The recording's first 20-40 ms is a quiet, rough scratch: no settled pitch, noise within 7-9 dB of the tone, the level -9 dB at 0 ms, -4.5 at 20, -0.6 at 40; the clean Helmholtz motion grows out of it. Ours was clean and periodic from the first period, simply faded in (noise -22 dB). The sections (viola, cello) take longer (noise within 5-12 dB for 60-100 ms, the cello's pitch unsettled 40-60 ms), the contrabass rises over 100-200 ms and keeps its rosin rasp (noise about -16 dB) throughout.
+- **Steady noise.** Once settled the recording is clean (-32 to -45 dB between harmonics); ours hissed at -30. Ours also brightened through the note (an envelope on the cutoff), the recording doesn't.
+
+The engine gained a `body` effect (`docs/synth.md`): 64-96 seeded band-passes spread across the body's range, a dense irregular response, per patch. `_bowed` rebuilt on it: the body (Q 40 on the violin and viola, 25 and 20 on the cello and contrabass, whose narrow low modes would otherwise leave fundamentals in the gaps, with some dry kept), the signature EQ modes kept at a lower depth; a white-noise scratch on its own fast envelope (22-80 ms by instrument) with random pitch slips under it (a `random` LFO at 230 Hz on the pitch, faded by the same envelope), so the first periods come irregular; slower attacks; the hair hiss 8 dB lower; no amplitude LFO or cutoff swell; the vibrato's rate wandering (a smooth LFO on `lfo1.rate`), its depth breathing (a smooth LFO via the vibrato row) and a couple of cents of pitch shiver. Measured on the violin: the attack's level -10, -4.6, -1.3 dB at 0, 20, 40 ms and its noise -11, -19, -27 dB (recording -9.3, -4.5, -0.6 and -9, -20, -29); vibrato 15-16 cents with 4% rate and 13% depth spread; harmonics moving 1-4 dB each on its own. Viola, cello and contrabass take their recordings' attack timing and noise; tone curves within a few dB to about 3 kHz (somewhat darker above). Some violin notes come out brighter than the recording where a body peak lands on their upper harmonics. The fiddle (110) uses the same model.
+
+### The rest
+
+- **Tremolo (44)**: unchanged: the section's level flutters 6-10 dB at irregular rates, ours 6-11 dB, the brightness alike.
+- **Pizzicato (45)**: shorter and brighter: a 20 dB fall in 0.14-0.34 s (recording 0.1-0.4; ours had been 0.2-0.9), a snap at the pluck (0.6-2.2 kHz at 50 ms against 1.1-2.4), a smaller hall. Set 2.7 dB under the bank's loudness (pizzicato is quieter than bowing, and its peaks stay clear of full scale).
+- **Harp (46)**: a little less sustain in the middle (to -40 dB 2.3-3.9 s, recording 1.9-3.5).
+- **Timpani (47)**: the modes at the measured ratios (1, 1.47, 1.93, 2.38, 2.65, 3.15, 3.65; ours had been 1, 1.5, 1.98, 2.44, 2.94, 3.42), a louder, brighter strike of short-lived modes and a mallet click over a quieter ring: the envelope now 9 dB down at 0.1 s, 13-15 at 0.3 s, about 42 at 2.5 s (recordings 6-13, 11-23, 42-58); it had rung 20 dB down only at 2 s.
+
+Role phrases at -16.3 LUFS (pizzicato -19). Demos: `out/gm_v2/strings/` (and `strings_before/`), the A/B `strings/ab_real_then_gak_violin_viola_cello_bass_trem_pizz_harp_timpani.wav`.
+
 ## Revisit: the string programs with stiffness
 
 - **Harpsichord (6): rebuilt** on the guitars' string model, measured on VCSL's French harpsichord ("Normal", 28 notes D1-C6, named an octave low; CC0, `D:/12_library/gak/reference/vcsl/harpsichord_french_normal`). The recording is bright (2-3.5 kHz at 50 ms against the old 0.7-1.3 kHz in the bass and middle) and its upper partials ring long (3-13 dB/s in the bass and middle; the old 10-55). `_HPSD`: a quill's narrow pluck of fixed length (1.1 ms: brighter in the bass, where it is a smaller share of the period), little loss a pass (fb 0.997), very light damping, B 0.0001, a high-pass for the weak low fundamentals, no pickups, the soundboard EQ, a wider chorus for the two 8' choirs, the key-up click; the top shortened by a key-timed envelope; a -3 dB limiter for long notes piling up (the demo phrase peaked past +6 dBFS without it). `_eguitar` gained `fx` (extra effects) and `coupler` (the mod wheel's 4' choir). To -20 dB 1.6-2.7 s in the bass and middle (recording 1.5-4.6; the old ran into the held key), 0.64-1.1 s at the top (0.4-0.9). Still a cleaner pulse than the recording's grainy two-choir texture. C4 at velocity 0.66 at -19.5 LUFS, as the keys family.
