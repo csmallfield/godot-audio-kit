@@ -27,6 +27,71 @@ func test_intensity_binding_sets_gain() -> String:
 	return "" if absf(diff - 20.0) < 0.01 else "intensity 0..1 changed level by %.2f dB" % diff
 
 
+## A binding with a number of steps: nearby intensities share a bake, the softest step is not silence.
+func test_intensity_steps() -> String:
+	var r := AKRecipe.make(&"tone")
+	r.bind = {intensity = {gain_db = [-20.0, 0.0, 8]}}
+	if AK.bake_key(r, 0.74) != AK.bake_key(r, 0.76) or AK.bake_key(r, 0.74) == AK.bake_key(r, 0.9):
+		return "intensities should share a bake within a step, and only there"
+	if AK.render(r, 0.74).l != AK.render(r, 0.75).l:
+		return "an intensity should render at its step"
+	if not is_equal_approx(AK.snap_intensity(r, 0.0), 0.125) or not is_equal_approx(AK.snap_intensity(r, 1.0), 1.0):
+		return "steps should run from 1/8 to 1"
+	r.bind = {intensity = {gain_db = [-20.0, 0.0, 8], freq_hz = [200.0, 300.0]}}
+	if AK.snap_intensity(r, 0.74) != 0.74:
+		return "a rule without steps should keep the intensity as given"
+	return ""
+
+
+## The patch voice: `hit` draws the patch's random parts anew, the same way each time, and round_robin cycles it;
+## `stereo` keeps the patch's field.
+func test_patch_voice_hits_and_stereo() -> String:
+	var p := AKPatch.new()
+	p.filter = {type = "off"}
+	p.oscillators = [{shape = "cluster", bands = "cymbal", count = 40, pan_spread = 1.0, level = 0.4}]
+	var r := AKRecipe.make(&"patch", {patch = p, gate_s = 0.1, length_s = 0.15})
+	r.round_robin = 3
+	var takes := []
+	for i in 4:
+		takes.append(AK.render(r, 1.0, {}, i).l)
+	if takes[0] == takes[1] or takes[1] == takes[2] or takes[0] != takes[3]:
+		return "three takes should differ and come round again"
+	if takes[1] != AK.render(r, 1.0, {}, 1).l:
+		return "a take should be the same every render"
+	var m := AK.render(r)
+	r.params.stereo = true
+	var s := AK.render(r)
+	if m.l != m.r or s.l == s.r:
+		return "only `stereo` should keep the patch's field"
+	return ""
+
+
+## Without the native core a big cluster is thinned, at its level, under a key of its own.
+func test_patch_voice_thins_without_native() -> String:
+	if AKDsp.nat() == null:
+		return ""
+	var p := AKPatch.new()
+	p.filter = {type = "off"}
+	p.oscillators = [{shape = "cluster", bands = "cymbal", count = 600, level = 0.4}]
+	var r := AKRecipe.make(&"patch", {patch = p, gate_s = 0.1, length_s = 0.15})
+	var key := AK.bake_key(r)
+	var a := AK.render(r)
+	AKDsp.native_enabled = false
+	var key2 := AK.bake_key(r)
+	var b := AK.render(r)
+	AKDsp.native_enabled = true
+	if key == key2:
+		return "a thinned bake should not share the full one's key"
+	if int(p.oscillators[0].count) != 600:
+		return "thinning changed the patch itself"
+	var e := [0.0, 0.0]
+	for i in a.frames():
+		e[0] += a.l[i] * a.l[i]
+		e[1] += b.l[i] * b.l[i]
+	var d: float = 10.0 * log(e[1] / e[0]) / log(10.0)
+	return "" if absf(d) < 3.0 else "thinned %.1f dB off the full cluster" % d
+
+
 func test_pitch_scale_binding() -> String:
 	var r := AKRecipe.make(&"tone", {wave = &"saw", freq_hz = 400.0, gate_s = 1.0, sustain = 1.0, length_s = 1.0})
 	r.bind = {"data.pitch": "pitch_scale"}

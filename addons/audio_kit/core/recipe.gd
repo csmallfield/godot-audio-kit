@@ -36,7 +36,8 @@ extends Resource
 ## width (amount: 0 mono, 1 as is, 2 wider), trim (length_s).
 @export var transforms: Array[Dictionary] = []
 ## How a cue drives parameters. `intensity` maps names to [at 0, at 1]
-## ranges; "data.<key>" copies a cue data value onto a name. Names can be
+## ranges (or [at 0, at 1, steps]: rendered at the nearest of that many levels,
+## so hits of many velocities share a few bakes); "data.<key>" copies a cue data value onto a name. Names can be
 ## gain_db, pan, pitch_scale (multiplies every *_hz), a voice parameter, or an
 ## effect parameter.
 @export var bind: Dictionary = {}
@@ -47,8 +48,9 @@ extends Resource
 ## every hit). A few (3-6) still sound varied and render far less.
 @export var vary_variants := 0
 ## Round-robin: cycle hit by hit through this many takes, given to every
-## voice with a `hit` parameter (the sample voice's alternate takes, so a drum
-## played twice doesn't repeat the same recording). 0 = off.
+## voice with a `hit` parameter (the sample voice's alternate takes; a patch
+## struck anew, its random parts drawn again), so a drum played twice doesn't
+## repeat itself. 0 = off.
 @export_range(0, 64) var round_robin := 0
 @export var seed := 0
 @export var gain_db := 0.0

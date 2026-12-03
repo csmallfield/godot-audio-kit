@@ -169,7 +169,9 @@ A `cluster` oscillator is hundreds of modes at once, too many to hear one by one
 | Key | Default | What it does |
 | --- | --- | --- |
 | `bands` | cymbal | `[[hz, dB, decay_s, rise_s], ...]`: the level (an octave, so more modes don't make it louder), decay and rise (default 0) at each frequency (at C4), joined by lines between them; modes fill the span from the first to the last. Or a ready-made set: `cymbal`, `gong`, `hat`, `slap`, `shell` |
-| `count` | 200 | Modes, up to 512 a patch |
+| `count` | 200 | Modes, up to 2048 a patch. A few hundred do for a drum or anything short; a cymbal that rings needs a thousand or more (its own are 5–8 Hz apart), or neighbours beat audibly |
+| `spread_db` | 0 | How unequal they are: levels scattered with this standard deviation, half of it shared with neighbours within `group_hz` (90), so strong tones come in groups with gaps between. Recorded cymbals: 7–10 dB. At 0 the modes are even, and dense ones sound like noise |
+| `decay_spread` | 0 | How differently they ring (the standard deviation of ln decay below 1.5 kHz, less above, where modes fade together; recorded cymbals 0.5–1) |
 | `spacing` | 0.5 | 0 evenly in Hz, as a plate's modes; 1 evenly in octaves |
 | `blur` | 0 | How far each mode wanders in pitch, as a share of the gap to the next: 0 rings as metal, 1 runs together into noise. With long decays that is steady noise of any colour (surf, breath, a crowd); with short ones, noise whose bands die at their own rates (a gunshot's tail, an explosion, a snare) |
 | `track` | 1 | How far it follows the key (0: the same on every key) |
@@ -179,7 +181,7 @@ A `cluster` oscillator is hundreds of modes at once, too many to hear one by one
 | `tilt_velocity` | 0 | How much darker a softer hit is, dB per octave at velocity 0 |
 | `seed` | 1 | Which modes |
 
-`contact_ms`, `contact_velocity` and `vary_db` work as on a modal bank. Every hit starts its modes anywhere in their cycles, so no two are alike. The oscillator's level is a sine's, whatever the count. Cost, native, per voice: 100 modes about 0.8% of a core, 256 about 2.2%, 512 about 4%, falling as the highs die (a mode 120 dB down costs nothing); more while the pitch moves; `blur` adds about a tenth.
+`contact_ms`, `contact_velocity` and `vary_db` work as on a modal bank. Every hit starts its modes anywhere in their cycles, so no two are alike. The oscillator's level is a sine's, whatever the count. Cost, native, per voice: 100 modes about 0.8% of a core, 256 about 2.2%, 512 about 4%, 1024 about 8% (bake those), falling as the highs die (a mode 120 dB down costs nothing); more while the pitch moves; `blur` adds about a tenth.
 
 `tools/gm_ref/strike_fit.py` measures a recording of a struck sound and prints all this: its modes, pitch drop and the two clusters.
 

@@ -70,6 +70,7 @@ static func render(recipe: AKRecipe, intensity := 1.0, data := {}, variant := 0,
 	var sr := sample_rate
 	var pal: AKPalette = recipe.palette if recipe.palette else palette
 	var var_used := _variant(recipe, variant)
+	intensity = snap_intensity(recipe, intensity)
 	var level := {gain_db = recipe.gain_db, pan = recipe.pan, pitch_scale = 1.0, send = recipe.send}
 	var fx := _resolve_list(recipe.fx, pal)
 	var transforms := _resolve_list(recipe.transforms, pal)
@@ -242,7 +243,7 @@ static func bake_key(recipe: AKRecipe, intensity := 1.0, data := {}, variant := 
 				bound_d[dk] = data[StringName(dk)]
 	var pal: AKPalette = recipe.palette if recipe.palette else palette
 	var payload := {kit = VERSION, sr = sample_rate, recipe = _hashable(recipe.describe()), voices = used, overrides = overrides,
-		intensity = snappedf(intensity, 1e-6) if bound_i else 0.0, data = bound_d,
+		intensity = snappedf(snap_intensity(recipe, intensity), 1e-6) if bound_i else 0.0, data = bound_d,
 		variant = _variant(recipe, variant),
 		palette = pal.tokens if pal else {}}
 	if recipe.round_robin > 0:
@@ -485,6 +486,21 @@ static func apply_transform(buf: AKBuffer, t: Dictionary) -> AKBuffer:
 
 
 # ------------------------------------------------------------------ internals
+
+## The intensity a hit is rendered at: as given, or, when every intensity rule names its number of steps
+## (`velocity = [0.0, 1.0, 12]`), the nearest step above silence, so a song's hits share a few bakes.
+static func snap_intensity(recipe: AKRecipe, intensity: float) -> float:
+	var rules: Dictionary = recipe.bind.get("intensity", recipe.bind.get(&"intensity", {}))
+	var steps := 0
+	for k in rules:
+		var rg: Array = rules[k]
+		if rg.size() < 3 or int(rg[2]) < 1:
+			return intensity
+		steps = maxi(steps, int(rg[2]))
+	if steps == 0:
+		return intensity
+	return clampf(roundf(clampf(intensity, 0.0, 1.0) * steps) / steps, 1.0 / steps, 1.0)
+
 
 ## The variant a hit actually uses: 0 without `vary`, cycled by vary_variants.
 static func _variant(recipe: AKRecipe, variant: int) -> int:

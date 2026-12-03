@@ -2946,6 +2946,30 @@ func test_cluster() -> String:
 			return "blur %.0f: the level should hold (%.1f, %.1f dB)" % [bl, _rms_db(b, 0.0, 0.5), _rms_db(b, 1.7, 2.2)]
 	if peaky[0] < 3.0 * peaky[1]:
 		return "blur should turn lines into noise (strongest over middle bin: %s)" % [peaky]
+	# Uneven, a few modes carry it (its energy is kept), and their own decays don't change the band's level at the start.
+	var share := []
+	var level := []
+	for sp: float in [0.0, 9.0]:
+		p.oscillators = [{shape = "cluster", bands = [[500.0, 0.0, 500.0], [4000.0, 0.0, 500.0]], count = 300, level = 0.4, level_jitter_db = 0.0, spread_db = sp}]
+		b = _held(p, 60, 1.0)
+		level.append(_rms_db(b, 0.0, 1.0))
+		var m := PackedFloat64Array()
+		for k in 200:
+			m.append(pow(_mag(b.l, 0, SR, 1200.0 + 2.0 * k), 2.0))
+		m.sort()
+		var all := 0.0
+		var top := 0.0
+		for k in 200:
+			all += m[k]
+			if k >= 190:
+				top += m[k]
+		share.append(top / all)
+	if share[1] < 1.3 * share[0] or absf(level[0] - level[1]) > 2.0:
+		return "spread_db should let a few modes stand out at the same level (strongest tenth %s, %s dB)" % [share, level]
+	p.oscillators = [{shape = "cluster", bands = [[400.0, 0.0, 0.8], [9000.0, -3.0, 0.3]], count = 150, spread_db = 8.0, group_hz = 120.0, decay_spread = 0.6, pan_spread = 0.5, level = 0.4}]
+	var e2 := _parity(p, [{time_s = 0.0, note = 60, length_s = 0.3, velocity = 0.8}], 0.4, "an uneven cluster")
+	if e2 != "":
+		return e2
 	p.oscillators = [{shape = "cluster", bands = "cymbal", count = 60, pan_spread = 0.8, vary_db = 3.0, blur = 0.7, contact_ms = 0.2, tilt_velocity = 4.0, level = 0.4},
 		{shape = "cluster", bands = "slap", count = 41, level_env = 2, level = 0.4, seed = 3},
 		{shape = "cluster", bands = [[200.0, 0.0, 0.1, 0.02], [4000.0, 0.0, 0.1, 0.0]], count = 20, level = 0.2, reverse_s = 0.1}]

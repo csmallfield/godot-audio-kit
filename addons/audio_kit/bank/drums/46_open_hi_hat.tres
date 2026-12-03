@@ -1,27 +1,88 @@
 [gd_resource type="Resource" script_class="AKRecipe" format=3]
 
-[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_2p57s"]
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_mqqpt"]
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="2_ers0l"]
+
+[sub_resource type="Resource" id="Resource_xqjx1"]
+script = ExtResource("1_mqqpt")
+category = "drum"
+oscillators = Array[Dictionary]([{
+&"bands": [[200.0, -41.7, 0.0087], [280.0, -39.1, 0.0079], [400.0, -40.2, 0.0113], [560.0, -32.8, 0.0296], [800.0, -15.1, 0.0323], [1130.0, -31.7, 0.0191], [1600.0, -11.8, 0.0271], [2260.0, -8.2, 0.0384], [3200.0, -6.8, 0.035], [4500.0, -1.8, 0.0418], [6400.0, 0.0, 0.0384], [9000.0, -4.9, 0.0294], [12700.0, -9.6, 0.0384], [17000.0, -11.7, 0.05]],
+&"blur": 1.2,
+&"contact_ms": 0.008,
+&"contact_velocity": 3.5,
+&"count": 130,
+&"drift": 0.0,
+&"level": 0.96,
+&"pan_spread": 0.2,
+&"seed": 1,
+&"shape": "cluster",
+&"spacing": 0.7,
+&"track": 0.0,
+&"vary_db": 2.0
+}, {
+&"bands": [[200.0, -23.4, 0.2541, 0.003], [280.0, -23.3, 0.4283, 0.005], [400.0, -9.9, 0.5422, 0.009], [560.0, -0.3, 0.6, 0.01], [800.0, -2.8, 0.664, 0.006], [1130.0, -2.7, 0.6312, 0.006], [1600.0, -3.6, 0.664, 0.007], [2260.0, -4.0, 0.7731, 0.006], [3200.0, -1.4, 0.7348, 0.006], [4500.0, 0.0, 0.5703, 0.012], [6400.0, -0.8, 0.4049, 0.014], [9000.0, -3.4, 0.2916, 0.009], [12700.0, -8.9, 0.2421, 0.007], [17000.0, -16.1, 0.2307, 0.011]],
+&"blur": 0.0,
+&"contact_ms": 0.0056,
+&"contact_velocity": 3.5,
+&"count": 1100,
+&"decay_spread": 0.6,
+&"drift": 0.0,
+&"group_hz": 160.0,
+&"level": 0.45,
+&"pan_spread": 0.25,
+&"seed": 51,
+&"shape": "cluster",
+&"spacing": 0.35,
+&"spread_db": 10.0,
+&"track": 0.0,
+&"vary_db": 2.0
+}])
+filter = {
+&"type": "off"
+}
+amp_env = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 6.0,
+&"release_s": 0.05,
+&"sustain": 1.0
+}
+polyphony = 4
+velocity_sens = 1.0
+gain_db = -10.6
 
 [resource]
 resource_name = "gak_gm_drum_open_hi_hat"
-script = ExtResource("1_2p57s")
-voice = &"hat"
+script = ExtResource("2_ers0l")
+voice = &"patch"
 params = {
-&"decay_s": 0.3,
-&"metal": 0.6,
-&"tone_hz": 7800.0
+&"freq_hz": 261.6256,
+&"gate_s": 2.2,
+&"length_s": 2.25,
+&"patch": SubResource("Resource_xqjx1"),
+&"stereo": true
 }
 fx = Array[Dictionary]([{
-&"damp": 0.4,
-&"mix": 0.28,
-&"quality": &"small",
-&"room": 0.45,
-&"type": &"room"
+&"drive_db": 1.0,
+&"mix": 1.0,
+&"tone_hz": 16000.0,
+&"type": &"saturate"
+}, {
+&"db": 0.9,
+&"type": &"gain"
+}, {
+&"ceiling_db": -1.0,
+&"release_s": 0.01,
+&"type": &"limit"
 }, {
 &"type": &"dcblock"
-}, {
-&"peak_db": -3.0,
-&"type": &"normalize"
 }])
-gain_db = -9.0
+bind = {
+&"intensity": {
+&"velocity": [0.0, 1.0, 8]
+}
+}
+round_robin = 3
+gain_db = -11.0
 pan = 0.3

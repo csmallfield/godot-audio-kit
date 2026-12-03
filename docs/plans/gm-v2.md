@@ -669,7 +669,7 @@ All in both engines, in the Synth page's editor, and tested (`test_strikes`, `te
 
 After the first listen: the steel drums' stick brought up (the first 7 ms were 3-6 dB short) and their ring shortened; the woodblock's bright tick and long upper modes taken out, its knock building over 4 ms and dropping at once (the ring was what sounded metallic); the taiko and tom given 2-5 dB more in the first 20 ms, their first 2 ms darker, and set 1.3-1.5 dB over the family; the reverse cymbal 15 dB darker at 9 kHz, its bloom reversed too, so the shimmer melts away before the end (its grain already matched the recording's: the modulation of each band's envelope is the same).
 
-Next users: the drum kit (`bank/drums`, still the `kick`, `snare` and `hat` recipes), an impact voice for the SFX page, drum sample kits.
+Next users: the drum kit (section 18), an impact voice for the SFX page, drum sample kits.
 
 Demos: `out/gm_v2/perc/`.
 
@@ -690,6 +690,20 @@ What they show, and what it took:
 - **Gunshot:** flat for 20–40 ms, then 20 dB down with echoes at 46 and 118 ms; the tail narrows to 500–1500 Hz.
 
 Levels: a held C4 at −19.5 to −21.5 LUFS, as the old ones; even over C2–C7. Demos: `out/gm_v2/sfx/`.
+
+## 18. The drum kit (notes 35–81)
+
+In `D:/12_library/gak/reference/drumkit/`, all CC0, measured only: three sampled kits (`rusty`, `franken`, `virtuosity`), VCSL's and FreePats' percussion, and Freesound recordings for the rest.
+
+The old kit was the library's `kick`, `snare` and `hat` recipes: one hit each, scaled. Now each drum is a patch (`AKGeneralMidi._drum_hit`: `modes` with a pitch `drop`, a `fast` cluster for the slap, a `slow` one for shell and wires, a `beater`, a little room and a `push`).
+
+- **Pitch and snap.** The first try sat lower than the recordings and was duller: tuned by the fundamental, which a real drum hardly has after the strike. Tuned by the overtones instead, with a shorter early part and less push. A drum is nearly all spike, so the push (a saturator) is what brings the body up; past about 2.5 dB it eats the snap.
+- **Cymbals.** "Robotic followed by noise": too few modes, all alike, blurred to hide it. Resolved one by one, a real cymbal's resonances are 1000–1500 lines, unequal by 6–10 dB in groups with gaps between, each ringing its own time (more alike above 1.5 kHz), and none of them wanders. → `count` to 2048, `spread_db`, `group_hz`, `decay_spread`, and no blur.
+- **No two hits alike.** Velocity reaches the patch in eight steps (a third number in a `bind` range), the patch voice's `hit` redraws a strike's random parts, and `stereo` keeps the cymbals' width. The live router renders five strengths and two takes of each, ahead of time with `prepare_drums`.
+- **Hand percussion.** Bongos, congas and timbales as the drums; agogos and wood blocks from the percussive programs' models; the whistle is a tone the ball flicks 200 Hz flat 35 times a second, the guiro a ridge every 5–7 ms into a gourd at 1.6 kHz, the cuica a squeal bent by the thumb, the triangle a steel rod's twenty modes.
+- **Without the native core** a crash of 1400 modes took minutes, so the patch voice thins clusters to 48 modes there (1–7 s a hit, within 2 dB).
+
+Demos: `out/gm_v2/drums/` (three hits of the recording, then three of ours).
 
 ## Revisit: the string programs with stiffness
 

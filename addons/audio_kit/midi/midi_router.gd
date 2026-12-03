@@ -57,7 +57,14 @@ var _players := {}  # channel -> AudioStreamPlayer
 var _drums: AudioStreamPlayer
 ## Channel 10's AKHitStream (with the native core, once a drum has played), else null.
 var drum_stream: Object
-var _drum_cache := {}  # recipe -> its buffer id in drum_stream, or its baked AudioStreamWAV
+## Channel 10: how many strengths each drum is rendered at (drums whose recipe binds intensity; the level follows
+## the velocity between them) and how many takes of each, so quick hits don't repeat.
+const DRUM_STRENGTHS := 5
+const DRUM_TAKES := 2
+## Without the native core a hit takes a second or more to render, so there are fewer: two strengths, one take.
+const DRUM_STRENGTHS_GDSCRIPT := 2
+var _drum_cache := {}  # [recipe, strength, take] -> its buffer id in drum_stream, or its baked AudioStreamWAV
+var _drum_last := {}   # recipe -> the take it last played
 var _choke_groups := {}  # choke group name -> its number in drum_stream (from 1)
 ## Fallback: choke group -> the AudioStreamPolyphonic stream ids its last hit plays on.
 var _choke_ids := {}
@@ -235,9 +242,79 @@ static func native_drums_available() -> bool:
 	return AKDsp.native_enabled and ClassDB.class_exists(&"AKHitStream")
 
 
+## The bake a hit plays: which strength and take, and the gain that makes up the rest of its velocity. A recipe that
+## doesn't bind intensity has one bake, scaled.
+func _drum_shot(recipe: AKRecipe, vel: float) -> Dictionary:
+	vel = maxf(vel, 1e-3)
+	if not (recipe.bind.has("intensity") or recipe.bind.has(&"intensity")):
+		return {strength = 1.0, take = 0, gain = vel}
+	var steps := _drum_strengths()
+	var s := ceilf(clampf(vel, 0.0, 1.0) * steps) / steps
+	var takes := _drum_takes(recipe)
+	var take := (int(_drum_last.get(recipe, -1)) + 1) % takes
+	_drum_last[recipe] = take
+	return {strength = s, take = take, gain = vel / s}
+
+
+func _drum_strengths() -> int:
+	return DRUM_STRENGTHS if drum_stream != null else DRUM_STRENGTHS_GDSCRIPT
+
+
+func _drum_takes(recipe: AKRecipe) -> int:
+	return mini(DRUM_TAKES, maxi(1, recipe.round_robin)) if drum_stream != null else 1
+
+
+## A drum's bake, made the first time it is needed.
+func _drum_buffer(recipe: AKRecipe, strength: float, take: int) -> Variant:
+	var key := [recipe, strength, take]
+	if not _drum_cache.has(key):
+		if drum_stream != null:
+			var buf := AK.render(recipe, strength, {}, take)
+			_drum_cache[key] = drum_stream.call(&"add_buffer", buf.l, buf.r)
+		else:
+			_drum_cache[key] = AK.bake(recipe, strength, {}, take)
+	return _drum_cache[key]
+
+
+## Render drums before they are played, so none is made during a tune: `notes` (empty: the whole GM map) at
+## every strength and take. Takes a few seconds for the whole kit; call it while loading.
+func prepare_drums(notes: Array = []) -> void:
+	var b := _bank()
+	if b == null:
+		return
+	_drum_player()
+	for n: int in (notes if not notes.is_empty() else range(35, 82)):
+		var r: Variant = b.drum_for(n).get("recipe")
+		var recipe: AKRecipe = r if r is AKRecipe else (load(String(r)) if (r is String and ResourceLoader.exists(r)) else null)
+		if recipe == null:
+			continue
+		var bound := recipe.bind.has("intensity") or recipe.bind.has(&"intensity")
+		for s in _drum_strengths() if bound else 1:
+			for t in _drum_takes(recipe) if bound else 1:
+				_drum_buffer(recipe, float(s + 1) / _drum_strengths() if bound else 1.0, t)
+
+
 ## Channel 10's player (made by the first drum), or null.
 func drum_player() -> AudioStreamPlayer:
 	return _drums
+
+
+func _drum_player() -> void:
+	if _drums != null:
+		return
+	_drums = AudioStreamPlayer.new()
+	if native_drums_available():
+		drum_stream = ClassDB.instantiate(&"AKHitStream")
+		drum_stream.set(&"sample_rate", AK.sample_rate)
+		drum_stream.set(&"voice_limit", drum_polyphony)
+		_drums.stream = drum_stream
+	else:
+		_drums.stream = AudioStreamPolyphonic.new()
+		(_drums.stream as AudioStreamPolyphonic).polyphony = drum_polyphony
+	_drums.bus = bus
+	add_child(_drums)
+	if _drums.is_inside_tree():
+		_drums.play()
 
 
 func _drum(note: int, vel: float) -> void:
@@ -249,28 +326,12 @@ func _drum(note: int, vel: float) -> void:
 	var recipe: AKRecipe = r if r is AKRecipe else (load(String(r)) if (r is String and ResourceLoader.exists(r)) else null)
 	if recipe == null:
 		return
-	if _drums == null:
-		_drums = AudioStreamPlayer.new()
-		if native_drums_available():
-			drum_stream = ClassDB.instantiate(&"AKHitStream")
-			drum_stream.set(&"sample_rate", AK.sample_rate)
-			drum_stream.set(&"voice_limit", drum_polyphony)
-			_drums.stream = drum_stream
-		else:
-			_drums.stream = AudioStreamPolyphonic.new()
-			(_drums.stream as AudioStreamPolyphonic).polyphony = drum_polyphony
-		_drums.bus = bus
-		add_child(_drums)
-		if _drums.is_inside_tree():
-			_drums.play()
-	var gain := db_to_linear(volume_db) * maxf(vel, 1e-3)
+	_drum_player()
+	var shot := _drum_shot(recipe, vel)
+	var gain := db_to_linear(volume_db) * float(shot.gain)
 	var g := String(d.get("choke", ""))
 	if drum_stream != null:
-		var id: Variant = _drum_cache.get(recipe)
-		if id == null:
-			var buf := AK.render(recipe)
-			id = drum_stream.call(&"add_buffer", buf.l, buf.r)
-			_drum_cache[recipe] = id
+		var id: Variant = _drum_buffer(recipe, float(shot.strength), int(shot.take))
 		var group := 0
 		if g != "":
 			if not _choke_groups.has(g):
@@ -279,10 +340,7 @@ func _drum(note: int, vel: float) -> void:
 		# A choke group (the hats ...): this hit fades out the group's hits still ringing.
 		drum_stream.call(&"trigger", id, gain, 0.0, group, 0.0)
 		return
-	var wav: AudioStreamWAV = _drum_cache.get(recipe)
-	if wav == null:
-		wav = AK.bake(recipe)
-		_drum_cache[recipe] = wav
+	var wav: AudioStreamWAV = _drum_buffer(recipe, float(shot.strength), int(shot.take))
 	var pb := _drums.get_stream_playback() as AudioStreamPlaybackPolyphonic
 	if pb:
 		# A choke group: this hit stops the group's sounds still ringing (no fade without the core).

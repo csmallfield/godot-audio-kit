@@ -1,43 +1,130 @@
 [gd_resource type="Resource" script_class="AKRecipe" format=3]
 
-[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_hkacb"]
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_1psx6"]
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="2_kvg7f"]
+
+[sub_resource type="Resource" id="Resource_rm8r2"]
+script = ExtResource("1_1psx6")
+category = "drum"
+oscillators = Array[Dictionary]([{
+&"drift": 0.0,
+&"level": 0.8,
+&"shape": "sine"
+}, {
+&"drift": 0.0,
+&"level": 0.035,
+&"ratio": 2.0,
+&"shape": "sine"
+}, {
+&"drift": 0.0,
+&"level": 0.02,
+&"ratio": 3.0,
+&"shape": "sine"
+}, {
+&"bands": [[1500.0, -14.0, 600.0, 0.0], [2300.0, -2.0, 600.0, 0.0], [2800.0, 0.0, 600.0, 0.0], [3600.0, -6.0, 600.0, 0.0], [5600.0, -5.0, 600.0, 0.0], [9000.0, -14.0, 600.0, 0.0]],
+&"blur": 1.5,
+&"count": 110,
+&"drift": 0.0,
+&"level": 0.06,
+&"level_jitter_db": 1.0,
+&"shape": "cluster",
+&"spacing": 0.7,
+&"track": 0.0
+}])
+filter = {
+&"type": "off"
+}
+amp_env = {
+&"release_s": 0.018,
+&"stages": [{
+&"level": 0.55,
+&"time_s": 0.02
+}, {
+&"level": 1.0,
+&"time_s": 0.03
+}],
+&"start": 0.0,
+&"sustain": 1
+}
+env2 = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.022,
+&"release_s": 0.05,
+&"sustain": 0.0
+}
+lfo1 = {
+&"interp": "linear",
+&"points": [0.3, 0.4, 0.4, 0.3, 0.1, -0.6, -1.0, -0.7],
+&"rate_hz": 34.0,
+&"shape": "custom"
+}
+lfo2 = {
+&"rate_hz": 9.0,
+&"shape": "smooth"
+}
+mods = Array[Dictionary]([{
+&"amount": 0.85,
+&"dest": "pitch",
+&"source": "lfo1"
+}, {
+&"amount": 0.4,
+&"dest": "amp",
+&"source": "lfo1"
+}, {
+&"amount": 0.22,
+&"dest": "lfo1.rate",
+&"source": "lfo2"
+}, {
+&"amount": 0.12,
+&"dest": "pitch",
+&"source": "lfo2"
+}, {
+&"amount": -2.6,
+&"dest": "pitch",
+&"source": "env2"
+}])
+polyphony = 4
+velocity_sens = 1.0
+gain_db = -3.5
 
 [resource]
 resource_name = "gak_gm_drum_long_whistle"
-script = ExtResource("1_hkacb")
-voice = &"tone"
+script = ExtResource("2_kvg7f")
+voice = &"patch"
 params = {
-&"attack_s": 0.006,
-&"decay_s": 0.05,
-&"freq_hz": 2350.0,
-&"gate_s": 0.42,
-&"release_s": 0.025,
-&"sustain": 0.85,
-&"vibrato_hz": 26.0,
-&"vibrato_semitones": 0.9,
-&"wave": &"sine"
+&"freq_hz": 2700.0,
+&"gate_s": 0.62,
+&"length_s": 0.74,
+&"patch": SubResource("Resource_rm8r2"),
+&"stereo": true
 }
-layers = Array[Dictionary]([{
-&"gain_db": -16.0,
-&"params": {
-&"color_hz": 3000.0,
-&"crackles_per_s": 0.0,
-&"fade_s": 0.01,
-&"hiss": 1.0,
-&"length_s": 0.47,
-&"q": 0.8
-},
-&"voice": &"static"
-}])
 fx = Array[Dictionary]([{
-&"high_db": -3.0,
-&"high_hz": 8000.0,
-&"type": &"eq"
+&"damp": 0.4,
+&"mix": 0.04,
+&"quality": &"small",
+&"room": 0.42,
+&"type": &"room"
+}, {
+&"drive_db": 1.0,
+&"mix": 1.0,
+&"tone_hz": 16000.0,
+&"type": &"saturate"
+}, {
+&"db": 0.9,
+&"type": &"gain"
+}, {
+&"ceiling_db": -1.0,
+&"release_s": 0.01,
+&"type": &"limit"
 }, {
 &"type": &"dcblock"
-}, {
-&"peak_db": -3.0,
-&"type": &"normalize"
 }])
-gain_db = -19.0
+bind = {
+&"intensity": {
+&"velocity": [0.0, 1.0, 8]
+}
+}
+round_robin = 3
+gain_db = -23.0
 pan = 0.15

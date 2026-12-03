@@ -1,22 +1,134 @@
 [gd_resource type="Resource" script_class="AKRecipe" format=3]
 
-[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_3fwra"]
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_bw7ta"]
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="2_83rit"]
+
+[sub_resource type="Resource" id="Resource_4btgk"]
+script = ExtResource("1_bw7ta")
+category = "drum"
+oscillators = Array[Dictionary]([{
+&"contact_ms": 0.06,
+&"contact_velocity": 2.5,
+&"drift": 0.0,
+&"level": 1.0,
+&"modes": [{
+&"decay_s": 0.03,
+&"level": 0.0562,
+&"ratio": 0.93
+}, {
+&"decay_s": 0.016,
+&"level": 0.2818,
+&"ratio": 0.964,
+&"rise_s": 0.003
+}, {
+&"decay_s": 0.009,
+&"level": 1.0,
+&"ratio": 1.0,
+&"rise_s": 0.0035
+}, {
+&"decay_s": 0.055,
+&"level": 0.1413,
+&"ratio": 1.0
+}, {
+&"decay_s": 0.018,
+&"level": 0.2818,
+&"ratio": 1.018,
+&"rise_s": 0.003
+}, {
+&"decay_s": 0.035,
+&"level": 0.0794,
+&"ratio": 1.05
+}, {
+&"decay_s": 0.016,
+&"level": 0.1585,
+&"ratio": 1.075,
+&"rise_s": 0.003
+}, {
+&"decay_s": 0.012,
+&"level": 0.0631,
+&"ratio": 1.6
+}, {
+&"decay_s": 0.009,
+&"level": 0.1,
+&"ratio": 2.256,
+&"rise_s": 0.002
+}, {
+&"decay_s": 0.008,
+&"level": 0.0631,
+&"ratio": 2.35
+}],
+&"normalize": false,
+&"phase_spread": 1.0,
+&"semitones": 12.0,
+&"shape": "modal",
+&"vary_db": 2.5
+}, {
+&"bands": [[174.0, -10.0, 0.006, 0.002], [348.0, 0.0, 0.0055, 0.003], [615.0, -6.0, 0.0045, 0.0025], [1123.0, -14.0, 0.0035, 0.002], [2407.0, -30.0, 0.002]],
+&"contact_ms": 0.03,
+&"contact_velocity": 3.0,
+&"count": 130,
+&"drift": 0.0,
+&"level": 0.9,
+&"semitones": 12.0,
+&"shape": "cluster",
+&"spacing": 0.7,
+&"track": 0.8,
+&"vary_db": 2.0,
+&"velocity_sens": 0.3
+}])
+filter = {
+&"cutoff_hz": 12000.0,
+&"q": 0.6,
+&"type": "lowpass"
+}
+amp_env = {
+&"attack_s": 0.0002,
+&"curve": "exp",
+&"decay_s": 3.0,
+&"release_s": 0.1,
+&"sustain": 1.0
+}
+polyphony = 4
+velocity_sens = 1.0
+gain_db = -2.5
 
 [resource]
 resource_name = "gak_gm_drum_low_wood_block"
-script = ExtResource("1_3fwra")
-voice = &"mallet"
+script = ExtResource("2_83rit")
+voice = &"patch"
 params = {
-&"decay_s": 0.07,
-&"freq_hz": 700.0,
-&"hardness": 0.75,
-&"material": &"wood"
+&"freq_hz": 505.0,
+&"gate_s": 0.5,
+&"length_s": 0.55,
+&"patch": SubResource("Resource_4btgk"),
+&"stereo": true
 }
 fx = Array[Dictionary]([{
-&"type": &"dcblock"
+&"damp": 0.4,
+&"mix": 0.04,
+&"quality": &"small",
+&"room": 0.42,
+&"type": &"room"
 }, {
-&"peak_db": -3.0,
-&"type": &"normalize"
+&"drive_db": 1.0,
+&"mix": 1.0,
+&"tone_hz": 16000.0,
+&"type": &"saturate"
+}, {
+&"db": 0.9,
+&"type": &"gain"
+}, {
+&"ceiling_db": -1.0,
+&"release_s": 0.01,
+&"type": &"limit"
+}, {
+&"type": &"dcblock"
 }])
+bind = {
+&"intensity": {
+&"velocity": [0.0, 1.0, 8]
+}
+}
+round_robin = 3
 gain_db = -11.0
 pan = 0.3

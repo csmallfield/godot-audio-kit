@@ -65,12 +65,12 @@ const DRUM_OTHER := "percussion"
 ## as a program's note does; from the library's room kit's balance, the snare, clap, toms and hats
 ## come up (in a GM groove the snare sits about 5 LU under the kick, the hats 13); cymbals and hand
 ## percussion sit under the drums, sustained or dense sounds (whistles, shakers) lower still.
-const DRUM_TRIM_DB := {35: -3.0, 36: -3.0, 37: -9.0, 38: -1.0, 39: -3.0, 40: -6.0, 41: -5.0, 42: -8.0, 43: -5.0,
-	44: -10.0, 45: -5.0, 46: -9.0, 47: -5.0, 48: -5.0, 49: -12.0, 50: -5.0, 51: -14.0, 52: -14.0,
-	53: -13.0, 54: -12.0, 55: -14.0, 56: -13.0, 57: -12.0, 58: -12.0, 59: -14.0, 60: -9.0, 61: -9.0,
-	62: -9.0, 63: -9.0, 64: -9.0, 65: -9.0, 66: -9.0, 67: -13.0, 68: -13.0, 69: -15.0, 70: -15.0,
-	71: -19.0, 72: -19.0, 73: -14.0, 74: -14.0, 75: -12.0, 76: -11.0, 77: -11.0, 78: -12.0, 79: -12.0,
-	80: -14.0, 81: -14.0}
+const DRUM_TRIM_DB := {35: -1.0, 36: 0.0, 37: -12.0, 38: 0.0, 39: -3.0, 40: -2.0, 41: -2.5, 42: -8.0, 43: -2.5,
+	44: -11.0, 45: -2.5, 46: -11.0, 47: -2.5, 48: -2.5, 49: -10.5, 50: -2.5, 51: -7.0, 52: -8.0,
+	53: -8.5, 54: -12.0, 55: -14.0, 56: -11.0, 57: -13.0, 58: -17.0, 59: -14.0, 60: -7.0, 61: -8.0,
+	62: -9.0, 63: -9.0, 64: -8.0, 65: -6.5, 66: -6.5, 67: -9.5, 68: -8.0, 69: -15.0, 70: -17.0,
+	71: -21.5, 72: -23.0, 73: -14.0, 74: -15.0, 75: -12.0, 76: -11.0, 77: -11.0, 78: -14.5, 79: -13.0,
+	80: -10.0, 81: -8.0}
 
 ## The kit across the stereo field, as the audience hears it: hats and high toms to the right, floor
 ## toms and the ride to the left, hand percussion spread either side.
@@ -99,101 +99,15 @@ static func drum_path(note: int) -> String:
 	return BANK_DIR + "drums/%d_%s.tres" % [note, drum_slug(note)]
 
 
-## The recipe for a GM drum note: the kit-made library's sounds where one fits (its room kit: a
-## room on the kick, snare, toms and hats), recipes of the same voices where none does (the deeper
-## kick, six toms, the Latin percussion, whistles, guiros, cuicas), each normalised as the library's
-## are, then levelled (DRUM_TRIM_DB) and placed (DRUM_PAN).
+## The recipe for a GM drum note: a patch struck at eight strengths in three takes (_drum_hit), levelled
+## (DRUM_TRIM_DB) and placed (DRUM_PAN); for anything else on channel 10, a dry tick.
 static func drum_recipe(note: int) -> AKRecipe:
-	var r: AKRecipe
-	match note:
-		35:  # a bigger, softer-beatered kick: lower, longer, less click
-			r = _drum_rcp(&"kick", {tune_hz = 46.0, punch = 2.4, drop_s = 0.035, decay_s = 0.42, click = 0.3, drive = 0.15}, [_DRUM_ROOM])
-		36: r = _lib("kicks", "kick_room")
-		37: r = _lib("perc", "rim")
-		38: r = _lib("snares", "snare_room")
-		39: r = _lib("claps", "clap_room")
-		40: r = _lib("snares", "snare_909")
-		41: r = _tom(82.0, 0.3, true)
-		43: r = _tom(98.0, 0.28, true)
-		45: r = _tom(118.0, 0.25)
-		47: r = _tom(140.0, 0.23)
-		48: r = _tom(166.0, 0.22)
-		50: r = _tom(198.0, 0.2)
-		42: r = _lib("hats", "hat_room")
-		44: r = _lib("hats", "hat_pedal")
-		46: r = _lib("hats", "hat_open_room")
-		49: r = _lib("cymbals", "crash")
-		51: r = _lib("cymbals", "ride")
-		52: r = _lib("cymbals", "china")
-		53: r = _lib("cymbals", "ride_bell")
-		54: r = _lib("perc", "tambourine")
-		55: r = _lib("cymbals", "splash")
-		56: r = _lib("perc", "cowbell")
-		57: r = _lib("cymbals", "crash_bright")
-		58:  # vibraslap: a wooden ball rattling the teeth of a metal box: a fast, fading ratchet ringing
-			r = _drum_rcp(&"ratchet", {length_s = 0.9, start_rate_hz = 32.0, end_rate_hz = 24.0, click_hz = 2600.0, q = 9.0, click_decay_s = 0.012,
-				jitter = 0.15, fade = 0.95},
-				[{type = &"highpass", cutoff_hz = 600.0}],
-				[{voice = &"click", gain_db = -4.0, params = {mode = &"band", freq_hz = 900.0, q = 2.0, decay_s = 0.01, body_hz = 220.0, body = 0.4}}])
-		59: r = _lib("cymbals", "ride_dry")
-		60: r = _lib("perc", "bongo_high")
-		61: r = _lib("perc", "bongo_low")
-		62:  # mute high conga: the palm left on the head: short and higher, a slap
-			r = _drum_rcp(&"boing", {start_hz = 360.0, end_hz = 300.0, drop_s = 0.015, decay_s = 0.05, click = 0.8, click_hz = 4000.0})
-		63: r = _lib("perc", "conga_high")
-		64: r = _lib("perc", "conga_low")
-		65, 66:  # timbales: a thin head on a steel shell: the head's pitch and the shell's ring
-			var hz := 520.0 if note == 65 else 390.0
-			r = _drum_rcp(&"boing", {start_hz = hz * 1.12, end_hz = hz, drop_s = 0.02, decay_s = 0.22, click = 0.7, click_hz = 5000.0},
-				[{type = &"eq", mid_db = 3.0, mid_hz = 2500.0, mid_q = 0.8}],
-				[{voice = &"mallet", gain_db = -9.0, params = {freq_hz = hz * 2.9, material = &"metal", decay_s = 0.35, damping = 0.5, hardness = 0.7}}])
-		67, 68:  # agogo: two cone bells, high and low, struck with a stick
-			r = _drum_rcp(&"mallet", {freq_hz = 880.0 if note == 67 else 620.0, material = &"metal", decay_s = 0.45, damping = 0.6, hardness = 0.85},
-				[{type = &"highpass", cutoff_hz = 300.0}])
-		69:  # cabasa: steel beads rolled on a gourd: a dense crackle of grains in a bright hiss
-			r = _drum_rcp(&"static", {length_s = 0.16, hiss = 0.7, color_hz = 8500.0, q = 1.0, crackles_per_s = 900.0, crackle = 0.6, fade_s = 0.01, fade_out_s = 0.12})
-		70: r = _lib("perc", "shaker")
-		71, 72:  # samba whistle: a pea trilling a high tone, short or long, breath around it
-			var long := note == 72
-			r = _drum_rcp(&"tone", {wave = &"sine", freq_hz = 2350.0, vibrato_hz = 26.0, vibrato_semitones = 0.9, attack_s = 0.006, decay_s = 0.05, sustain = 0.85,
-				gate_s = 0.42 if long else 0.07, release_s = 0.025},
-				[{type = &"eq", high_db = -3.0, high_hz = 8000.0}],
-				[{voice = &"static", gain_db = -16.0, params = {length_s = 0.47 if long else 0.12, hiss = 1.0, color_hz = 3000.0, q = 0.8, crackles_per_s = 0.0, fade_s = 0.01}}])
-		73, 74:  # guiro: a stick scraped along the ridges of a gourd, a short flick or a long stroke
-			var long := note == 74
-			r = _drum_rcp(&"ratchet", {length_s = 0.42 if long else 0.1, start_rate_hz = 36.0 if long else 48.0, end_rate_hz = 50.0 if long else 60.0,
-				click_hz = 3200.0, q = 3.5, click_decay_s = 0.003, jitter = 0.12, fade = 0.2 if long else 0.4},
-				[{type = &"bandpass", cutoff_hz = 2600.0, q = 0.7}],
-				[{voice = &"static", gain_db = -12.0, params = {length_s = 0.42 if long else 0.1, hiss = 0.8, color_hz = 4000.0, q = 1.2, crackles_per_s = 0.0, fade_s = 0.02}}])
-		75: r = _lib("perc", "clave")
-		76: r = _lib("perc", "wood_block_high")
-		77: r = _lib("perc", "wood_block_low")
-		78, 79:  # cuica: a stick rubbed inside a drum, the head's pitch squeezed by the thumb: a short muted
-			# "huh", or an open whoop rising
-			if note == 78:
-				r = _drum_rcp(&"tone", {wave = &"triangle", freq_hz = 700.0, end_hz = 560.0, glide_s = 0.03, attack_s = 0.004, decay_s = 0.06, sustain = 0.0,
-					gate_s = 0.06, release_s = 0.02}, [{type = &"lowpass", cutoff_hz = 2400.0}])
-			else:
-				r = _drum_rcp(&"tone", {wave = &"triangle", freq_hz = 380.0, end_hz = 720.0, glide_s = 0.07, attack_s = 0.01, decay_s = 0.18, sustain = 0.3,
-					gate_s = 0.2, release_s = 0.05}, [{type = &"lowpass", cutoff_hz = 2600.0}])
-		80: r = _drum_rcp(&"mallet", {freq_hz = 3200.0, material = &"metal", decay_s = 0.07, damping = 0.4, hardness = 0.7})
-		81: r = _lib("perc", "triangle")
-		_:   # anything else on channel 10: a dry tick
-			r = _drum_rcp(&"click", {mode = &"band", freq_hz = 2500.0, q = 3.0, decay_s = 0.02})
+	var r := _kit_drum(note)
+	if r == null:
+		r = _drum_rcp(&"click", {mode = &"band", freq_hz = 2500.0, q = 3.0, decay_s = 0.02})
 	r.gain_db = float(DRUM_TRIM_DB.get(note, -12.0))
 	r.pan = float(DRUM_PAN.get(note, 0.0))
 	r.resource_name = "gak_gm_drum_" + drum_slug(note)
-	return r
-
-
-const _DRUM_ROOM := {type = &"room", room = 0.45, damp = 0.4, mix = 0.28, quality = &"small"}
-
-
-## A library sound (a copy, its own resource).
-static func _lib(folder: String, sound: String) -> AKRecipe:
-	var r: AKRecipe = (load(AKLibrary.path_of(folder, sound)) as AKRecipe).duplicate(true)
-	for m in r.get_meta_list():
-		r.remove_meta(m)
 	return r
 
 
@@ -205,10 +119,302 @@ static func _drum_rcp(voice: StringName, params: Dictionary, fx: Array = [], lay
 	return _rcp(voice, params, f, layers)
 
 
-## A tom as the library's room toms: a head's pitch falling from a third above, a stick's click,
-## the floor toms' sub, the room.
-static func _tom(hz: float, decay_s: float, floor := false) -> AKRecipe:
-	return _drum_rcp(&"boing", {start_hz = hz * 1.5, end_hz = hz, drop_s = 0.07, decay_s = decay_s, click = 0.35, sub = 0.2 if floor else 0.0}, [_DRUM_ROOM])
+## The kit's drums as patches: a skin's few pitched modes, the stick's and shell's slap gone in a few milliseconds, and
+## what rings after it (the shell, the snare wires, the room), each measured on recordings (Big Rusty Drums,
+## Frankensnare, Virtuosity Drums, VCSL: all CC0; measured only). `o`: `hz` the pitch, `modes` [[ratio, dB, decay]...],
+## `fast` and `slow` [[hz, dB an octave, decay_s, rise_s]...] with their levels, `drop` [semitones, time constant],
+## `blur` of the slow part (a snare's wires are noise, a shell rings), `beater` [contact ms, octaves longer when soft].
+static func _drum(o: Dictionary) -> AKPatch:
+	var b: Array = o.get("beater", [0.03, 4.0])
+	var oscs := []
+	if o.has("modes"):
+		oscs.append({shape = "modal", modes = _struck(o.modes), normalize = false, level = float(o.get("level", 1.0)), contact_ms = float(b[0]) * 3.0, contact_velocity = float(b[1]) * 0.7, vary_db = float(o.get("vary", 2.0)), drift = 0.0})
+	if o.has("fast"):
+		oscs.append({shape = "cluster", bands = o.fast, count = int(o.get("fast_n", 170)), spacing = 0.7, blur = float(o.get("fast_blur", 1.0)), track = 0.0, pan_spread = 0.2, level = float(o.fast_level), contact_ms = float(b[0]), contact_velocity = float(b[1]), vary_db = 2.0, seed = int(o.get("seed", 1)), drift = 0.0})
+	if o.has("slow"):
+		oscs.append({shape = "cluster", bands = o.slow, count = int(o.get("slow_n", 220)), spacing = float(o.get("spacing", 0.7)), blur = float(o.get("blur", 1.0)), spread_db = float(o.get("uneven", 0.0)), decay_spread = float(o.get("uneven_decay", 0.0)), group_hz = float(o.get("group", 90.0)), track = 0.0, pan_spread = float(o.get("wide", 0.5)), level = float(o.slow_level), contact_ms = float(b[0]) * 0.7, contact_velocity = float(b[1]), vary_db = 2.0, seed = int(o.get("seed", 1)) + 50, drift = 0.0})
+		if o.has("slow_env"):
+			oscs.back().level_env = 4
+	var p := _new(oscs, {type = "off"}, {attack_s = 0.0, decay_s = 6.0, sustain = 1.0, release_s = 0.05, curve = "exp"})
+	if o.has("drop"):
+		p.env2 = {attack_s = 0.0, decay_s = float(o.drop[1]), sustain = 0.0, release_s = 0.1, curve = "exp"}
+		p.mods = [{source = "env2", dest = "osc1.pitch", amount = float(o.drop[0]) * 0.5}, {source = "env2", via = "velocity", dest = "osc1.pitch", amount = float(o.drop[0]) * 0.5}]
+	if o.has("slow_env"):
+		p.envelopes = [o.slow_env]
+	p.velocity_sens = 1.0
+	p.polyphony = 4
+	p.gain_db = float(o.get("gain", 0.0))
+	p.category = "drum"
+	var fx: Array[Dictionary] = []
+	for e: Dictionary in o.get("fx", []):
+		fx.append(e)
+	p.effects = fx
+	return p
+
+
+## The kick, snare and tom recipes: eight strengths (a harder hit is brighter, not only louder), three takes, the room.
+static func _drum_hit(o: Dictionary) -> AKRecipe:
+	var r := _rcp(&"patch", {patch = _drum(o), freq_hz = float(o.get("hz", 261.6256)), gate_s = float(o.len), length_s = float(o.len) + 0.05, stereo = true}, [])
+	var f: Array[Dictionary] = []
+	if float(o.get("room", 0.1)) > 0.0:
+		f.append({type = &"room", room = 0.42, damp = 0.4, mix = float(o.get("room", 0.1)), quality = &"small"})
+	# A recorded drum is nearly all spike: kept whole, its body would sit 8-12 dB under the rest of the band. Rounded
+	# off and caught, as any mixed kit's is; softer hits pass untouched.
+	f.append({type = &"saturate", drive_db = float(o.get("push", 2.5)), tone_hz = 16000.0, mix = 1.0})
+	f.append({type = &"gain", db = float(o.get("push", 2.5)) * 0.9})
+	f.append({type = &"limit", ceiling_db = -1.0, release_s = 0.01})
+	f.append({type = &"dcblock"})
+	r.fx = f
+	r.bind = {intensity = {velocity = [0.0, 1.0, 8]}}
+	r.round_robin = 3
+	return r
+
+
+## A tom of `hz`: the skin's modes, its pitch settling 2-3 semitones in 40 ms, the smaller the shorter.
+static func _tom(note: int, hz: float) -> AKRecipe:
+	var k := pow(150.0 / hz, 0.4)
+	var m := []
+	for r: Array in [[1.0, 0.0, 0.032], [1.0, -6.0, 0.11], [1.0, -20.0, 0.3], [1.42, -9.0, 0.05], [1.62, -4.0, 0.032], [1.86, -3.0, 0.034], [2.2, -8.0, 0.05], [2.68, -10.0, 0.07], [3.35, -15.0, 0.1], [4.2, -18.0, 0.08], [5.5, -20.0, 0.05]]:
+		m.append([r[0], r[1], snappedf(float(r[2]) * k, 0.001)])
+	var s := sqrt(hz / 130.0)
+	return _drum_hit({hz = hz, modes = m, level = 0.75, drop = [2.8, 0.035], len = 1.4 * k,
+		fast = [[90.0 * s, -5.0, 0.016, 0.002], [200.0 * s, 0.0, 0.013, 0.0015], [450.0 * s, -1.0, 0.011, 0.001], [950.0, -4.0, 0.01, 0.0006], [2000.0, -8.0, 0.009, 0.0004], [4200.0, -12.0, 0.007, 0.0003], [9000.0, -22.0, 0.004, 0.0]], fast_level = 0.95,
+		slow = [[70.0 * s, -10.0, 0.22 * k], [180.0 * s, -1.0, 0.19 * k], [360.0 * s, -3.0, 0.17 * k], [750.0, -3.0, 0.13], [1500.0, -5.0, 0.1], [3000.0, -9.0, 0.09], [6000.0, -18.0, 0.09], [12000.0, -32.0, 0.08]], slow_level = 0.42, blur = 0.8, beater = [0.025, 4.0], gain = DRUM_GAIN_DB[note], room = 0.12})
+
+
+## A patch of its own as a kit drum: its pitch `hz`, `len` seconds, struck and finished as the others.
+static func _patch_hit(p: AKPatch, hz: float, len: float, note: int, push := 1.0) -> AKRecipe:
+	p.velocity_sens = 1.0
+	p.polyphony = 4
+	p.gain_db = float(DRUM_GAIN_DB[note])
+	p.category = "drum"
+	var r := _rcp(&"patch", {patch = p, freq_hz = hz, gate_s = len, length_s = len + 0.05, stereo = true}, [{type = &"room", room = 0.42, damp = 0.4, mix = 0.04, quality = &"small"},
+		{type = &"saturate", drive_db = push, tone_hz = 16000.0, mix = 1.0}, {type = &"gain", db = push * 0.9}, {type = &"limit", ceiling_db = -1.0, release_s = 0.01}, {type = &"dcblock"}])
+	r.bind = {intensity = {velocity = [0.0, 1.0, 8]}}
+	r.round_robin = 3
+	return r
+
+
+## The agogo and wood block programs as kit drums, without their rooms and limiters.
+static func _bell_hit(note: int, program: int, hz: float, len: float, clank := 1.0) -> AKRecipe:
+	var p := _percussive(program)
+	for o: Dictionary in p.oscillators:
+		if o.shape == "cluster":
+			o.level = float(o.level) * clank
+	p.effects = []
+	p.mods = []
+	return _patch_hit(p, hz * 0.5, len, note)
+
+
+## Timbales: a thin skin drawn tight on a steel shell, a light stick: crack, and the shell ringing on.
+static func _timbale(note: int, k: float) -> AKRecipe:
+	return _drum_hit({hz = 181.0 * k, len = 0.9, modes = [[1.0, -1.0, 0.045], [1.55, -8.0, 0.014], [1.98, -15.0, 0.14], [2.38, -14.0, 0.04], [2.575, -8.0, 0.045], [2.575, -18.0, 0.12], [2.87, -11.0, 0.045], [3.81, -25.0, 0.085], [4.15, -20.0, 0.04], [5.0, -22.0, 0.065], [5.235, -16.0, 0.036], [5.39, -24.0, 0.03], [7.23, -25.0, 0.06], [8.4, -23.0, 0.035], [11.6, -26.0, 0.03]], drop = [0.8, 0.02],
+		fast = [[180.0, -6.0, 0.012], [400.0, -6.0, 0.01], [800.0, -2.0, 0.014], [1600.0, -2.0, 0.007], [3000.0, 0.0, 0.004], [6000.0, -6.0, 0.006], [12000.0, -13.0, 0.003]], fast_level = 0.4,
+		slow = [[200.0, -14.0, 0.2], [400.0, -8.0, 0.14], [800.0, -7.0, 0.16], [1500.0, -1.0, 0.06], [3000.0, 0.0, 0.05], [6000.0, -9.0, 0.05], [12000.0, -19.0, 0.04]], slow_level = 0.13, blur = 0.4, uneven = 5.0, beater = [0.01, 3.5], push = 2.0, room = 0.06, gain = DRUM_GAIN_DB[note]})
+
+
+## A samba whistle: a 2.7 kHz tone, and the ball inside flicking it 200 Hz flat and back some 35 times a second.
+static func _whistle(note: int, len: float) -> AKRecipe:
+	var p := _new([{shape = "sine", level = 0.8, drift = 0.0}, {shape = "sine", ratio = 2.0, level = 0.035, drift = 0.0}, {shape = "sine", ratio = 3.0, level = 0.02, drift = 0.0},
+		_colored([[1500, -14], [2300, -2], [2800, 0], [3600, -6], [5600, -5], [9000, -14]], 0.06, {track = 0.0, count = 110})],
+		{type = "off"}, {stages = [{time_s = 0.02, level = 0.55}, {time_s = 0.03, level = 1.0}], start = 0.0, sustain = 1, release_s = 0.018})
+	p.env2 = {attack_s = 0.0, decay_s = 0.022, sustain = 0.0, release_s = 0.05, curve = "exp"}
+	p.lfo1 = {shape = "custom", points = [0.3, 0.4, 0.4, 0.3, 0.1, -0.6, -1.0, -0.7], interp = "linear", rate_hz = 34.0}
+	p.lfo2 = {shape = "smooth", rate_hz = 9.0}
+	p.mods = [{source = "lfo1", dest = "pitch", amount = 0.85}, {source = "lfo1", dest = "amp", amount = 0.4}, {source = "lfo2", dest = "lfo1.rate", amount = 0.22}, {source = "lfo2", dest = "pitch", amount = 0.12}, {source = "env2", dest = "pitch", amount = -2.6}]
+	var r := _patch_hit(p, 2700.0, len, note)
+	r.params.length_s = len + 0.12
+	return r
+
+
+## A guiro: a stick drawn along a notched gourd, a ridge every 5-7 ms, the gourd answering at 1.6 kHz; the stroke leans in
+## and lifts.
+static func _guiro(note: int, len: float) -> AKRecipe:
+	var long := len > 0.3
+	var p := _new([{shape = "modal", modes = _struck([[0.23, -7.0, 0.02], [0.4, -8.0, 0.012], [0.8, -4.0, 0.006], [1.0, 0.0, 0.007], [1.13, -2.0, 0.006], [1.6, -3.0, 0.004], [2.1, -4.0, 0.004], [2.7, -4.0, 0.0035], [3.6, -6.0, 0.003], [5.0, -10.0, 0.0025]]), normalize = false, excite_from = 2, level = 16.0, drift = 0.0},
+		{shape = "grains", source = "noise", density = 150.0 if long else 180.0, grain_ms = 3.0, jitter = 0.3, envelope = "perc", level = 0.5, level_env = 4, drift = 0.0}],
+		{type = "lowpass", cutoff_hz = 7000.0, q = 0.5}, {attack_s = 0.0, decay_s = 6.0, sustain = 1.0, release_s = 0.06, curve = "exp"})
+	p.envelopes = [{stages = [{time_s = len * 0.08, level = 0.35}, {time_s = len * 0.35, level = 0.5}, {time_s = len * 0.32, level = 1.0}, {time_s = len * 0.17, level = 0.85}, {time_s = len * 0.08, level = 0.0}] if long else [{time_s = len * 0.55, level = 1.0, curve = "power", amount = 1.5}, {time_s = len * 0.2, level = 0.8}, {time_s = len * 0.25, level = 0.0}], start = 0.12, sustain = -1}]
+	p.lfo1 = {shape = "smooth", rate_hz = 22.0}
+	p.mods = [{source = "lfo1", dest = "osc1.level", amount = 5.0}, {source = "velocity", dest = "cutoff", amount = 0.8}]
+	var r := _patch_hit(p, 1620.0, len, note)
+	r.params.length_s = len + 0.25
+	return r
+
+
+## A cuica: a damp cloth drawn along a stick tied inside the skin: the skin grips and slips, a squeal with the drum's body
+## round it; the thumb on the skin sets the pitch: a short muffled "hoo", or a whoop that climbs.
+static func _cuica(note: int, open: bool) -> AKRecipe:
+	var p := _new([{shape = "saw", level = 0.5, filter = "1", drift = 0.0}, {shape = "triangle", level = 0.55, filter = "1", drift = 0.0},
+		_colored([[250, -10], [550, 0], [1100, -4], [2200, -10], [4500, -20]], 0.1, {filter = "1", track = 0.5, count = 110})],
+		{type = "lowpass", cutoff_hz = 1050.0 if open else 800.0, q = 1.3, slope_db = 24.0},
+		{stages = [{time_s = 0.022, level = 0.9}, {time_s = 0.14, level = 1.0}, {time_s = 0.07, level = 0.0}] if open else [{time_s = 0.018, level = 1.0}, {time_s = 0.05, level = 0.6}, {time_s = 0.035, level = 0.0}], start = 0.0, sustain = -1})
+	p.filter2 = {type = "highpass", cutoff_hz = 220.0, q = 0.7}
+	p.lfo1 = {shape = "custom", points = [-1.0, -0.6, 0.1, 0.65, 0.95, 1.0, 0.9] if open else [-0.3, 0.3, 0.5, 0.2, -0.4, -1.0], interp = "linear", once = true, rate_hz = 4.4 if open else 9.0}
+	p.lfo2 = {shape = "smooth", rate_hz = 55.0}
+	p.mods = [{source = "lfo1", dest = "pitch", amount = 5.5 if open else 2.0}, {source = "lfo1", dest = "cutoff", amount = 0.5}, {source = "lfo2", dest = "pitch", amount = 0.3}, {source = "lfo2", dest = "amp", amount = 0.25}, {source = "velocity", dest = "cutoff", amount = 0.8}, {source = "random", dest = "pitch", amount = 0.4}]
+	return _patch_hit(p, 385.0 if open else 400.0, 0.32 if open else 0.16, note, 2.0)
+
+
+## A triangle: a steel rod's bending modes, no note among them; held in the hand (`ring` small) they stop short.
+static func _triangle(note: int, ring: float) -> AKRecipe:
+	var m := []
+	for r: Array in [[0.357, -42.0, 1.3], [0.628, -33.0, 0.5], [0.802, -34.0, 0.3], [1.0, -17.0, 1.1], [1.289, -15.0, 0.22], [1.624, -26.0, 0.28], [1.634, -21.0, 0.24], [1.744, -31.0, 0.4], [1.875, -17.0, 0.4], [2.013, -33.0, 0.25], [2.21, -27.0, 0.22], [2.229, -17.0, 0.26], [2.48, -24.0, 0.12], [2.97, -22.0, 0.2], [3.049, -13.0, 0.2], [3.226, -15.0, 0.17], [3.6, -24.0, 0.18], [3.648, -20.0, 0.18], [3.934, -19.0, 0.12], [4.42, -30.0, 0.12]]:
+		m.append([r[0], float(r[1]) + (4.0 if ring < 1.0 and float(r[0]) > 1.5 else 0.0), maxf(0.035, float(r[2]) * ring)])
+	return _drum_hit({hz = 4019.0, len = 2.6 if ring >= 1.0 else 0.45, modes = m, level = 1.0, vary = 3.0,
+		fast = [[2500.0, -16.0, 0.012], [5000.0, -8.0, 0.015], [9000.0, -3.0, 0.015], [13500.0, 0.0, 0.01], [18000.0, -4.0, 0.007]], fast_level = 0.35, fast_blur = 0.2, beater = [0.003, 2.5], push = 0.5, room = 0.0, gain = DRUM_GAIN_DB[note]})
+
+
+## The gain that brings each drum, struck full, to a peak of -3 dBFS before it is pushed.
+const DRUM_GAIN_DB := {35: -11.5, 36: -16.0, 37: -8.6, 38: -13.2, 39: -6.9, 40: -10.2, 41: -13.3, 42: -24.4, 43: -14.4, 44: -18.4, 45: -13.1, 46: -10.6, 47: -13.8, 48: -13.4, 49: -13.3, 50: -12.7, 51: -29.2, 52: -11.9, 53: -18.4, 54: -10.3, 55: -13.4, 56: -11.9, 57: -12.2, 58: -19.4, 59: -18.3, 60: -9.4, 61: -6.7, 62: -9.3, 63: -7.6, 64: -7.8, 65: -11.6, 66: -11.4, 67: -6.2, 68: -8.1, 69: -10.7, 70: -11.1, 71: -3.4, 72: -3.5, 73: -4.6, 74: -3.9, 75: -7.4, 76: -2.1, 77: -2.5, 78: -4.7, 79: -6.8, 80: -9.4, 81: -5.9}
+
+
+static func _kit_drum(note: int) -> AKRecipe:
+	match note:
+		35:  # a 24" bass drum, open, a felt beater: the boom under jazz and orchestral tunes
+			return _drum_hit({hz = 76.0, modes = [[1.0, 0.0, 0.085, 0.004], [1.0, -5.0, 0.2, 0.004], [1.26, -5.0, 0.08], [1.75, -5.0, 0.07], [2.1, -4.0, 0.08], [2.7, -8.0, 0.08], [3.7, -9.0, 0.06], [5.4, -18.0, 0.05]], drop = [2.0, 0.03], len = 1.7,
+				fast = [[50.0, -6.0, 0.02, 0.004], [120.0, -1.0, 0.016, 0.003], [260.0, 0.0, 0.013, 0.002], [520.0, -4.0, 0.012, 0.0015], [1100.0, -11.0, 0.01, 0.001], [2500.0, -20.0, 0.008, 0.0005], [7000.0, -34.0, 0.005]], fast_level = 0.9,
+				slow = [[70.0, -6.0, 0.16], [130.0, 0.0, 0.18], [270.0, -1.0, 0.16], [550.0, -4.0, 0.1], [1200.0, -11.0, 0.08], [2600.0, -19.0, 0.08], [6000.0, -31.0, 0.07]], slow_level = 0.4, blur = 0.9, beater = [0.1, 2.5], gain = DRUM_GAIN_DB[35], room = 0.14, push = 3.5})
+		36:  # a 22" bass drum, a pillow in it, a hard beater: the thump, its click at 3.5 kHz, and out of the way
+			return _drum_hit({hz = 60.0, modes = [[1.0, 0.0, 0.04], [1.0, -5.0, 0.1], [1.62, -3.0, 0.04], [1.86, -3.0, 0.045], [2.3, -6.0, 0.1], [2.7, -9.0, 0.1], [4.2, -17.0, 0.05], [5.5, -15.0, 0.02]], drop = [5.0, 0.018], len = 0.9,
+				fast = [[60.0, -6.0, 0.014, 0.002], [130.0, -1.0, 0.011, 0.0015], [280.0, 0.0, 0.009, 0.001], [560.0, -3.0, 0.008, 0.0006], [1100.0, -7.0, 0.007, 0.0004], [2200.0, -8.0, 0.006, 0.0002], [3700.0, -6.0, 0.005], [7000.0, -16.0, 0.0035], [14000.0, -30.0, 0.002]], fast_level = 0.95,
+				slow = [[60.0, -6.0, 0.09], [130.0, 0.0, 0.1], [280.0, -2.0, 0.1], [600.0, -4.0, 0.08], [1300.0, -8.0, 0.07], [2800.0, -11.0, 0.065], [6000.0, -20.0, 0.06]], slow_level = 0.5, blur = 1.0, beater = [0.02, 4.0], gain = DRUM_GAIN_DB[36], room = 0.08, push = 4.5})
+		37:  # side stick: the stick laid across, its butt on the rim: a knock of wood near 1.7 kHz, the wires just stirred
+			return _drum_hit({hz = 330.0, modes = [[0.37, -16.0, 0.05], [0.47, -16.0, 0.045], [0.9, -14.0, 0.05], [1.0, -11.0, 0.05], [1.46, -15.0, 0.04], [2.4, -14.0, 0.025], [3.2, -7.0, 0.02], [5.1, -6.0, 0.018], [5.45, -10.0, 0.025], [8.2, -14.0, 0.012], [11.0, -14.0, 0.009]], level = 0.6, len = 0.5, vary = 3.0,
+				fast = [[300.0, -16.0, 0.01], [700.0, -8.0, 0.009, 0.0006], [1500.0, 0.0, 0.007, 0.0004], [3000.0, -1.0, 0.005, 0.0002], [6000.0, -6.0, 0.004], [13000.0, -18.0, 0.003]], fast_level = 0.32,
+				slow = [[130.0, -12.0, 0.1], [400.0, -9.0, 0.1], [900.0, -4.0, 0.085], [1800.0, 0.0, 0.08], [3600.0, -2.0, 0.08], [7000.0, -7.0, 0.07], [13000.0, -17.0, 0.05]], slow_level = 0.34, blur = 1.5, beater = [0.02, 3.0], gain = DRUM_GAIN_DB[37]})
+		38:  # a 14" steel snare: the skin's pop near 200 Hz, the stick, and the wires' hiss a moment after it
+			return _drum_hit({hz = 204.0, modes = [[1.0, -1.0, 0.018, 0.003], [1.0, -18.0, 0.07], [1.46, -9.0, 0.016, 0.002], [1.6, -15.0, 0.04], [1.91, -2.0, 0.016, 0.002], [1.91, -17.0, 0.07], [2.3, -14.0, 0.03], [2.9, -18.0, 0.035], [4.1, -24.0, 0.04]], drop = [1.5, 0.02], len = 0.9,
+				fast = [[170.0, -10.0, 0.014, 0.001], [350.0, -8.0, 0.012, 0.0008], [700.0, -7.0, 0.01, 0.0005], [1400.0, -6.0, 0.008, 0.0003], [2800.0, -2.0, 0.006, 0.0002], [5600.0, 0.0, 0.0045], [12000.0, -4.0, 0.003]], fast_level = 1.45,
+				slow = [[180.0, -14.0, 0.09, 0.001], [350.0, -10.0, 0.11, 0.001], [700.0, -5.0, 0.09, 0.0015], [1400.0, -1.0, 0.08, 0.002], [2800.0, 0.0, 0.08, 0.002], [5600.0, -4.0, 0.075, 0.0015], [11000.0, -12.0, 0.055, 0.001], [16000.0, -23.0, 0.045]], slow_level = 0.42, slow_n = 260, blur = 2.0, wide = 0.6, beater = [0.02, 4.0], gain = DRUM_GAIN_DB[38], room = 0.12})
+		39:  # claps: several hands, none together: four quick bursts and the room's answer
+			return _drum_hit({hz = 261.6, len = 0.7, slow = [[350.0, -18.0, 0.2], [600.0, -11.0, 0.2], [900.0, -5.0, 0.2], [1300.0, -1.0, 0.2], [2000.0, -1.0, 0.2], [3000.0, -1.0, 0.2], [5000.0, -2.0, 0.18], [9000.0, -4.0, 0.16], [15000.0, -14.0, 0.11]], slow_level = 1.0, slow_n = 300, blur = 2.0, wide = 0.8, beater = [0.015, 3.0],
+				slow_env = {stages = [{time_s = 0.0008, level = 0.8}, {time_s = 0.0085, level = 0.1, curve = "exp"}, {time_s = 0.0006, level = 0.95}, {time_s = 0.0095, level = 0.1, curve = "exp"}, {time_s = 0.0006, level = 0.75}, {time_s = 0.0075, level = 0.12, curve = "exp"}, {time_s = 0.0006, level = 1.0}, {time_s = 0.018, level = 0.2, curve = "exp"}, {time_s = 0.22, level = 0.0, curve = "exp"}], start = 0.0, sustain = -1}, gain = DRUM_GAIN_DB[39], room = 0.14})
+		40:  # electric snare: two tones diving and a gate of bright noise, as the electronic kits of the 80s
+			return _drum_hit({hz = 235.0, modes = [[1.0, -7.0, 0.035], [1.83, -6.0, 0.025], [2.7, -12.0, 0.015]], drop = [6.0, 0.016], len = 0.6, vary = 0.5,
+				fast = [[300.0, -12.0, 0.004], [1200.0, -4.0, 0.003], [4000.0, 0.0, 0.0025], [12000.0, -6.0, 0.002]], fast_level = 0.9,
+				slow = [[500.0, -14.0, 0.08], [1000.0, -5.0, 0.08], [2200.0, 0.0, 0.08], [5000.0, 0.0, 0.075], [10000.0, -4.0, 0.07], [17000.0, -14.0, 0.05]], slow_level = 0.48, slow_n = 260, blur = 2.0, wide = 0.4, beater = [0.01, 3.0], gain = DRUM_GAIN_DB[40], room = 0.1})
+		41: return _tom(41, 104.0)
+		43: return _tom(43, 121.0)
+		45: return _tom(45, 145.0)
+		47: return _tom(47, 170.0)
+		48: return _tom(48, 196.0)
+		50: return _tom(50, 226.0)
+		# cymbals
+		42:  # closed hi-hat: two 14" cymbals pressed together: the tip's tick at 9 kHz and a tenth of a second of hiss
+			return _drum_hit({fast = [[200.0, -45.0, 0.0079], [280.0, -43.3, 0.0103], [400.0, -45.0, 0.0113], [560.0, -30.8, 0.0175], [800.0, -22.3, 0.0294], [1130.0, -20.2, 0.0418], [1600.0, -20.4, 0.0459], [2260.0, -22.0, 0.0296], [3200.0, -13.7, 0.0191], [4500.0, -10.1, 0.016], [6400.0, -2.5, 0.0094], [9000.0, 0.0, 0.0047], [12700.0, -2.2, 0.0055], [17000.0, -12.5, 0.0145]],
+				fast_level = 6.84, fast_n = 130, fast_blur = 1.2,
+				slow = [[200.0, -22.3, 0.0856, 0.006], [280.0, -15.6, 0.0813, 0.006], [400.0, -19.5, 0.0856, 0.004], [560.0, -15.5, 0.0942, 0.003], [800.0, -19.7, 0.1082, 0.004], [1130.0, -20.5, 0.1242, 0.004], [1600.0, -18.6, 0.1242, 0.004], [2260.0, -12.7, 0.1133, 0.006], [3200.0, -8.4, 0.1033, 0.014], [4500.0, -2.4, 0.0942, 0.020], [6400.0, -1.9, 0.0856, 0.016], [9000.0, -1.3, 0.0735, 0.010], [12700.0, 0.0, 0.0695, 0.011], [17000.0, -17.1, 0.0802, 0.013]],
+				slow_level = 2.98, len = 0.5, slow_n = 260, blur = 0.8, wide = 0.3, beater = [0.008, 3.5], push = 1.0, room = 0.0, gain = DRUM_GAIN_DB[42]})
+		44:  # pedal hi-hat: no stick: the cymbals meet, so it swells for 10 ms and is gone
+			return _drum_hit({fast = [[200.0, -42.3, 0.003], [280.0, -25.9, 0.0124], [400.0, -9.4, 0.0124], [560.0, -42.3, 0.0061], [800.0, -6.6, 0.0124], [1130.0, -2.7, 0.0124], [1600.0, -4.3, 0.0061], [2260.0, -10.5, 0.0061], [3200.0, 0.0, 0.0061], [4500.0, -7.7, 0.0087], [6400.0, -6.2, 0.0061], [9000.0, -44.2, 0.0021], [12700.0, -44.7, 0.0025], [17000.0, -7.5, 0.0071]],
+				fast_level = 0.32, fast_n = 130, fast_blur = 1.2,
+				slow = [[200.0, -17.0, 0.1186, 0.008], [280.0, -13.8, 0.0987, 0.008], [400.0, -14.1, 0.09, 0.007], [560.0, -15.1, 0.09, 0.004], [800.0, -15.3, 0.09, 0.004], [1130.0, -13.4, 0.09, 0.007], [1600.0, -11.9, 0.09, 0.011], [2260.0, -9.9, 0.09, 0.017], [3200.0, -6.7, 0.09, 0.020], [4500.0, -3.4, 0.09, 0.020], [6400.0, -3.6, 0.0813, 0.020], [9000.0, 0.0, 0.0664, 0.020], [12700.0, -0.3, 0.06, 0.020], [17000.0, -6.0, 0.06, 0.020]],
+				slow_level = 3.24, len = 0.5, slow_n = 260, blur = 0.8, wide = 0.3, beater = [0.008, 3.5], push = 1.0, room = 0.0, gain = DRUM_GAIN_DB[44]})
+		46:  # open hi-hat: the pair ringing against each other: sizzling, never settling
+			return _drum_hit({fast = [[200.0, -41.7, 0.0087], [280.0, -39.1, 0.0079], [400.0, -40.2, 0.0113], [560.0, -32.8, 0.0296], [800.0, -15.1, 0.0323], [1130.0, -31.7, 0.0191], [1600.0, -11.8, 0.0271], [2260.0, -8.2, 0.0384], [3200.0, -6.8, 0.035], [4500.0, -1.8, 0.0418], [6400.0, 0.0, 0.0384], [9000.0, -4.9, 0.0294], [12700.0, -9.6, 0.0384], [17000.0, -11.7, 0.05]],
+				fast_level = 0.96, fast_n = 130, fast_blur = 1.2,
+				slow = [[200.0, -23.4, 0.2541, 0.003], [280.0, -23.3, 0.4283, 0.005], [400.0, -9.9, 0.5422, 0.009], [560.0, -0.3, 0.6, 0.010], [800.0, -2.8, 0.664, 0.006], [1130.0, -2.7, 0.6312, 0.006], [1600.0, -3.6, 0.664, 0.007], [2260.0, -4.0, 0.7731, 0.006], [3200.0, -1.4, 0.7348, 0.006], [4500.0, 0.0, 0.5703, 0.012], [6400.0, -0.8, 0.4049, 0.014], [9000.0, -3.4, 0.2916, 0.009], [12700.0, -8.9, 0.2421, 0.007], [17000.0, -16.1, 0.2307, 0.011]],
+				slow_level = 0.45, len = 2.2, slow_n = 1100, blur = 0.0, wide = 0.25, spacing = 0.35, uneven = 10.0, uneven_decay = 0.6, group = 160.0, beater = [0.008, 3.5], push = 1.0, room = 0.0, gain = DRUM_GAIN_DB[46]})
+		49:  # crash cymbal 1: a 17" crash hit on the edge: dark at first, its shimmer up within 50 ms and dying from the top down
+			return _drum_hit({fast = [[200.0, -17.9, 0.035], [280.0, -18.3, 0.0245], [400.0, -26.4, 0.035], [560.0, -14.4, 0.05], [800.0, -2.4, 0.05], [1130.0, -5.6, 0.035], [1600.0, -1.3, 0.0245], [2260.0, -5.4, 0.035], [3200.0, 0.0, 0.05], [4500.0, -1.5, 0.05], [6400.0, -0.6, 0.05], [9000.0, -3.8, 0.0294], [12700.0, -5.0, 0.0173], [17000.0, -16.2, 0.0294]],
+				fast_level = 1.43, fast_n = 130, fast_blur = 1.2,
+				slow = [[200.0, -33.8, 0.5548, 0.003], [280.0, -14.9, 0.2555, 0.003], [400.0, -7.8, 0.2796, 0.003], [560.0, -0.0, 0.4959, 0.003], [800.0, -5.4, 0.664, 0.007], [1130.0, -11.3, 0.8132, 0.012], [1600.0, -8.5, 0.9, 0.011], [2260.0, -6.1, 0.8132, 0.023], [3200.0, 0.0, 0.664, 0.035], [4500.0, -2.1, 0.6, 0.028], [6400.0, -7.5, 0.5422, 0.020], [9000.0, -8.2, 0.4049, 0.016], [12700.0, -11.7, 0.3061, 0.009], [17000.0, -20.3, 0.28, 0.007]],
+				slow_level = 0.93, len = 3.6, slow_n = 1400, blur = 0.0, wide = 0.35, spacing = 0.35, uneven = 5.8, uneven_decay = 0.5, beater = [0.008, 3.5], push = 1.0, room = 0.0, gain = DRUM_GAIN_DB[49]})
+		57:  # crash cymbal 2: a thinner, slower one with more middle and a longer bloom
+			return _drum_hit({fast = [[200.0, -41.8, 0.0015], [280.0, -41.8, 0.0015], [400.0, -41.8, 0.0015], [560.0, -41.8, 0.0023], [800.0, -28.4, 0.0036], [1130.0, -25.3, 0.0033], [1600.0, -24.9, 0.0073], [2260.0, -7.9, 0.0296], [3200.0, -3.6, 0.05], [4500.0, 0.0, 0.05], [6400.0, -4.7, 0.0384], [9000.0, -10.5, 0.0207], [12700.0, -15.8, 0.019], [17000.0, -14.3, 0.0352]],
+				fast_level = 0.25, fast_n = 130, fast_blur = 1.2,
+				slow = [[200.0, -20.4, 0.3348, 0.049], [280.0, -17.6, 0.5197, 0.027], [400.0, -7.2, 0.6312, 0.022], [560.0, -4.4, 0.5422, 0.035], [800.0, -4.7, 0.5154, 0.041], [1130.0, -8.1, 0.5703, 0.042], [1600.0, -6.6, 0.6, 0.056], [2260.0, -3.3, 0.6, 0.071], [3200.0, 0.0, 0.6, 0.075], [4500.0, -1.1, 0.6, 0.071], [6400.0, -4.3, 0.6, 0.052], [9000.0, -11.4, 0.6, 0.026], [12700.0, -17.3, 0.6, 0.014], [17000.0, -21.7, 0.6, 0.014]],
+				slow_level = 1.46, len = 3.6, slow_n = 1500, blur = 0.0, wide = 0.35, spacing = 0.35, uneven = 6.2, uneven_decay = 0.5, beater = [0.008, 3.5], push = 1.0, room = 0.0, gain = DRUM_GAIN_DB[57]})
+		51:  # ride cymbal 1: a heavy 22" ride: the stick's ping, and a wash well under it that rings on
+			return _drum_hit({fast = [[200.0, -45.0, 0.05], [280.0, -42.6, 0.042], [400.0, -43.5, 0.0354], [560.0, -36.5, 0.042], [800.0, -32.9, 0.042], [1130.0, -30.4, 0.0247], [1600.0, -29.1, 0.0144], [2260.0, -29.8, 0.0144], [3200.0, -20.6, 0.0247], [4500.0, -17.8, 0.0175], [6400.0, 0.0, 0.0087], [9000.0, -19.0, 0.0208], [12700.0, -20.6, 0.05], [17000.0, -24.4, 0.05]],
+				fast_level = 9.64, fast_n = 130, fast_blur = 1.2,
+				slow = [[200.0, -35.0, 0.4427, 0.020], [280.0, -22.6, 0.5422, 0.017], [400.0, -14.5, 0.4959, 0.034], [560.0, -8.9, 0.3075, 0.053], [800.0, -11.5, 0.3088, 0.027], [1130.0, -18.6, 0.6101, 0.004], [1600.0, -17.0, 0.8132, 0.005], [2260.0, -10.7, 0.6, 0.009], [3200.0, -5.9, 0.4049, 0.016], [4500.0, -2.7, 0.2778, 0.015], [6400.0, 0.0, 0.2093, 0.007], [9000.0, -4.8, 0.1728, 0.009], [12700.0, -5.7, 0.1429, 0.017], [17000.0, -13.2, 0.13, 0.020]],
+				slow_level = 2.36, len = 3.2, slow_n = 1300, blur = 0.0, wide = 0.25, spacing = 0.35, uneven = 5.5, uneven_decay = 0.5, beater = [0.008, 3.5], push = 1.0, room = 0.0, gain = DRUM_GAIN_DB[51]})
+		59:  # ride cymbal 2: a lighter jazz ride: more wash, a glassier tip
+			return _drum_hit({fast = [[200.0, -45.0, 0.0015], [280.0, -45.0, 0.0015], [400.0, -45.0, 0.0015], [560.0, -45.0, 0.0015], [800.0, -45.0, 0.0015], [1130.0, -45.0, 0.0036], [1600.0, -45.0, 0.0208], [2260.0, -34.1, 0.0208], [3200.0, -45.0, 0.0036], [4500.0, -45.0, 0.0036], [6400.0, -21.4, 0.0208], [9000.0, -14.3, 0.05], [12700.0, -5.8, 0.05], [17000.0, 0.0, 0.05]],
+				fast_level = 2.62, fast_n = 130, fast_blur = 1.2,
+				slow = [[200.0, -21.3, 0.1722, 0.050], [280.0, -19.5, 0.302, 0.062], [400.0, -6.9, 0.4899, 0.068], [560.0, -11.7, 0.7348, 0.040], [800.0, -13.0, 0.9, 0.020], [1130.0, -11.5, 0.8132, 0.020], [1600.0, -9.2, 0.7348, 0.017], [2260.0, -6.9, 0.7348, 0.010], [3200.0, -2.7, 0.6, 0.004], [4500.0, -1.9, 0.4049, 0.003], [6400.0, -2.1, 0.3061, 0.003], [9000.0, -3.3, 0.2541, 0.003], [12700.0, 0.0, 0.2307, 0.007], [17000.0, -9.3, 0.2541, 0.016]],
+				slow_level = 1.07, len = 3.2, slow_n = 1400, blur = 0.0, wide = 0.25, spacing = 0.35, uneven = 5.8, uneven_decay = 0.5, beater = [0.008, 3.5], push = 1.0, room = 0.0, gain = DRUM_GAIN_DB[59]})
+		53:  # ride bell: struck on the cup: a clang of a few notes between 2 and 3.5 kHz over the cymbal
+			return _drum_hit({hz = 2380.0, modes = [[1.0, -12.0, 0.6], [0.87, -16.0, 0.5], [1.006, -16.0, 0.65], [1.11, -20.0, 0.4], [1.245, -15.0, 0.5], [1.365, -13.0, 0.5], [1.33, -18.0, 0.45], [1.52, -19.0, 0.4], [1.97, -24.0, 0.25]], level = 1.6, fast = [[200.0, -44.2, 0.0087], [280.0, -43.5, 0.0087], [400.0, -43.4, 0.0134], [560.0, -27.8, 0.0323], [800.0, -20.3, 0.0459], [1130.0, -17.2, 0.0352], [1600.0, -15.6, 0.0321], [2260.0, -11.6, 0.0418], [3200.0, -5.7, 0.05], [4500.0, -0.7, 0.05], [6400.0, 0.0, 0.0352], [9000.0, -0.2, 0.0247], [12700.0, -5.1, 0.0352], [17000.0, -5.0, 0.05]],
+				fast_level = 2.47, fast_n = 130, fast_blur = 1.2,
+				slow = [[200.0, -39.1, 0.9661, 0.003], [280.0, -26.7, 0.6613, 0.003], [400.0, -18.0, 0.4714, 0.003], [560.0, -20.1, 0.5455, 0.004], [800.0, -22.5, 0.664, 0.006], [1130.0, -19.4, 0.6312, 0.008], [1600.0, -14.2, 0.5703, 0.009], [2260.0, -5.7, 0.5154, 0.008], [3200.0, -3.4, 0.4243, 0.005], [4500.0, 0.0, 0.3044, 0.005], [6400.0, -0.3, 0.2191, 0.007], [9000.0, -0.7, 0.165, 0.006], [12700.0, -3.7, 0.1429, 0.009], [17000.0, -12.2, 0.1499, 0.011]],
+				slow_level = 0.52, len = 2.6, slow_n = 1000, blur = 0.0, wide = 0.25, spacing = 0.35, uneven = 6.5, uneven_decay = 0.5, beater = [0.008, 3.5], push = 1.0, room = 0.0, gain = DRUM_GAIN_DB[53]})
+		52:  # Chinese cymbal: its edge turned up: trashy, loudest at 1.6-3 kHz, over sooner than a crash
+			return _drum_hit({fast = [[200.0, -35.9, 0.05], [280.0, -22.7, 0.05], [400.0, -17.6, 0.05], [560.0, -17.7, 0.05], [800.0, -10.1, 0.05], [1130.0, -4.2, 0.0294], [1600.0, 0.0, 0.0173], [2260.0, -1.4, 0.0294], [3200.0, -2.5, 0.035], [4500.0, -8.4, 0.0245], [6400.0, -17.0, 0.035], [9000.0, -10.3, 0.05], [12700.0, -16.2, 0.05], [17000.0, -22.5, 0.05]],
+				fast_level = 1.14, fast_n = 130, fast_blur = 1.2,
+				slow = [[200.0, -21.7, 0.1905, 0.003], [280.0, -34.7, 0.453, 0.003], [400.0, -29.7, 0.7348, 0.004], [560.0, -16.9, 0.664, 0.005], [800.0, -11.9, 0.664, 0.004], [1130.0, -7.9, 0.7348, 0.007], [1600.0, -3.0, 0.664, 0.013], [2260.0, 0.0, 0.6, 0.011], [3200.0, -2.6, 0.5422, 0.007], [4500.0, -4.0, 0.4049, 0.004], [6400.0, -8.8, 0.3061, 0.003], [9000.0, -17.3, 0.28, 0.006], [12700.0, -25.0, 0.28, 0.008], [17000.0, -30.1, 0.28, 0.008]],
+				slow_level = 0.98, len = 2.6, slow_n = 1300, blur = 0.0, wide = 0.35, spacing = 0.35, uneven = 5.0, uneven_decay = 0.45, beater = [0.008, 3.5], push = 1.0, room = 0.0, gain = DRUM_GAIN_DB[52]})
+		55:  # splash cymbal: 6-10 inches: all top, there and gone in half a second
+			return _drum_hit({fast = [[200.0, -41.5, 0.0067], [280.0, -39.7, 0.0113], [400.0, -29.3, 0.0271], [560.0, -24.5, 0.0459], [800.0, -19.1, 0.05], [1130.0, -16.3, 0.0459], [1600.0, -12.5, 0.0271], [2260.0, -6.9, 0.0134], [3200.0, -6.9, 0.0146], [4500.0, -4.9, 0.0296], [6400.0, 0.0, 0.0296], [9000.0, -4.5, 0.0208], [12700.0, -9.1, 0.0323], [17000.0, -12.4, 0.05]],
+				fast_level = 1.55, fast_n = 130, fast_blur = 1.2,
+				slow = [[200.0, -45.0, 0.5738, 0.006], [280.0, -38.1, 0.4111, 0.020], [400.0, -35.8, 0.4335, 0.042], [560.0, -27.5, 0.502, 0.053], [800.0, -22.4, 0.4989, 0.040], [1130.0, -20.4, 0.4714, 0.028], [1600.0, -14.4, 0.4074, 0.041], [2260.0, -11.7, 0.3521, 0.052], [3200.0, -10.7, 0.3201, 0.045], [4500.0, -5.4, 0.2789, 0.033], [6400.0, 0.0, 0.2307, 0.034], [9000.0, -2.7, 0.1902, 0.042], [12700.0, -6.1, 0.1648, 0.039], [17000.0, -11.4, 0.1572, 0.035]],
+				slow_level = 1.40, len = 1.7, slow_n = 1000, blur = 0.0, wide = 0.35, spacing = 0.35, uneven = 6.0, uneven_decay = 0.45, beater = [0.008, 3.5], push = 1.0, room = 0.0, gain = DRUM_GAIN_DB[55]})
+		# end cymbals
+		# hand percussion
+		54:  # tambourine: struck on the hand: the jingles' six or so tones between 4.5 and 12 kHz, clashing again as they settle
+			return _drum_hit({hz = 6950.0, len = 0.9, modes = [[0.645, -24.0, 0.07, 0.006], [0.765, -18.0, 0.07, 0.006], [0.98, -15.0, 0.075, 0.006], [1.0, -12.0, 0.07, 0.006], [1.014, -16.0, 0.08, 0.006], [1.085, -18.0, 0.1, 0.006], [1.102, -16.0, 0.1, 0.006], [1.495, -14.0, 0.1, 0.006], [1.705, -15.0, 0.06, 0.006], [1.72, -17.0, 0.07, 0.006]], level = 1.0,
+				fast = [[1500.0, -14.0, 0.004], [4000.0, -2.0, 0.003], [9000.0, 0.0, 0.003], [16000.0, -6.0, 0.002]], fast_level = 0.35,
+				slow = [[1100.0, -35.0, 0.5], [2300.0, -24.0, 0.5], [3300.0, -18.0, 0.5], [4500.0, -2.0, 0.45], [6400.0, 0.0, 0.5], [9000.0, -3.0, 0.5], [12700.0, -3.0, 0.45], [17000.0, -11.0, 0.35]], slow_level = 1.0, slow_n = 420, blur = 0.5, uneven = 7.0, group = 300.0, wide = 0.3,
+				slow_env = {stages = [{time_s = 0.012, level = 1.0}, {time_s = 0.045, level = 0.42, curve = "exp"}, {time_s = 0.012, level = 0.55}, {time_s = 0.07, level = 0.16, curve = "exp"}, {time_s = 0.015, level = 0.2}, {time_s = 0.35, level = 0.0, curve = "exp"}], start = 0.0, sustain = -1}, beater = [0.004, 3.0], push = 1.0, room = 0.0, gain = DRUM_GAIN_DB[54]})
+		56:  # cowbell: a stick's shoulder on the mouth: two tones near 690 Hz and a clank above
+			return _drum_hit({hz = 688.0, len = 0.6, modes = [[0.929, -22.0, 0.083], [0.962, -11.0, 0.08], [1.0, -3.0, 0.022], [1.0, -13.0, 0.105], [1.075, -7.0, 0.013], [1.98, -27.0, 0.042], [2.69, -14.0, 0.016], [3.21, -28.0, 0.04], [3.32, -20.0, 0.05], [4.11, -24.0, 0.03], [4.85, -12.0, 0.018], [5.02, -10.0, 0.014], [5.25, -18.0, 0.022], [6.89, -22.0, 0.022]], level = 1.0,
+				fast = [[500.0, -8.0, 0.004], [1300.0, -8.0, 0.014], [2500.0, -3.0, 0.018], [5000.0, 0.0, 0.018], [10000.0, -6.0, 0.01], [16000.0, -16.0, 0.007]], fast_level = 0.62, fast_blur = 0.4, beater = [0.01, 3.0], push = 1.5, room = 0.03, gain = DRUM_GAIN_DB[56]})
+		58:  # vibraslap: a ball shaking a box of loose teeth: the teeth rattle on four fixed resonances, steadily, then stop
+			var p := _new([{shape = "modal", modes = _struck([[1.0, 0.0, 0.09], [2.95, 1.0, 0.012], [3.08, 2.0, 0.014], [3.25, 0.0, 0.01], [5.2, 7.0, 0.012], [5.38, 8.0, 0.013], [5.55, 6.0, 0.01], [7.7, 8.0, 0.008], [8.2, 8.0, 0.009], [9.1, 8.0, 0.008]]), normalize = false, excite_from = 2, level = 60.0, drift = 0.0},
+				{shape = "grains", source = "noise", density = 105.0, grain_ms = 2.5, jitter = 0.45, envelope = "perc", level = 0.12, level_env = 4, drift = 0.0}],
+				{type = "highpass", cutoff_hz = 500.0, q = 0.6}, {attack_s = 0.0, decay_s = 6.0, sustain = 1.0, release_s = 0.1, curve = "exp"})
+			p.envelopes = [{stages = [{time_s = 0.004, level = 1.0}, {time_s = 0.06, level = 0.75}, {time_s = 0.9, level = 0.7}, {time_s = 0.3, level = 0.5}, {time_s = 0.06, level = 0.0}], start = 0.0, sustain = -1}]
+			p.lfo1 = {shape = "custom", points = [1.0, 0.5, 0.1, -0.3, 0.2, -0.4, -0.5, -0.2], interp = "linear", rate_hz = 27.0}
+			p.mods = [{source = "lfo1", dest = "osc1.level", amount = 25.0}]
+			return _patch_hit(p, 940.0, 1.75, 58)
+		60:  # hi bongo: the fingertips on a tight 7" skin: a pop at 315 Hz and the ring at 460 after it
+			return _drum_hit({hz = 318.0, len = 0.6, modes = [[0.703, -15.0, 0.02], [1.0, -4.0, 0.016], [1.165, -14.0, 0.05], [1.261, -13.0, 0.06], [1.469, -6.0, 0.075], [1.93, -24.0, 0.05], [2.11, -25.0, 0.058], [4.04, -23.0, 0.04], [4.3, -25.0, 0.025]], drop = [0.6, 0.02],
+				fast = [[180.0, -13.0, 0.016], [350.0, -5.0, 0.014], [700.0, 0.0, 0.006], [1400.0, -7.0, 0.003], [2800.0, -10.0, 0.004], [5600.0, -6.0, 0.0025], [11000.0, -15.0, 0.002]], fast_level = 0.36,
+				slow = [[180.0, -14.0, 0.12], [350.0, 0.0, 0.11], [700.0, -4.0, 0.1], [1400.0, -2.0, 0.045], [3000.0, -18.0, 0.06], [7000.0, -24.0, 0.05]], slow_level = 0.08, beater = [0.02, 4.0], push = 2.0, room = 0.05, gain = DRUM_GAIN_DB[60]})
+		61:  # low bongo: the 8 1/2" one, a fourth lower
+			return _drum_hit({hz = 262.0, len = 0.6, modes = [[0.636, -15.0, 0.04], [0.883, -23.0, 0.1], [1.0, -2.0, 0.03], [1.0, -20.0, 0.12], [1.261, -12.0, 0.025], [1.498, -17.0, 0.1], [1.89, -25.0, 0.08], [3.6, -25.0, 0.03]], drop = [0.6, 0.02],
+				fast = [[90.0, -8.0, 0.006], [180.0, -2.0, 0.008], [350.0, 0.0, 0.016], [700.0, -6.0, 0.01], [1400.0, -11.0, 0.006], [2800.0, -15.0, 0.005], [5600.0, -12.0, 0.003], [11000.0, -20.0, 0.002]], fast_level = 0.34,
+				slow = [[180.0, 0.0, 0.05], [350.0, -7.0, 0.12], [700.0, -14.0, 0.1], [1400.0, -14.0, 0.045], [3000.0, -26.0, 0.05], [7000.0, -34.0, 0.05]], slow_level = 0.13, beater = [0.03, 4.0], push = 2.0, room = 0.05, gain = DRUM_GAIN_DB[61]})
+		62:  # mute high conga: the palm left on the skin: a flat smack, the ring stopped in 20 ms
+			return _drum_hit({hz = 182.0, len = 0.6, modes = [[0.455, -5.0, 0.03], [0.455, -13.0, 0.18], [0.636, -16.0, 0.05], [1.0, -4.0, 0.02], [1.272, -15.0, 0.025], [1.523, -7.0, 0.018], [1.95, -21.0, 0.05], [2.2, -14.0, 0.04], [3.25, -18.0, 0.035]], drop = [1.0, 0.012],
+				fast = [[90.0, -6.0, 0.004], [200.0, -8.0, 0.008], [400.0, -5.0, 0.016], [800.0, 0.0, 0.012], [1600.0, -4.0, 0.005], [3200.0, -8.0, 0.005], [6400.0, -14.0, 0.004], [12000.0, -20.0, 0.003]], fast_level = 0.42,
+				slow = [[90.0, -3.0, 0.15], [200.0, 0.0, 0.09], [400.0, -14.0, 0.12], [800.0, -16.0, 0.1], [1600.0, -14.0, 0.05], [5000.0, -32.0, 0.05]], slow_level = 0.2, beater = [0.03, 4.0], push = 2.5, room = 0.05, gain = DRUM_GAIN_DB[62]})
+		63:  # open high conga (the quinto's place): the fingers at the edge and away: a clear note
+			return _drum_hit({hz = 198.0, len = 1.0, modes = [[0.485, -14.0, 0.03], [0.485, -22.0, 0.13], [0.784, -16.0, 0.02], [1.0, -2.0, 0.1], [1.0, -17.0, 0.3], [1.238, -15.0, 0.06], [1.348, -20.0, 0.06], [1.618, -11.0, 0.016], [2.3, -18.0, 0.028], [4.14, -24.0, 0.014]], drop = [0.4, 0.02],
+				fast = [[200.0, -10.0, 0.006], [700.0, 0.0, 0.004], [1400.0, -4.0, 0.003], [2800.0, -6.0, 0.003], [5600.0, -8.0, 0.003], [11000.0, -13.0, 0.0025]], fast_level = 0.24,
+				slow = [[110.0, -7.0, 0.07], [220.0, 0.0, 0.07], [430.0, -11.0, 0.09], [850.0, -13.0, 0.055], [1700.0, -24.0, 0.05], [5000.0, -34.0, 0.05]], slow_level = 0.15, beater = [0.02, 4.0], push = 2.0, room = 0.06, gain = DRUM_GAIN_DB[63]})
+		64:  # low conga (the tumba): deeper, longer
+			return _drum_hit({hz = 141.0, len = 1.2, modes = [[0.552, -11.0, 0.09], [1.0, -5.0, 0.07], [1.0, -9.0, 0.18], [1.286, -14.0, 0.045], [1.286, -25.0, 0.16], [2.2, -21.0, 0.05], [2.43, -22.0, 0.045], [3.84, -27.0, 0.03]], drop = [0.5, 0.025],
+				fast = [[180.0, 0.0, 0.006], [350.0, -8.0, 0.012], [700.0, -4.0, 0.003], [1400.0, -8.0, 0.003], [2800.0, -11.0, 0.003], [5600.0, -14.0, 0.003], [11000.0, -18.0, 0.0025]], fast_level = 0.3,
+				slow = [[90.0, -2.0, 0.055], [180.0, 0.0, 0.07], [350.0, -16.0, 0.12], [700.0, -13.0, 0.045], [1400.0, -21.0, 0.04], [5000.0, -32.0, 0.05]], slow_level = 0.19, beater = [0.03, 4.0], push = 2.0, room = 0.06, gain = DRUM_GAIN_DB[64]})
+		65: return _timbale(65, 1.0)
+		66: return _timbale(66, 0.75)
+		67: return _bell_hit(67, 113, 1485.0, 0.9, 2.2)
+		68: return _bell_hit(68, 113, 1055.0, 1.1, 2.6)
+		69:  # cabasa: steel beads rolled round the gourd by a tenth of a turn: hiss to the top of hearing, on and off like a tap
+			return _drum_hit({hz = 261.6, len = 0.6, slow = [[700.0, -38.0, 1.0], [1300.0, -30.0, 1.0], [2000.0, -21.0, 1.0], [3200.0, -15.0, 1.0], [5000.0, -13.0, 1.0], [7500.0, -8.0, 1.0], [10500.0, -3.0, 0.9], [14500.0, 0.0, 0.8], [18000.0, -2.0, 0.7]], slow_level = 1.0, slow_n = 420, blur = 2.0, wide = 0.2,
+				slow_env = {stages = [{time_s = 0.018, level = 0.75}, {time_s = 0.02, level = 1.0}, {time_s = 0.045, level = 0.75}, {time_s = 0.035, level = 0.16}, {time_s = 0.3, level = 0.0, curve = "exp"}], start = 0.0, sustain = -1}, beater = [0.003, 2.5], push = 1.0, room = 0.0, gain = DRUM_GAIN_DB[69]})
+		70:  # maracas: the seeds thrown against the wall together: 2 to 8 kHz, 60 ms, a few stragglers falling back
+			return _drum_hit({hz = 261.6, len = 0.45, slow = [[500.0, -32.0, 1.0], [1000.0, -24.0, 1.0], [1600.0, -11.0, 1.0], [2300.0, -1.0, 1.0], [3300.0, 0.0, 1.0], [4700.0, 0.0, 1.0], [6500.0, -5.0, 1.0], [9000.0, -8.0, 1.0], [13000.0, -14.0, 0.9], [17000.0, -21.0, 0.8]], slow_level = 1.0, slow_n = 380, blur = 2.0, wide = 0.15,
+				slow_env = {stages = [{time_s = 0.014, level = 0.8}, {time_s = 0.025, level = 1.0}, {time_s = 0.025, level = 0.75}, {time_s = 0.035, level = 0.3}, {time_s = 0.02, level = 0.12}, {time_s = 0.02, level = 0.18}, {time_s = 0.16, level = 0.0, curve = "exp"}], start = 0.0, sustain = -1}, beater = [0.004, 2.5], push = 1.0, room = 0.0, gain = DRUM_GAIN_DB[70]})
+		71: return _whistle(71, 0.13)
+		72: return _whistle(72, 0.62)
+		73: return _guiro(73, 0.15)
+		74: return _guiro(74, 0.52)
+		75:  # claves: one rosewood stick on another cupped in the palm: a clear 2 kHz, gone in a tenth of a second
+			return _drum_hit({hz = 2000.0, len = 0.4, modes = [[0.921, -26.0, 0.06], [0.935, -16.0, 0.05], [0.969, -11.0, 0.035], [1.0, -2.0, 0.018], [1.0, -20.0, 0.07], [1.085, -28.0, 0.06], [2.64, -26.0, 0.01], [4.9, -30.0, 0.006]], level = 1.0,
+				fast = [[900.0, -16.0, 0.003], [1700.0, -3.0, 0.006], [3000.0, 0.0, 0.005], [6000.0, -5.0, 0.004], [12000.0, -13.0, 0.003]], fast_level = 0.34,
+				slow = [[900.0, -22.0, 0.1], [1800.0, -2.0, 0.09], [3000.0, 0.0, 0.09], [6000.0, -12.0, 0.08], [12000.0, -24.0, 0.06]], slow_level = 0.05, blur = 0.3, beater = [0.01, 2.5], push = 1.5, room = 0.05, gain = DRUM_GAIN_DB[75]})
+		76: return _bell_hit(76, 115, 1360.0, 0.5)
+		77: return _bell_hit(77, 115, 1010.0, 0.5)
+		78: return _cuica(78, false)
+		79: return _cuica(79, true)
+		80: return _triangle(80, 0.16)
+		81: return _triangle(81, 1.0)
+		# end hand percussion
+	return null
 
 
 # ------------------------------------------------------------------ the per-program bank

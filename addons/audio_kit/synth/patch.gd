@@ -113,7 +113,7 @@ const MATERIALS := {
 const MAX_PARTIALS := 32
 const MAX_MODES := 64
 ## Modes in a patch's `cluster` oscillators together.
-const MAX_CLUSTER := 512
+const MAX_CLUSTER := 2048
 ## Numbers a cluster mode takes in the compiled patch: hz, level, decay, rise, pan, blur (Hz).
 const CLUSTER_F := 6
 ## The note-tuned comb's and the comb filter type's feedback limit (both engines): long enough for a
@@ -619,7 +619,9 @@ const CLUSTERS := {
 ## shell or a slapped skin rings: too many to hear one by one. `reverse_s` plays it backwards: each mode grows,
 ## as fast as it would die, for that long, its bloom fading out again, then stops. Each band's level (dB an octave, so more modes
 ## don't make it louder), decay and rise; `spacing` 0 evenly in Hz, as a plate's modes, 1 evenly in octaves.
-## `blur` lets each mode wander in pitch by that share of the gap to the next: 0 rings as metal, 1 runs together
+## `spread_db` makes them as unequal as a real cymbal's: levels scattered by that much (a standard deviation), half
+## of it in common with their neighbours within `group_hz`, so strong tones come in groups with gaps between, and
+## `decay_spread` gives each its own ringing time. `blur` lets each mode wander in pitch by that share of the gap to the next: 0 rings as metal, 1 runs together
 ## into noise of the bands' colour. Modes go into `cl` as hz (at C4), level, decay, rise, pan, blur; the longest-ringing first, so dead ones drop off the end.
 static func _compile_cluster(o: Dictionary, c: Dictionary, cl: PackedFloat64Array) -> void:
 	c.cbase = cl.size() / CLUSTER_F
@@ -648,6 +650,13 @@ static func _compile_cluster(o: Dictionary, c: Dictionary, cl: PackedFloat64Arra
 	var wide := clampf(float(o.get("pan_spread", 0.0)), 0.0, 1.0)
 	var rough := maxf(0.0, float(o.get("level_jitter_db", 4.0)))
 	var blur := clampf(float(o.get("blur", 0.0)), 0.0, 4.0)
+	var scatter := maxf(0.0, float(o.get("spread_db", 0.0)))
+	var group := maxf(1.0, float(o.get("group_hz", 90.0)))
+	var dscat := maxf(0.0, float(o.get("decay_spread", 0.0)))
+	var common := rng_gauss(int(o.get("seed", 1)))
+	var near := 0.0
+	var last_f := 0.0
+	var halves := {}   # half octave -> (power asked, power drawn)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(o.get("seed", 1)) * 7919 + 17
 	var list := []
@@ -667,8 +676,29 @@ static func _compile_cluster(o: Dictionary, c: Dictionary, cl: PackedFloat64Arra
 			per_oct = n * log(2.0) / log(hi / lo)
 		var b := _band_at(bands, f)
 		var lv := db_to_linear(float(b[1]) + rough * rng.randf_range(-1.0, 1.0)) / sqrt(maxf(per_oct, 1e-6))
-		norm += lv * lv
-		list.append([f, lv, float(b[2]) * rng.randf_range(0.8, 1.25), float(b[3]), wide * rng.randf_range(-1.0, 1.0), blur * f * log(2.0) / maxf(per_oct, 1e-6)])
+		var dec := float(b[2]) * rng.randf_range(0.8, 1.25)
+		var even := lv * lv
+		if scatter > 0.0:
+			var held := exp(-(f - last_f) / group)
+			near = held * near + sqrt(1.0 - held * held) * common.randfn()
+			last_f = f
+			lv *= db_to_linear(scatter * (0.7 * near + 0.714 * common.randfn()))
+		if dscat > 0.0:
+			# The long-ringing ones outlive the rest: all a little shorter, so the band fades as asked.
+			# High up they fade together: a lone one left ringing whistles.
+			var ds := dscat * minf(1.0, pow(1500.0 / f, 0.9))
+			dec *= exp(clampf(common.randfn() * ds, -2.0 * ds, 1.5 * ds) - 0.6 * ds * ds)
+		if scatter > 0.0:
+			# Uneven inside each half octave, but the half octave as loud as asked.
+			var h := floori(2.0 * log(f / lo) / log(2.0))
+			var was: Vector2 = halves.get(h, Vector2.ZERO)
+			halves[h] = was + Vector2(even, lv * lv)
+		norm += even
+		list.append([f, lv, dec, float(b[3]), wide * rng.randf_range(-1.0, 1.0), blur * f * log(2.0) / maxf(per_oct, 1e-6)])
+	if scatter > 0.0:
+		for e: Array in list:
+			var v: Vector2 = halves[floori(2.0 * log(float(e[0]) / lo) / log(2.0))]
+			e[1] *= sqrt(v.x / maxf(v.y, 1e-30))
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[2] > b[2] if a[2] != b[2] else a[0] < b[0])
 	c.cn = n
 	c.ctrack = clampf(float(o.get("track", 1.0)), 0.0, 1.0)
@@ -684,6 +714,13 @@ static func _compile_cluster(o: Dictionary, c: Dictionary, cl: PackedFloat64Arra
 	var g := 1.0 / sqrt(norm) if norm > 0.0 else 1.0
 	for e: Array in list:
 		cl.append_array(PackedFloat64Array([e[0], e[1] * g, e[2], e[3], e[4], e[5]]))
+
+
+## A second random stream for what only some clusters draw, so the others keep their modes.
+static func rng_gauss(seed_: int) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_ * 104729 + 71
+	return r
 
 
 ## A cluster's level, decay and rise at `f`: straight lines over octaves between its bands (the decays in octaves too).

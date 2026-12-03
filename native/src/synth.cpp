@@ -426,8 +426,10 @@ void SynthEngine::set_patch(const SynthPatch &patch) {
 			}
 		}
 	}
-	if (!p.cl_hz.empty() && cl_pool.empty()) {
-		cl_pool.assign((size_t)64 * SynthVoice::CL_F * SynthPatch::MAX_CLUSTER, 0.0);
+	if (p.cl_hz.size() > cl_stride) {
+		// Room for the modes there are, in steps, so an edit adding a few keeps what rings.
+		cl_stride = (p.cl_hz.size() + 255) / 256 * 256;
+		cl_pool.assign((size_t)64 * SynthVoice::CL_F * cl_stride, 0.0);
 		for (SynthVoice &v : voices) {
 			v.cl = nullptr;
 		}
@@ -940,7 +942,8 @@ void SynthVoice::start(SynthEngine &e, double p_note, double p_vel, double from_
 	}
 	if (!c.cl_hz.empty() && !e.cl_pool.empty()) {
 		const size_t idx = (size_t)(this - e.voices.data());
-		cl = idx < 64 ? const_cast<double *>(e.cl_pool.data()) + idx * CL_F * SynthPatch::MAX_CLUSTER : nullptr;
+		cl_stride = e.cl_stride;
+		cl = idx < 64 ? const_cast<double *>(e.cl_pool.data()) + idx * CL_F * cl_stride : nullptr;
 	}
 	for (int i = 0; i < MAX_OSC * MAX_SLOT; i++) {
 		phase[i] = 0.0;

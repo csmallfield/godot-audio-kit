@@ -1,24 +1,147 @@
 [gd_resource type="Resource" script_class="AKRecipe" format=3]
 
-[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_y06se"]
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_766mi"]
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="2_iy3cj"]
+
+[sub_resource type="Resource" id="Resource_dnpbj"]
+script = ExtResource("1_766mi")
+category = "drum"
+oscillators = Array[Dictionary]([{
+&"contact_ms": 0.06,
+&"contact_velocity": 2.0999999999999996,
+&"drift": 0.0,
+&"level": 0.6,
+&"modes": [{
+&"decay_s": 0.05,
+&"level": 0.1585,
+&"ratio": 0.37
+}, {
+&"decay_s": 0.045,
+&"level": 0.1585,
+&"ratio": 0.47
+}, {
+&"decay_s": 0.05,
+&"level": 0.1995,
+&"ratio": 0.9
+}, {
+&"decay_s": 0.05,
+&"level": 0.2818,
+&"ratio": 1.0
+}, {
+&"decay_s": 0.04,
+&"level": 0.1778,
+&"ratio": 1.46
+}, {
+&"decay_s": 0.025,
+&"level": 0.1995,
+&"ratio": 2.4
+}, {
+&"decay_s": 0.02,
+&"level": 0.44670000000000004,
+&"ratio": 3.2
+}, {
+&"decay_s": 0.018,
+&"level": 0.5012,
+&"ratio": 5.1
+}, {
+&"decay_s": 0.025,
+&"level": 0.31620000000000004,
+&"ratio": 5.45
+}, {
+&"decay_s": 0.012,
+&"level": 0.1995,
+&"ratio": 8.2
+}, {
+&"decay_s": 0.009,
+&"level": 0.1995,
+&"ratio": 11.0
+}],
+&"normalize": false,
+&"shape": "modal",
+&"vary_db": 3.0
+}, {
+&"bands": [[300.0, -16.0, 0.01], [700.0, -8.0, 0.009, 0.0006], [1500.0, 0.0, 0.007, 0.0004], [3000.0, -1.0, 0.005, 0.0002], [6000.0, -6.0, 0.004], [13000.0, -18.0, 0.003]],
+&"blur": 1.0,
+&"contact_ms": 0.02,
+&"contact_velocity": 3.0,
+&"count": 170,
+&"drift": 0.0,
+&"level": 0.32,
+&"pan_spread": 0.2,
+&"seed": 1,
+&"shape": "cluster",
+&"spacing": 0.7,
+&"track": 0.0,
+&"vary_db": 2.0
+}, {
+&"bands": [[130.0, -12.0, 0.1], [400.0, -9.0, 0.1], [900.0, -4.0, 0.085], [1800.0, 0.0, 0.08], [3600.0, -2.0, 0.08], [7000.0, -7.0, 0.07], [13000.0, -17.0, 0.05]],
+&"blur": 1.5,
+&"contact_ms": 0.013999999999999999,
+&"contact_velocity": 3.0,
+&"count": 220,
+&"decay_spread": 0.0,
+&"drift": 0.0,
+&"group_hz": 90.0,
+&"level": 0.34,
+&"pan_spread": 0.5,
+&"seed": 51,
+&"shape": "cluster",
+&"spacing": 0.7,
+&"spread_db": 0.0,
+&"track": 0.0,
+&"vary_db": 2.0
+}])
+filter = {
+&"type": "off"
+}
+amp_env = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 6.0,
+&"release_s": 0.05,
+&"sustain": 1.0
+}
+polyphony = 4
+velocity_sens = 1.0
+gain_db = -8.6
 
 [resource]
 resource_name = "gak_gm_drum_side_stick"
-script = ExtResource("1_y06se")
-voice = &"click"
+script = ExtResource("2_iy3cj")
+voice = &"patch"
 params = {
-&"body": 0.4,
-&"body_hz": 400.0,
-&"decay_s": 0.012,
-&"freq_hz": 1700.0,
-&"mode": &"band",
-&"q": 6.0
+&"freq_hz": 330.0,
+&"gate_s": 0.5,
+&"length_s": 0.55,
+&"patch": SubResource("Resource_dnpbj"),
+&"stereo": true
 }
 fx = Array[Dictionary]([{
-&"type": &"dcblock"
+&"damp": 0.4,
+&"mix": 0.1,
+&"quality": &"small",
+&"room": 0.42,
+&"type": &"room"
 }, {
-&"peak_db": -3.0,
-&"type": &"normalize"
+&"drive_db": 2.5,
+&"mix": 1.0,
+&"tone_hz": 16000.0,
+&"type": &"saturate"
+}, {
+&"db": 2.25,
+&"type": &"gain"
+}, {
+&"ceiling_db": -1.0,
+&"release_s": 0.01,
+&"type": &"limit"
+}, {
+&"type": &"dcblock"
 }])
-gain_db = -9.0
+bind = {
+&"intensity": {
+&"velocity": [0.0, 1.0, 8]
+}
+}
+round_robin = 3
+gain_db = -12.0
 pan = 0.05

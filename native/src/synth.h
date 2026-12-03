@@ -101,7 +101,7 @@ struct SynthPatch {
 	int n_modes = 0;
 	double mode_rise[MAX_MODES] = {};
 	// Cluster modes (AKPatch._compile_cluster): hz at C4, level, decay and rise (s), pan, blur (Hz).
-	static constexpr int MAX_CLUSTER = 512, CLUSTER_F = 6;
+	static constexpr int MAX_CLUSTER = 2048, CLUSTER_F = 6;
 	static constexpr int BLUR_STEPS = 8;  // a blurred mode takes a new wander every this many control steps
 	std::vector<double> cl_hz, cl_lev, cl_dec, cl_rise, cl_pan, cl_blur;
 	double mode_ratio[MAX_MODES] = {}, mode_level[MAX_MODES] = {}, mode_decay[MAX_MODES] = {};
@@ -513,11 +513,12 @@ struct SynthVoice {
 	double g_next[MAX_OSC] = {};
 	uint32_t grng = 1;
 	// Strikes: each mode's rise state and this hit's level. A cluster's bank is in the engine's cl_pool:
-	// CL_F fields of MAX_CLUSTER (phasor, rotation, level at the note and now, rise state, this hit's level).
+	// CL_F fields of cl_stride modes (phasor, rotation, level at the note and now, rise state, this hit's level).
 	double msr[SynthPatch::MAX_MODES] = {}, mvr[SynthPatch::MAX_MODES] = {};
 	enum { CZR, CZI, CCR, CCI, CGL, CGO, CRS, CVR, CC0, CS0, CL_F };
 	double *cl = nullptr;
-	inline double *clf(int f) const { return cl + f * SynthPatch::MAX_CLUSTER; }
+	size_t cl_stride = 0;
+	inline double *clf(int f) const { return cl + f * cl_stride; }
 	int clive[MAX_OSC] = {};
 	int64_t cage[MAX_OSC] = {};
 	uint32_t srng = 1;
@@ -669,7 +670,8 @@ public:
 	double pre_lp = 0.0, pre_hp = 0.0;
 	// The comb's lines, two per voice (allocated by set_patch, never on the audio thread).
 	std::vector<double> comb_pool;
-	std::vector<double> cl_pool;  // clusters' banks, per voice
+	std::vector<double> cl_pool;  // clusters' banks, per voice, cl_stride modes a field
+	size_t cl_stride = 0;
 	std::vector<double> fcomb_pool;  // comb-type filters' lines: per voice, filter 1 and 2, left and right
 	// Any oscillator around the filter.
 	bool bypass = false;
