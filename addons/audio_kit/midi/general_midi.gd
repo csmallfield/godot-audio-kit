@@ -228,8 +228,8 @@ const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: 1.9, 5: -5.8, 6: -2
 	50: -7.4, 51: -5.1, 52: 3.0, 53: 8.0, 54: 4.4, 55: -5.9, 56: -5.4, 57: -8.8, 58: -5.8, 59: -8.1,
 	60: -1.3, 61: -6.6, 62: -0.9, 63: -6.2, 64: -8.3, 65: -3.9, 66: -5.6, 67: -11.1, 68: -9.1, 69: -4.8,
 	70: -1.8, 71: -14.1, 72: 4.2, 73: -0.5, 74: -4.4, 75: -6.9, 76: -4.1, 77: 1.6, 78: -4.4, 79: -5.5,
-	80: -2.7, 81: -4.5, 82: -3.6, 83: 0.3, 84: -0.5, 85: -8.5, 86: -5.9, 87: -5.5, 88: -3.2, 89: -2.8,
-	90: -2.2, 91: 14.8, 92: -5.2, 93: -1.5, 94: 5.2, 95: 0.5, 96: -7.0, 97: -7.4, 98: -4.8, 99: 3.2,
+	80: -2.7, 81: -4.5, 82: -3.6, 83: 0.3, 84: -0.5, 85: -8.5, 86: -5.9, 87: -5.5, 88: -2.7, 89: -1.8,
+	90: -1.6, 91: 0.4, 92: -7.5, 93: -9.2, 94: -3.6, 95: -7.3, 96: -7.0, 97: -7.4, 98: -4.8, 99: 3.2,
 	100: -0.8, 101: 10.1, 102: 0.8, 103: -0.6, 104: -3.4, 105: -1.5, 106: -2.8, 107: -2.2, 108: -3.6,
 	109: -5.6, 110: -2.3, 111: -2.2, 112: -9.4, 113: 7.7, 114: -4.8, 115: -7.0, 116: -11.4, 117: -7.9,
 	118: -1.5, 119: -2.1, 120: 3.5, 121: 6.3, 122: -4.4, 123: -9.5, 124: -9.4, 125: -11.8, 126: 10.5,
@@ -250,8 +250,8 @@ const BALANCE_DB := {0: -0.8, 2: 1.2, 3: 2.2, 4: 3.4, 5: -4.5, 6: -1.4, 7: 3.0, 
 	50: -0.1, 51: -2.9, 52: -4.6, 53: -4.1, 54: -2.4, 55: 2.1, 56: -2.8, 57: -2.7, 58: -3.9, 59: -1.6,
 	60: -4.4, 61: -2.2, 62: -6.4, 63: -7.1, 64: -1.5, 65: -2.2, 66: 0.2, 67: 5.8, 68: 1.6, 69: -0.2,
 	70: -2.3, 71: -0.1, 72: -0.2, 73: 1.7, 74: -7.5, 75: -5.6, 76: -3.7, 77: 0.2, 78: -4.4, 79: -5.3,
-	80: -7.5, 81: -0.4, 82: -5.9, 83: -3.9, 84: -3.2, 85: 1.5, 86: -0.3, 87: -3.3, 88: -5.0, 89: -4.3,
-	90: -6.1, 91: -8.5, 92: 0.4, 93: -5.2, 94: -6.6, 95: -6.5, 96: -3.0, 97: -4.1, 98: -6.0, 99: -7.0,
+	80: -7.5, 81: -0.4, 82: -5.9, 83: -3.9, 84: -3.2, 85: 1.5, 86: -0.3, 87: -3.3, 88: -8.4, 89: -8.4,
+	90: -7.2, 91: -6.5, 92: -8.2, 93: -4.7, 94: -6.5, 95: -6.5, 96: -3.0, 97: -4.1, 98: -6.0, 99: -7.0,
 	100: -4.6, 101: -7.3, 102: -5.6, 103: -4.4, 104: -0.7, 105: 3.0, 106: 1.1, 107: 0.9, 108: -7.4,
 	109: -0.9, 110: -7.7, 111: -2.9, 112: 0.3, 113: -1.7, 114: -3.7, 115: 5.1, 116: 1.4, 117: 0.6,
 	118: -4.7, 119: -3.9, 120: 5.0, 121: -3.7, 122: -3.2, 123: -9.9, 124: -7.2, 125: 0.6, 126: -3.7,
@@ -1161,120 +1161,122 @@ static func _lead(program: int) -> AKPatch:
 	return p
 
 
-## Synth pad model: a sustained bed (saws, tables or FM) with a slow attack, a moving filter,
-## drift, a chorus or ensemble and a long hall; each program adds its colour: a bell at the start
-## (new age), a choir's formants, a bowed comb, inharmonic FM shimmering through a frequency
-## shifter, a halo of high vowels and a shimmer octave, a resonant sweep.
+## The pads' levels up the keyboard (88-95), so a chord stays even.
+const PAD_KEY_LEVELS := [[[36, 1.7], [48, -0.2], [60, 0.0], [72, 0.2], [84, 0.6], [96, -1.9]],
+	[[36, 3.0], [48, 1.4], [60, 0.0], [72, -0.1], [84, -0.2], [96, -2.1]],
+	[[36, -0.7], [48, -0.2], [60, 0.0], [72, -0.2], [84, -1.5], [96, -3.0]],
+	[[36, 3.3], [48, 1.0], [60, 0.0], [66, -3.7], [72, -1.9], [78, -8.2], [84, -5.5], [90, -9.4], [96, -7.3]],
+	[[36, 0.9], [48, 0.3], [60, 0.0], [72, 0.6], [84, -0.7], [96, -2.8]],
+	[[36, -0.3], [48, 0.2], [60, 0.0], [72, -1.2], [84, -1.7], [96, -2.6]],
+	[[36, 0.5], [48, 1.0], [60, 0.0], [72, 1.4], [84, -0.4], [96, -0.9]],
+	[[36, 0.7], [48, 1.4], [60, 0.0], [72, -0.8], [84, -2.3], [96, -4.1]]]
+
+
+## Synth pads (88-95): Roland's own names and sounds, so measured on recordings of the D-50 (Fantasia, Stereo Polysynth,
+## Choir, Glass Voices, Future Pad, Spacious Sweep), the MT-32, Juno-106 and JD-800 (synthmania.com's, measured only).
+## What they share: two oscillators a few cents apart that never start in step (`free`), so the beating is slow and
+## different every time; most of the energy in the first few harmonics; and something that happens over seconds.
 static func _pad(program: int) -> AKPatch:
 	var p: AKPatch
 	var fx: Array[Dictionary] = []
+	var dr := 0.8
 	match program:
-		88:   # new age: a bell-like FM strike over a soft, wide pad
-			p = _new([{shape = "sine", level = 0.35, fm_from = 2, fm_index = 2.2, level_env = 3, filter = "none"},
-				{shape = "sine", level = 0.0, ratio = 3.5, level_env = 3, drift = 0.0},
-				{shape = "saw", level = 0.35, stack = 3, stack_cents = 14.0}, {shape = "triangle", semitones = 12.0, level = 0.2}],
-				{type = "lowpass", cutoff_hz = 1400.0, q = 0.8, slope_db = 24.0}, {attack_s = 0.002, decay_s = 1.5, sustain = 0.85, release_s = 1.8})
-			p.env3 = {attack_s = 0.0, decay_s = 1.6, sustain = 0.0, release_s = 1.2, curve = "exp"}
-			# The pad layer swells in under the strike.
-			p.envelopes = [{attack_s = 0.9, decay_s = 1.0, sustain = 1.0, release_s = 1.8}]
-			p.oscillators[2].level_env = 4
-			p.oscillators[3].level_env = 4
-			p.lfo2 = {shape = "triangle", rate_hz = 0.15, free = true}
-			p.mods = [{source = "lfo2", dest = "cutoff", amount = 0.4}, {source = "key", dest = "cutoff", amount = 0.4}]
-			p.unison = 2
-			p.detune_cents = 8.0
-			p.spread = 0.8
-			fx = [{type = "chorus", rate_hz = 0.35, depth_ms = 3.5, mix = 0.3}, _dly("1/4.", 0.35, 0.14), _rev(0.38, 0.9, 30.0)]
-		89:   # warm: detuned saws and a sub, a dark 24 dB low-pass swelling open, drift, ensemble
-			p = _new([{shape = "saw", level = 0.45, stack = 3, stack_cents = 14.0}, {shape = "saw", semitones = -12.0, level = 0.2, cents = -4.0},
-				{shape = "triangle", semitones = 12.0, level = 0.1}],
-				{type = "lowpass", cutoff_hz = 800.0, q = 0.7, slope_db = 24.0}, {attack_s = 0.45, decay_s = 1.0, sustain = 0.9, release_s = 1.3})
-			p.env2 = {attack_s = 1.2, decay_s = 2.0, sustain = 0.6, release_s = 1.2}
-			p.mods = [{source = "env2", dest = "cutoff", amount = 0.8}, {source = "key", dest = "cutoff", amount = 0.4},
+		88:   # new age: a struck bell (a bar's: its second voice at 5.35 times the note) over a dark pad that is there at once and
+			# then swells, its two pulses beating slowly against each other
+			p = _new([{shape = "pulse", width = 0.42, level = 0.45, cents = 3.5, drift = dr, free = true, level_env = 4, pan = -0.5}, {shape = "saw", level = 0.4, cents = -3.5, drift = dr, free = true, level_env = 4, pan = 0.5},
+				{shape = "partials", partials = [{ratio = 1.0, level = 1.0, decay_s = 1.3}, {ratio = 2.0, level = 0.28, decay_s = 0.9}, {ratio = 3.01, level = 0.14, decay_s = 0.5},
+					{ratio = 5.35, level = 0.5, decay_s = 0.55}, {ratio = 14.3, level = 0.12, decay_s = 0.1}], normalize = false, level = 0.32, filter = "none", velocity_sens = 0.6}],
+				{type = "lowpass", cutoff_hz = 1000.0, q = 0.6, slope_db = 24.0}, {attack_s = 0.003, decay_s = 1.0, sustain = 1.0, release_s = 1.1})
+			p.envelopes = [{stages = [{time_s = 0.03, level = 0.45}, {time_s = 1.3, level = 1.0}], start = 0.0, sustain = 1, release_s = 1.1}]
+			p.lfo2 = {shape = "smooth", rate_hz = 0.25}
+			p.mods = [{source = "lfo2", dest = "cutoff", amount = 0.25}, {source = "key", dest = "cutoff", amount = 0.75}, {source = "velocity", dest = "cutoff", amount = 0.4},
+				{source = "mod_wheel", dest = "cutoff", amount = 1.2}]
+			fx = [{type = "chorus", rate_hz = 0.35, depth_ms = 3.0, mix = 0.35}, _dly("1/4.", 0.3, 0.1), _rev(0.34, 0.88, 25.0)]
+		89:   # warm: three saws wandering a few cents apart, dark, the filter opening as the sound swells
+			p = _new([{shape = "saw", level = 0.42, cents = 5.0, drift = dr, free = true, pan = -0.8}, {shape = "saw", level = 0.42, cents = -5.0, drift = dr, free = true, pan = 0.8},
+				{shape = "pulse", width = 0.4, semitones = -12.0, level = 0.2, drift = dr, free = true}],
+				{type = "lowpass", cutoff_hz = 1000.0, q = 0.55, slope_db = 24.0}, {stages = [{time_s = 0.5, level = 1.0, curve = "power", amount = -1.0}], start = 0.0, sustain = 0, release_s = 1.0})
+			p.env2 = {attack_s = 1.1, decay_s = 2.5, sustain = 0.65, release_s = 1.0}
+			p.lfo2 = {shape = "smooth", rate_hz = 0.3}
+			p.mods = [{source = "env2", dest = "cutoff", amount = 1.1}, {source = "key", dest = "cutoff", amount = 0.55}, {source = "velocity", dest = "cutoff", amount = 0.5},
+				{source = "lfo2", dest = "cutoff", amount = 0.2}, {source = "mod_wheel", dest = "cutoff", amount = 1.3}]
+			fx = [{type = "ensemble", slow_hz = 0.5, slow_depth = 0.45, fast_hz = 5.5, fast_depth = 0.1, mix = 0.4}, _rev(0.26, 0.82, 25.0)]
+		90:   # polysynth: a saw and a pulse, played in at once; the filter falls through each note as a hand stab's does
+			p = _new([{shape = "saw", level = 0.45, cents = 5.0, drift = dr, free = true, pan = -0.7}, {shape = "pulse", width = 0.35, level = 0.4, cents = -5.0, drift = dr, free = true, pan = 0.7},
+				{shape = "saw", semitones = -12.0, level = 0.14, drift = dr, free = true}],
+				{type = "ladder", cutoff_hz = 800.0, resonance = 0.2, drive = 1.2}, {attack_s = 0.012, decay_s = 1.2, sustain = 0.75, release_s = 0.35})
+			p.env2 = {attack_s = 0.015, decay_s = 0.9, sustain = 0.3, release_s = 0.4, curve = "exp"}
+			p.lfo2 = {shape = "smooth", rate_hz = 0.5}
+			p.mods = [{source = "env2", dest = "cutoff", amount = 3.0}, {source = "env2", via = "velocity", dest = "cutoff", amount = 0.8}, {source = "key", dest = "cutoff", amount = 0.5},
+				{source = "random", dest = "cutoff", amount = 0.1}, {source = "lfo2", dest = "osc2.width", amount = 0.08}, {source = "mod_wheel", dest = "cutoff", amount = 1.0}]
+			fx = [{type = "chorus", rate_hz = 0.5, depth_ms = 3.0, mix = 0.4}, _rev(0.18, 0.7)]
+		91:   # choir: the D-50's and MT-32's singers rather than people: a round "ah", nothing above 2 kHz, each note's two
+			# voices drifting
+			p = _new([{shape = "saw", level = 0.42, cents = 6.0, drift = 1.2, free = true, pan = -0.8}, {shape = "saw", level = 0.42, cents = -6.0, drift = 1.2, free = true, pan = 0.8},
+				{shape = "triangle", level = 0.3, drift = 1.0, free = true, filter = "2"}],
+				{type = "formant", vowel = 0.12, formant_set = "alto", formant_shift = 2.0, formant_q = 0.8},
+				{stages = [{time_s = 0.22, level = 1.0, curve = "power", amount = -1.0}], start = 0.0, sustain = 0, release_s = 0.7})
+			p.filter2 = {type = "lowpass", cutoff_hz = 2300.0, q = 0.7, slope_db = 24.0}
+			p.lfo2 = {shape = "smooth", rate_hz = 0.4}
+			p.lfos = [{shape = "smooth", rate_hz = 1.1}]
+			p.mods = [{source = "lfo2", dest = "vowel", amount = 0.08}, {source = "key", dest = "cutoff2", amount = 0.3}, {source = "velocity", dest = "cutoff2", amount = 0.4},
+				{source = "mod_wheel", dest = "vowel", amount = 0.5}]
+			_lead_vibrato(p, 0.05, 5.0, 0.5, 0.15)
+			fx = [{type = "eq", mid_db = 8.0, mid_hz = 1300.0, mid_q = 0.8}, {type = "ensemble", slow_hz = 0.4, slow_depth = 0.45, fast_hz = 5.0, fast_depth = 0.1, mix = 0.35}, _rev(0.34, 0.88, 30.0)]
+		92:   # bowed: a wet finger on glass: almost pure tones swelling in, a glassy ring as each one catches, a slow pulse as the
+			# finger goes round
+			p = _new([{shape = "sine", level = 0.45, cents = 2.0, drift = 1.0, free = true, pan = -0.5}, {shape = "sine", level = 0.35, cents = -3.0, drift = 1.0, free = true, pan = 0.5},
+				{shape = "partials", partials = [{ratio = 2.0, level = 0.5}, {ratio = 3.0, level = 0.28}, {ratio = 4.0, level = 0.12}, {ratio = 5.0, level = 0.1}, {ratio = 6.0, level = 0.08}, {ratio = 7.0, level = 0.04}, {ratio = 8.0, level = 0.05}], normalize = false, level = 0.95, cents = 1.0, drift = 1.0, level_env = 4},
+				{shape = "partials", partials = [{ratio = 8.04, level = 0.6, decay_s = 0.5}, {ratio = 14.1, level = 0.25, decay_s = 0.25}], normalize = false, level = 0.09, velocity_sens = 0.6},
+				{shape = "noise", color = "pink", level = 0.014, level_env = 4}],
+				{type = "lowpass", cutoff_hz = 6000.0, q = 0.6}, {stages = [{time_s = 0.45, level = 1.0, curve = "power", amount = -0.5}], start = 0.0, sustain = 0, release_s = 1.0})
+			p.envelopes = [{stages = [{time_s = 0.9, level = 1.0}, {time_s = 2.0, level = 0.6}], start = 0.0, sustain = 1, release_s = 0.8}]
+			p.lfo2 = {shape = "sine", rate_hz = 0.8}
+			p.lfos = [{shape = "smooth", rate_hz = 0.9}]
+			p.mods = [{source = "lfo2", dest = "amp", amount = 0.1}, {source = "lfo2", dest = "osc3.level", amount = 0.07}, {source = "lfo3", dest = "lfo2.rate", amount = 0.3}, {source = "lfo3", dest = "osc3.level", amount = 0.08},
+				{source = "random", dest = "lfo2.rate", amount = 0.3}, {source = "mod_wheel", dest = "osc3.level", amount = 0.35}]
+			fx = [{type = "chorus", rate_hz = 0.25, depth_ms = 3.0, mix = 0.3}, _rev(0.36, 0.9, 30.0)]
+		93:   # metallic: a struck sheet of metal's close, unrelated partials shimmering over a soft pad
+			p = _new([{shape = "saw", level = 0.36, cents = 4.0, drift = dr, free = true, level_env = 4}, {shape = "pulse", width = 0.35, level = 0.3, cents = -4.0, drift = dr, free = true, level_env = 4},
+				{shape = "partials", partials = [{ratio = 2.0, level = 0.5}, {ratio = 3.01, level = 0.55}, {ratio = 4.17, level = 0.45}, {ratio = 5.43, level = 0.4}, {ratio = 6.79, level = 0.25}, {ratio = 8.21, level = 0.2}], normalize = false, phase_spread = 1.0, level = 0.6, cents = 4.0, drift = 1.5, free = true, level_env = 5, filter = "none", pan = -0.6},
+				{shape = "partials", partials = [{ratio = 2.0, level = 0.5}, {ratio = 3.01, level = 0.55}, {ratio = 4.17, level = 0.45}, {ratio = 5.43, level = 0.4}, {ratio = 6.79, level = 0.25}, {ratio = 8.21, level = 0.2}], normalize = false, phase_spread = 1.0, level = 0.6, cents = -4.0, drift = 1.5, free = true, level_env = 5, filter = "none", pan = 0.6},
+				{shape = "noise", color = "white", level = 0.05, level_env = 3, filter = "none"}],
+				{type = "lowpass", cutoff_hz = 900.0, q = 0.6, slope_db = 24.0}, {attack_s = 0.006, decay_s = 1.0, sustain = 1.0, release_s = 1.1})
+			p.env3 = {stages = [{time_s = 0.008, level = 1.0}, {time_s = 0.15, level = 0.0, curve = "power", amount = -2.0}], start = 0.0, sustain = -1}
+			p.envelopes = [{stages = [{time_s = 0.12, level = 0.6}, {time_s = 0.8, level = 1.0}], start = 0.0, sustain = 1, release_s = 1.0},
+				{stages = [{time_s = 0.02, level = 1.0}, {time_s = 1.8, level = 0.3, curve = "power", amount = -1.0}], start = 0.0, sustain = 1, release_s = 1.1}]
+			p.lfo2 = {shape = "smooth", rate_hz = 0.4}
+			p.mods = [{source = "key", dest = "cutoff", amount = 0.7}, {source = "velocity", dest = "cutoff", amount = 0.5}, {source = "lfo2", dest = "osc3.level", amount = 0.05}, {source = "lfo2", dest = "osc4.level", amount = -0.05},
+				{source = "mod_wheel", dest = "osc3.level", amount = 0.25}, {source = "mod_wheel", dest = "osc4.level", amount = 0.25}]
+			fx = [{type = "chorus", rate_hz = 0.3, depth_ms = 3.0, mix = 0.3}, _rev(0.34, 0.88, 25.0)]
+		94:   # halo: a far-off "oo" with breath sung through it, swelling and thinning
+			p = _new([{shape = "saw", level = 0.4, cents = 6.0, drift = 1.2, free = true, filter = "1", pan = -0.5}, {shape = "saw", level = 0.4, cents = -6.0, drift = 1.2, free = true, filter = "1", pan = 0.5},
+				{shape = "sine", semitones = 12.0, level = 0.14, drift = 1.0, free = true, filter = "1"}, {shape = "noise", color = "white", level = 0.08, level_env = 4, filter = "2"}],
+				{type = "lowpass", cutoff_hz = 1700.0, q = 0.6, slope_db = 24.0}, {stages = [{time_s = 0.7, level = 1.0, curve = "power", amount = -0.7}], start = 0.0, sustain = 0, release_s = 1.5})
+			p.filter2 = {type = "bandpass", cutoff_hz = 1500.0, q = 1.6}
+			p.filter_routing = "parallel"
+			p.envelopes = [{stages = [{time_s = 0.6, level = 1.0}, {time_s = 2.5, level = 0.45}], start = 0.0, sustain = 1, release_s = 1.0}]
+			p.lfo2 = {shape = "smooth", rate_hz = 0.25}
+			p.lfos = [{shape = "smooth", rate_hz = 0.5}]
+			p.mods = [{source = "key", dest = "cutoff", amount = 0.6}, {source = "lfo2", dest = "cutoff", amount = 0.3}, {source = "lfo3", dest = "cutoff2", amount = 0.35}, {source = "lfo3", dest = "osc4.level", amount = 0.025},
 				{source = "velocity", dest = "cutoff", amount = 0.4}, {source = "mod_wheel", dest = "cutoff", amount = 1.2}]
-			p.unison = 2
-			p.detune_cents = 10.0
-			p.spread = 0.8
-			p.drift = {cents = 4.0, rate_hz = 0.25}
-			fx = [{type = "ensemble", slow_hz = 0.5, slow_depth = 0.5, fast_hz = 5.5, fast_depth = 0.15, mix = 0.45}, _rev(0.3, 0.85, 25.0)]
-		90:   # polysynth: a brassy poly saw and pulse with a filter envelope, chorus, played-in feel
-			p = _new([{shape = "saw", level = 0.45}, {shape = "pulse", width = 0.35, cents = 7.0, level = 0.35}],
-				{type = "ladder", cutoff_hz = 650.0, resonance = 0.25, drive = 1.3}, {attack_s = 0.02, decay_s = 0.8, sustain = 0.75, release_s = 0.6})
-			p.env2 = {attack_s = 0.01, decay_s = 0.7, sustain = 0.3, release_s = 0.5, curve = "exp"}
-			p.mods = [{source = "env2", dest = "cutoff", amount = 2.2}, {source = "velocity", dest = "cutoff", amount = 0.8},
-				{source = "key", dest = "cutoff", amount = 0.5}, {source = "mod_wheel", dest = "cutoff", amount = 1.0}]
-			p.unison = 2
-			p.detune_cents = 9.0
-			p.spread = 0.7
-			p.slop = {pitch_cents = 4.0, cutoff_octaves = 0.1, env_time = 0.1}
-			p.drift = {cents = 3.0, rate_hz = 0.5}
-			fx = [{type = "chorus", rate_hz = 0.5, depth_ms = 3.0, mix = 0.35}, _rev(0.2, 0.7)]
-		91:   # choir: a buzzy stack through the formant filter (alto "ah" drifting toward "oh"), ensemble
-			p = _new([{shape = "saw", level = 0.4, stack = 3, stack_cents = 12.0}, {shape = "pulse", width = 0.4, semitones = -12.0, level = 0.2},
-				{shape = "noise", color = "pink", level = 0.02}],
-				{type = "formant", vowel = 0.1, formant_set = "alto", formant_shift = 0.0, formant_q = 1.1},
-				{attack_s = 0.5, decay_s = 1.0, sustain = 0.9, release_s = 1.2})
-			p.filter2 = {type = "lowpass", cutoff_hz = 4500.0, q = 0.6}
-			p.unison = 2
-			p.detune_cents = 9.0
-			p.spread = 0.85
-			p.lfo2 = {shape = "smooth", rate_hz = 0.18, free = true}
-			p.mods = [{source = "lfo2", dest = "vowel", amount = 0.18}, {source = "mod_wheel", dest = "vowel", amount = 0.6}]
-			_vibrato(p, 4.8, 0.06, 0.6, 0.1)
-			p.slop = {pitch_cents = 6.0, env_time = 0.15}
-			fx = [{type = "ensemble", slow_hz = 0.4, slow_depth = 0.5, fast_hz = 5.0, fast_depth = 0.15, mix = 0.4}, _rev(0.36, 0.9, 30.0)]
-		92:   # bowed: bow noise ringing a long, damped comb (bowed glass), a soft triangle beneath, slow swell
-			p = _new([{shape = "noise", color = "pink", level = 0.06}, {shape = "triangle", level = 0.25, filter = "none"},
-				{shape = "sine", semitones = 12.0, level = 0.08, filter = "none"}],
-				{type = "lowpass", cutoff_hz = 3000.0, q = 0.7}, {attack_s = 0.7, decay_s = 1.0, sustain = 0.9, release_s = 1.4})
-			p.comb = {semitones = 0.0, feedback = 0.996, damp_hz = 2500.0, damp_track = 0.5}
-			# High notes ring the comb harder (shorter loops, brighter damping): eased off up the keyboard.
-			p.key_levels = [[48, 1.0], [60, 0.0], [72, -4.0], [96, -12.0]]
-			p.lfo2 = {shape = "smooth", rate_hz = 0.6}
-			p.mods = [{source = "key", dest = "cutoff", amount = 0.6}, {source = "lfo2", dest = "osc1.level", amount = 0.02},
-				{source = "mod_wheel", dest = "comb.damp", amount = 1.0}]
-			_vibrato(p, 4.5, 0.05, 0.8, 0.1)
-			p.drift = {cents = 2.0, rate_hz = 0.3}
-			fx = [{type = "chorus", rate_hz = 0.25, depth_ms = 3.0, mix = 0.25}, _rev(0.36, 0.9, 30.0)]
-		93:   # metallic: inharmonic FM pairs (1.41 and 3.5) under a slow sweep, a frequency shifter beating
-			# left against right, a phaser
-			p = _new([{shape = "sine", level = 0.4, fm_from = 2, fm_index = 1.6}, {shape = "sine", level = 0.0, ratio = 1.41, drift = 0.0},
-				{shape = "sine", level = 0.25, semitones = 12.0, fm_from = 4, fm_index = 1.2}, {shape = "sine", level = 0.0, ratio = 3.5, drift = 0.0},
-				{shape = "saw", level = 0.12}],
-				{type = "lowpass", cutoff_hz = 4000.0, q = 0.7}, {attack_s = 0.35, decay_s = 1.0, sustain = 0.85, release_s = 1.5})
-			p.lfo2 = {shape = "triangle", rate_hz = 0.11, free = true}
-			p.mods = [{source = "lfo2", dest = "osc1.fm", amount = 0.9}, {source = "lfo2", dest = "osc3.fm", amount = -0.6},
-				{source = "mod_wheel", dest = "osc1.fm", amount = 2.0}]
-			fx = [{type = "freqshift", shift_hz = 1.3, stereo = 1.0, mix = 0.5}, {type = "phaser", rate_hz = 0.15, stages = 6, mix = 0.35},
-				_rev(0.34, 0.88, 25.0)]
-		94:   # halo: a high, airy "ee" choir, a shimmer an octave up, a huge hall
-			p = _new([{shape = "saw", level = 0.4, stack = 3, stack_cents = 16.0}, {shape = "sine", semitones = 12.0, level = 0.18, filter = "none"},
-				{shape = "noise", color = "pink", level = 0.03}],
-				{type = "formant", vowel = 0.45, formant_set = "soprano", formant_shift = 0.0, formant_q = 0.9},
-				{attack_s = 0.8, decay_s = 1.0, sustain = 0.9, release_s = 2.0})
-			p.filter2 = {type = "highpass", cutoff_hz = 300.0, q = 0.6}
-			p.unison = 2
-			p.detune_cents = 12.0
-			p.spread = 1.0
-			p.lfo2 = {shape = "sine", rate_hz = 0.09, free = true}
-			p.mods = [{source = "lfo2", dest = "vowel", amount = 0.12}, {source = "mod_wheel", dest = "vowel", amount = -0.35}]
-			fx = [{type = "pitch", semitones = 12.0, window_ms = 80.0, mix = 0.18}, {type = "chorus", rate_hz = 0.3, depth_ms = 4.0, mix = 0.3},
-				_rev(0.45, 0.95, 40.0)]
-		95:   # sweep: a resonant saw pad, the filter swept slowly up and down, a phaser
-			p = _new([{shape = "saw", level = 0.45, stack = 3, stack_cents = 12.0}, {shape = "pulse", width = 0.3, semitones = -12.0, level = 0.2}],
-				{type = "ladder", cutoff_hz = 600.0, resonance = 0.6, drive = 1.3}, {attack_s = 0.3, decay_s = 1.0, sustain = 0.9, release_s = 1.2})
-			p.lfo2 = {shape = "triangle", rate_hz = 0.12, free = true, phase = 0.75}
-			p.mods = [{source = "lfo2", dest = "cutoff", amount = 1.8}, {source = "key", dest = "cutoff", amount = 0.4},
-				{source = "mod_wheel", dest = "q", amount = 0.3}]
-			p.unison = 2
-			p.detune_cents = 10.0
-			p.spread = 0.8
-			fx = [{type = "phaser", rate_hz = 0.08, stages = 6, feedback = 0.5, mix = 0.4}, _rev(0.3, 0.85, 25.0)]
-	if p.drift.is_empty():
-		p.drift = {cents = 3.0, rate_hz = 0.3}
+			fx = [{type = "pitch", semitones = 12.0, window_ms = 80.0, mix = 0.08}, {type = "chorus", rate_hz = 0.3, depth_ms = 4.0, mix = 0.35}, _rev(0.42, 0.93, 40.0)]
+		95:   # sweep: the D-50's "Spacious Sweep": a resonant filter falling from 5 kHz to the fundamental over four or five
+			# seconds, then rising again under a held chord
+			p = _new([{shape = "saw", level = 0.36, cents = 6.0, drift = dr, free = true, pan = -0.7}, {shape = "saw", level = 0.36, cents = -6.0, drift = dr, free = true, pan = 0.7},
+				{shape = "triangle", level = 0.35, drift = dr, free = true, filter = "none"}, {shape = "noise", color = "pink", level = 0.035}],
+				{type = "lowpass", cutoff_hz = 260.0, q = 2.2, slope_db = 24.0}, {stages = [{time_s = 0.06, level = 1.0}], start = 0.0, sustain = 0, release_s = 1.0})
+			p.env2 = {stages = [{time_s = 0.04, level = 1.0}, {time_s = 4.5, level = 0.0}, {time_s = 6.0, level = 0.75}, {time_s = 7.0, level = 0.2}], start = 0.8, sustain = 3, release_s = 2.0}
+			p.lfo2 = {shape = "smooth", rate_hz = 0.4}
+			p.mods = [{source = "env2", dest = "cutoff", amount = 5.1}, {source = "key", dest = "cutoff", amount = 0.4}, {source = "lfo2", dest = "cutoff", amount = 0.15}, {source = "random", dest = "cutoff", amount = 0.12},
+				{source = "mod_wheel", dest = "q", amount = 1.0}]
+			fx = [{type = "chorus", rate_hz = 0.4, depth_ms = 3.5, mix = 0.4}, _rev(0.28, 0.85, 25.0)]
+	p.drift = {cents = 2.5, rate_hz = 0.35}
+	p.slop = {pitch_cents = 2.0, env_time = 0.08, level_db = 0.5, cutoff_octaves = 0.05}
 	p.velocity_sens = 0.35
 	p.polyphony = 16
 	p.effects = fx
+	p.key_levels = PAD_KEY_LEVELS[program - 88]
 	p.category = "pad"
 	return p
 

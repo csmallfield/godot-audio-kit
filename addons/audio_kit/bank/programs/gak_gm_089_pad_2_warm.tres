@@ -7,78 +7,102 @@ resource_name = "gak_gm_089_pad_2_warm"
 script = ExtResource("1_upvxy")
 category = "pad"
 oscillators = Array[Dictionary]([{
-&"level": 0.45,
-&"shape": "saw",
-&"stack": 3,
-&"stack_cents": 14.0
-}, {
-&"cents": -4.0,
-&"level": 0.2,
-&"semitones": -12.0,
+&"cents": 5.0,
+&"drift": 0.8,
+&"free": true,
+&"level": 0.42,
+&"pan": -0.8,
 &"shape": "saw"
 }, {
-&"level": 0.1,
-&"semitones": 12.0,
-&"shape": "triangle"
+&"cents": -5.0,
+&"drift": 0.8,
+&"free": true,
+&"level": 0.42,
+&"pan": 0.8,
+&"shape": "saw"
+}, {
+&"drift": 0.8,
+&"free": true,
+&"level": 0.2,
+&"semitones": -12.0,
+&"shape": "pulse",
+&"width": 0.4
 }])
-unison = 2
-detune_cents = 10.0
-spread = 0.8
 filter = {
-&"cutoff_hz": 800.0,
-&"q": 0.7,
+&"cutoff_hz": 1000.0,
+&"q": 0.55,
 &"slope_db": 24.0,
 &"type": "lowpass"
 }
 amp_env = {
-&"attack_s": 0.45,
-&"decay_s": 1.0,
-&"release_s": 1.3,
-&"sustain": 0.9
+&"release_s": 1.0,
+&"stages": [{
+&"amount": -1.0,
+&"curve": "power",
+&"level": 1.0,
+&"time_s": 0.5
+}],
+&"start": 0.0,
+&"sustain": 0
 }
 env2 = {
-&"attack_s": 1.2,
-&"decay_s": 2.0,
-&"release_s": 1.2,
-&"sustain": 0.6
+&"attack_s": 1.1,
+&"decay_s": 2.5,
+&"release_s": 1.0,
+&"sustain": 0.65
+}
+lfo2 = {
+&"rate_hz": 0.3,
+&"shape": "smooth"
+}
+slop = {
+&"cutoff_octaves": 0.05,
+&"env_time": 0.08,
+&"level_db": 0.5,
+&"pitch_cents": 2.0
 }
 drift = {
-&"cents": 4.0,
-&"rate_hz": 0.25
+&"cents": 2.5,
+&"rate_hz": 0.35
 }
 mods = Array[Dictionary]([{
-&"amount": 0.8,
+&"amount": 1.1,
 &"dest": "cutoff",
 &"source": "env2"
 }, {
-&"amount": 0.4,
+&"amount": 0.55,
 &"dest": "cutoff",
 &"source": "key"
 }, {
-&"amount": 0.4,
+&"amount": 0.5,
 &"dest": "cutoff",
 &"source": "velocity"
 }, {
-&"amount": 1.2,
+&"amount": 0.2,
+&"dest": "cutoff",
+&"source": "lfo2"
+}, {
+&"amount": 1.3,
 &"dest": "cutoff",
 &"source": "mod_wheel"
 }])
 polyphony = 16
 velocity_sens = 0.35
-gain_db = -7.1
+key_levels = [[36, 3.0], [48, 1.4], [60, 0.0], [72, -0.1], [84, -0.2], [96, -2.1]]
+gain_db = -10.200000000000001
 seed = 89
 effects = Array[Dictionary]([{
-&"fast_depth": 0.15,
+&"fast_depth": 0.1,
 &"fast_hz": 5.5,
-&"mix": 0.45,
-&"slow_depth": 0.5,
+&"mix": 0.4,
+&"slow_depth": 0.45,
 &"slow_hz": 0.5,
 &"type": "ensemble"
 }, {
 &"damp": 0.5,
 &"low_cut_hz": 120.0,
-&"mix": 0.3,
+&"mix": 0.26,
 &"predelay_ms": 25.0,
-&"room": 0.85,
+&"room": 0.82,
 &"type": "reverb"
 }])

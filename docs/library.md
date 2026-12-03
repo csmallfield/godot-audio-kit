@@ -2,7 +2,7 @@
 
 Every synth patch you can pick in the Sound Lab, in one place, with filters and ratings:
 - the kit's presets and the General MIDI bank;
-- the creative library: evocative sounds made on the Flavor page, the kit's seeds (`addons/audio_kit/patches/creative/`) and the ones you promote (`res://audio/patches/creative/`), listed together; a name in both is yours (see `docs/flavor.md`);
+- the creative library: evocative sounds, most made on the Flavor page, the kit's own (`addons/audio_kit/patches/creative/`) and the ones you promote (`res://audio/patches/creative/`), listed together; a name in both is yours (see `docs/flavor.md`);
 - the patches you saved in your project;
 - the converted patches: 21,817 from Synth1, Surge XT, OB-Xd/OB-Xf, TAL-NoiseMaker, Helm, the DX7 and the Casio CZ.
 

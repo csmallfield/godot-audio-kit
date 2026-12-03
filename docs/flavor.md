@@ -94,14 +94,14 @@ Both are seeded and repeatable from code: `AKFlavor.randomise(seed)` gives the s
 
 ## The creative library
 
-The creative library is evocative sounds made on this page, kept in two folders and listed as one:
+The creative library is evocative sounds, most of them made on this page, kept in two folders and listed as one:
 
 - **The kit's seed sounds**, in `addons/audio_kit/patches/creative/`, ship with the addon (and are replaced with it when it updates).
 - **Yours**, in your project's `res://audio/patches/creative/` (`creative/` inside the folder Save writes to; `AKPatchLibrary.CREATIVE_PROJECT_DIR`), where **Promote…** puts them. Updating the addon never touches them.
 
 **When a name is in both, yours wins:** your sound is listed and the kit's of that name is left out of every list (the Promote dialog warns before you shadow one). The kit's file stays where it is, so deleting yours brings it back.
 
-The kit's library starts with eight:
+The kit's library starts with eight made here:
 
 | Sound | Body | Category | Macros |
 | --- | --- | --- | --- |
@@ -114,6 +114,19 @@ The kit's library starts with eight:
 | Ghost Piano | Electric piano: Haunted, Drenched, Swirl, Wonky, a little Murky | keys | Haunted, Less Drenched |
 | Drowned Bell | Bell: Drenched, Haunted, Murky, a little Beefy | bell | Haunted, Murky |
 
+and eight pads that were the General MIDI bank's first synth pads (88–95), kept when those were rebuilt. They are ordinary patches without Flavor's knobs, so they open on the Synth page and aren't in this page's menu; the mod wheel moves each one:
+
+| Sound | What it is |
+| --- | --- |
+| Glass Sunrise | An FM bell over a wide saw pad swelling in |
+| Ember Drift | Dark stacked saws and a sub through an ensemble |
+| Neon Boulevard | A brassy polysynth, chorused |
+| Cloister Fog | A buzzy choir drifting from "ah" toward "oh" |
+| Bowed Moonlight | Bow noise ringing a long, damped comb |
+| Chrome Tide | Inharmonic FM beating left against right, phased |
+| Seraph Hall | A high, airy choir with a shimmer an octave up in a huge hall |
+| Lighthouse Sweep | A resonant filter turning slowly, phased |
+
 ![Promote: a name and a category](tutorials/images/flavor_promote.png)
 
 **Promote…** copies the current sound into your project's creative library (`res://audio/patches/creative/`, made if missing). The dialog suggests a Title Case name from the sound's name ("cave_dweller" becomes "Cave Dweller") and a category from its body (voice for Voice, bell for Bell, woodwind for Reed and Pipe ...); change either. The copy is levelled as Save levels, keeps its knob positions and body (so it reopens here), gets its two named macros, and carries library metadata: source and bank `creative`, made with Flavor, its body, tags (the body and every knob end it leans toward, such as `voice, hum, haunted`), your author name, and the saved sound it came from when it is one, unchanged. A sound of the same name in your folder is replaced only when you confirm (the button says **Replace**), and keeps its file's ID, so your stars and tags on it stay.
@@ -122,7 +135,7 @@ The kit's library starts with eight:
 
 The creative library appears:
 - in the Synth page's **Library** as its own source and bank, `creative` (Filters → Source; Origin tells them apart: `default` for the kit's, `created` for yours, and the details say "shipped with the kit" or "in your project"); its tags are searchable ("haunted"), and **Open in Flavor** opens a sound back on this page with its knobs;
-- in this page's saved-sounds menu, under "Creative library" (yours marked "(yours)");
+- in this page's saved-sounds menu, under "Creative library" (the ones made here; yours marked "(yours)");
 - in the Loops, Sequencer and Pseudo-Speech instrument menus, marked "creative".
 
 A game loads either kind like any patch: `load("res://addons/audio_kit/patches/creative/Cave Dweller.tres")` for a seed, `load("res://audio/patches/creative/Deeper Cave.tres")` for yours. Editing a seed on the Synth page saves a copy into your project, as for any kit patch. `AKPatchLibrary.creative_paths()` lists the library's files with yours winning, as the menus do.

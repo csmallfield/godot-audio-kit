@@ -578,7 +578,10 @@ func _refresh_saved() -> void:
 		for f: String in files:
 			_saved_paths.append(dir + f)
 			_saved.add_item(f.get_basename())
-	var creative := AKPatchLibrary.creative_paths(creative_dir)
+	# The library also holds patches that weren't made here: they have no knobs to open.
+	var creative := Array(AKPatchLibrary.creative_paths(creative_dir)).filter(func(p: String) -> bool:
+		var r := ResourceLoader.load(p)
+		return r != null and r.has_meta(AKFlavor.META_KEY))
 	if not creative.is_empty():
 		_saved.add_separator("Creative library")
 		_saved_paths.append("")

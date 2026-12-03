@@ -433,6 +433,20 @@ func test_creative_seed_library() -> String:
 	return ""
 
 
+## The General MIDI bank's first synth pads, kept in the creative library as ordinary patches.
+func test_creative_library_keeps_the_first_pads() -> String:
+	for n: String in ["Glass Sunrise", "Ember Drift", "Neon Boulevard", "Cloister Fog", "Bowed Moonlight", "Chrome Tide", "Seraph Hall", "Lighthouse Sweep"]:
+		var path := AKPatchLibrary.CREATIVE_DIR + n + ".tres"
+		var p: AKPatch = ResourceLoader.load(path) if ResourceLoader.exists(path) else null
+		if p == null:
+			return "the creative library is missing %s" % n
+		if p.resource_name != n or p.category != "pad" or AKPatch.library_info(p).get("source", "") != "creative":
+			return "%s should be a pad in the creative library" % n
+		if AKSynth.render_note(p, 60, 0.8, 1.0).peak() < 0.02:
+			return "%s is silent" % n
+	return ""
+
+
 ## Promoted sounds land in the project's creative folder and are listed beside the kit's
 ## seeds as one creative library; a promoted name the kit also has replaces the kit's in lists.
 func test_promote_lands_in_the_project_and_the_library() -> String:
@@ -450,6 +464,8 @@ func test_promote_lands_in_the_project_and_the_library() -> String:
 		err = "creative_paths should list yours and the kit's, yours winning a shared name: %s" % str(paths)
 	if err == "" and (not lab._saved_paths.has(twin) or lab._saved_paths.has(kit + "Cave Dweller.tres") or not lab._saved_paths.has(kit + "Soft Pipe.tres")):
 		err = "the page's menu should list the project's sounds with the kit's seeds"
+	if err == "" and lab._saved_paths.has(kit + "Ember Drift.tres"):
+		err = "the page's menu should leave out library patches without Flavor's knobs"
 	if err == "":
 		var b := AKLibraryBrowser.new()
 		b.library.user_path = OUT + "library_user.json"
@@ -459,8 +475,8 @@ func test_promote_lands_in_the_project_and_the_library() -> String:
 		b.set_facet("source", "creative")
 		var shown := b.shown()
 		if not shown.has(mine) or not shown.has(twin) or shown.has(kit + "Cave Dweller.tres") or not shown.has(kit + "Ghost Piano.tres") \
-				or shown.size() != 9:
-			err = "the browser's creative source should hold the 7 other seeds and your 2: %s" % str(shown)
+				or shown.size() != 17:
+			err = "the browser's creative source should hold the 7 other seeds, the 8 pads and your 2: %s" % str(shown)
 		elif b.library.entry_for_path(mine).origin != "created" or b.library.entry_for_path(kit + "Ghost Piano.tres").origin != "default":
 			err = "yours should be origin created, the kit's default"
 		else:

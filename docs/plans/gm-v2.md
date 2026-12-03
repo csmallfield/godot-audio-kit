@@ -591,6 +591,24 @@ General MIDI's leads are the solo sounds of the 1970s and 80s, several by name R
 
 Demos: `out/gm_v2/leads/` (and `leads_before/`).
 
+## 13. Synth pads (88–95)
+
+Measured on 17 recordings of the machines the names come from (synthmania.com; D-50, MT-32, Juno-106, JD-800, Jupiter-8, M1): energy by octave, width by octave, the filter's path over time, the bells' partials, the noise floor between partials. What they show, and the old pads lacked:
+
+- **Two or three oscillators a few cents apart, not a thick stack.** The beating is slow and deep (Fantasia's fundamental swells 5–10 dB every 1.7 s) and never the same twice: `free` oscillators.
+- **Fantasia's bell is a struck bar's:** the note, and a partial at 5.35 times it that is as loud on low notes. The pad is there within 20 ms, 8 dB down, and swells under it.
+- **The sweep falls:** a resonant peak from about 5 kHz down to the fundamental in 4.5 s (the old one was a slow LFO).
+- **The choirs stop at 2 kHz,** with most of their energy at 250–1000 Hz.
+- **Halo's reference has a steady band of breath** at 1–3 kHz, 18 dB under. Ours is about 19 dB quieter than that (halved at the user's ear) and fades to half: a static layer under held notes is what the pipes were faulted for.
+
+Metallic and halo have no Roland sound by those names; Future Pad and Deep Breath Pad stand in. Levels: a held chord at −16.3 LUFS, each pad evened up the keyboard (`PAD_KEY_LEVELS`).
+
+Rendering a prototype before its trim is set clips the WAV, which looks like noise between the partials: check the peak first.
+
+The old pads live on in the creative library (`addons/audio_kit/patches/creative/`): Glass Sunrise (88), Ember Drift, Neon Boulevard, Cloister Fog, Bowed Moonlight, Chrome Tide, Seraph Hall, Lighthouse Sweep (95).
+
+Demos: `out/gm_v2/pads/` (and `pads_before/`).
+
 ## Revisit: the string programs with stiffness
 
 - **Harpsichord (6): rebuilt** on the guitars' string model, measured on VCSL's French harpsichord ("Normal", 28 notes D1-C6, named an octave low; CC0, `D:/12_library/gak/reference/vcsl/harpsichord_french_normal`). The recording is bright (2-3.5 kHz at 50 ms against the old 0.7-1.3 kHz in the bass and middle) and its upper partials ring long (3-13 dB/s in the bass and middle; the old 10-55). `_HPSD`: a quill's narrow pluck of fixed length (1.1 ms: brighter in the bass, where it is a smaller share of the period), little loss a pass (fb 0.997), very light damping, B 0.0001, a high-pass for the weak low fundamentals, no pickups, the soundboard EQ, a wider chorus for the two 8' choirs, the key-up click; the top shortened by a key-timed envelope; a -3 dB limiter for long notes piling up (the demo phrase peaked past +6 dBFS without it). `_eguitar` gained `fx` (extra effects) and `coupler` (the mod wheel's 4' choir). To -20 dB 1.6-2.7 s in the bass and middle (recording 1.5-4.6; the old ran into the held key), 0.64-1.1 s at the top (0.4-0.9). Still a cleaner pulse than the recording's grainy two-choir texture. C4 at velocity 0.66 at -19.5 LUFS, as the keys family.

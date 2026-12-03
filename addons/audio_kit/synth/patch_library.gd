@@ -26,7 +26,7 @@ const PROJECT_DIRS := [
 	["res://audio/patches/", "sound-lab", "created"],
 	["res://audio/patches/creative/", "creative", "created"],
 ]
-## The creative library: evocative sounds made on the Flavor page, listed as their own source
+## The creative library: evocative sounds, most made on the Flavor page, listed as their own source
 ## and bank ("creative"). It lives in two folders: the seed sounds that ship with the kit
 ## (CREATIVE_DIR) and the ones you promote (AKFlavorLab.promote) into your project
 ## (CREATIVE_PROJECT_DIR, or "creative/" inside a page's patch folder). A name in both is the

@@ -7,68 +7,112 @@ resource_name = "gak_gm_095_pad_8_sweep"
 script = ExtResource("1_t5k3u")
 category = "pad"
 oscillators = Array[Dictionary]([{
-&"level": 0.45,
-&"shape": "saw",
-&"stack": 3,
-&"stack_cents": 12.0
+&"cents": 6.0,
+&"drift": 0.8,
+&"free": true,
+&"level": 0.36,
+&"pan": -0.7,
+&"shape": "saw"
 }, {
-&"level": 0.2,
-&"semitones": -12.0,
-&"shape": "pulse",
-&"width": 0.3
+&"cents": -6.0,
+&"drift": 0.8,
+&"free": true,
+&"level": 0.36,
+&"pan": 0.7,
+&"shape": "saw"
+}, {
+&"drift": 0.8,
+&"filter": "none",
+&"free": true,
+&"level": 0.35,
+&"shape": "triangle"
+}, {
+&"color": "pink",
+&"level": 0.035,
+&"shape": "noise"
 }])
-unison = 2
-detune_cents = 10.0
-spread = 0.8
 filter = {
-&"cutoff_hz": 600.0,
-&"drive": 1.3,
-&"resonance": 0.6,
-&"type": "ladder"
+&"cutoff_hz": 260.0,
+&"q": 2.2,
+&"slope_db": 24.0,
+&"type": "lowpass"
 }
 amp_env = {
-&"attack_s": 0.3,
-&"decay_s": 1.0,
-&"release_s": 1.2,
-&"sustain": 0.9
+&"release_s": 1.0,
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.06
+}],
+&"start": 0.0,
+&"sustain": 0
+}
+env2 = {
+&"release_s": 2.0,
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.04
+}, {
+&"level": 0.0,
+&"time_s": 4.5
+}, {
+&"level": 0.75,
+&"time_s": 6.0
+}, {
+&"level": 0.2,
+&"time_s": 7.0
+}],
+&"start": 0.8,
+&"sustain": 3
 }
 lfo2 = {
-&"free": true,
-&"phase": 0.75,
-&"rate_hz": 0.12,
-&"shape": "triangle"
+&"rate_hz": 0.4,
+&"shape": "smooth"
+}
+slop = {
+&"cutoff_octaves": 0.05,
+&"env_time": 0.08,
+&"level_db": 0.5,
+&"pitch_cents": 2.0
 }
 drift = {
-&"cents": 3.0,
-&"rate_hz": 0.3
+&"cents": 2.5,
+&"rate_hz": 0.35
 }
 mods = Array[Dictionary]([{
-&"amount": 1.8,
+&"amount": 5.1,
 &"dest": "cutoff",
-&"source": "lfo2"
+&"source": "env2"
 }, {
 &"amount": 0.4,
 &"dest": "cutoff",
 &"source": "key"
 }, {
-&"amount": 0.3,
+&"amount": 0.15,
+&"dest": "cutoff",
+&"source": "lfo2"
+}, {
+&"amount": 0.12,
+&"dest": "cutoff",
+&"source": "random"
+}, {
+&"amount": 1.0,
 &"dest": "q",
 &"source": "mod_wheel"
 }])
 polyphony = 16
 velocity_sens = 0.35
-gain_db = -6.0
+key_levels = [[36, 0.7], [48, 1.4], [60, 0.0], [72, -0.8], [84, -2.3], [96, -4.1]]
+gain_db = -13.8
 seed = 95
 effects = Array[Dictionary]([{
-&"feedback": 0.5,
+&"depth_ms": 3.5,
 &"mix": 0.4,
-&"rate_hz": 0.08,
-&"stages": 6,
-&"type": "phaser"
+&"rate_hz": 0.4,
+&"type": "chorus"
 }, {
 &"damp": 0.5,
 &"low_cut_hz": 120.0,
-&"mix": 0.3,
+&"mix": 0.28,
 &"predelay_ms": 25.0,
 &"room": 0.85,
 &"type": "reverb"
