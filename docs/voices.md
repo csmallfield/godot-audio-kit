@@ -128,6 +128,8 @@ Plays one note of an AKPatch (a resource or its path) through the synth engine: 
 | `velocity` | 1.0 | 0.0 – 1.0 | Note velocity |
 | `gate_s` | 0.3 | 0.0 – 30.0 | How long the note is held |
 | `length_s` | 0.0 | 0.0 – 30.0 | Total length; 0 = gate plus five amp-release times |
+| `hit` | 0 | 0 – 1000000 | Which take: each draws the patch's random parts (noise, phases, a strike's variation) anew; a recipe's round_robin sets it per hit |
+| `stereo` | false |  | Keep the patch's stereo field (the recipe still pans the whole) |
 | `controls` | [] |  | Controller moves during the note: [[seconds from its start, "bend" (-1..1) or "mod_wheel" (0..1), value], ...] |
 
 ## `pluck` (v1)

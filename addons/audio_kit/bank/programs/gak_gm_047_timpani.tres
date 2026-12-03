@@ -1,0 +1,144 @@
+[gd_resource type="Resource" script_class="AKPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_u4i7f"]
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="2_x6kvj"]
+
+[sub_resource type="Resource" id="Resource_4bs77"]
+script = ExtResource("1_u4i7f")
+voice = &"click"
+params = {
+&"attack_s": 0.001,
+&"body": 0.6,
+&"body_hz": 70.0,
+&"decay_s": 0.015,
+&"freq_hz": 1500.0,
+&"mode": "low",
+&"q": 0.8
+}
+
+[resource]
+resource_name = "gak_gm_047_timpani"
+script = ExtResource("2_x6kvj")
+category = "perc"
+oscillators = Array[Dictionary]([{
+&"damping": 0.9,
+&"decay_s": 0.9,
+&"drift": 0.0,
+&"level": 0.3,
+&"modes": [{
+&"level": 1.0,
+&"ratio": 1.0
+}, {
+&"level": 0.55,
+&"ratio": 1.47
+}, {
+&"level": 0.4,
+&"ratio": 1.93
+}, {
+&"level": 0.28,
+&"ratio": 2.38
+}, {
+&"level": 0.15,
+&"ratio": 2.65
+}, {
+&"level": 0.12,
+&"ratio": 3.15
+}, {
+&"level": 0.06,
+&"ratio": 3.65
+}],
+&"shape": "modal"
+}, {
+&"drift": 0.0,
+&"level": 0.9,
+&"modes": [{
+&"decay_s": 0.1,
+&"level": 1.0,
+&"ratio": 0.62
+}, {
+&"decay_s": 0.15,
+&"level": 0.5,
+&"ratio": 1.47
+}, {
+&"decay_s": 0.1,
+&"level": 0.5,
+&"ratio": 2.38
+}, {
+&"decay_s": 0.06,
+&"level": 0.4,
+&"ratio": 3.15
+}, {
+&"decay_s": 0.04,
+&"level": 0.3,
+&"ratio": 4.2
+}, {
+&"decay_s": 0.03,
+&"level": 0.2,
+&"ratio": 5.3
+}],
+&"shape": "modal",
+&"velocity_sens": 1.0
+}, {
+&"drift": 0.0,
+&"filter": "none",
+&"level": 0.45,
+&"sample": SubResource("Resource_4bs77"),
+&"shape": "sample",
+&"track": 0.2,
+&"velocity_sens": 0.8
+}])
+filter = {
+&"cutoff_hz": 3500.0,
+&"q": 0.6,
+&"type": "lowpass"
+}
+amp_env = {
+&"attack_s": 0.001,
+&"curve": "exp",
+&"decay_s": 4.0,
+&"release_s": 1.2,
+&"sustain": 0.0
+}
+env2 = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.15,
+&"release_s": 0.1,
+&"sustain": 0.0
+}
+mods = Array[Dictionary]([{
+&"amount": 0.35,
+&"dest": "pitch",
+&"source": "env2"
+}, {
+&"amount": 0.25,
+&"dest": "pitch",
+&"source": "env2",
+&"via": "velocity"
+}, {
+&"amount": 1.3,
+&"dest": "cutoff",
+&"source": "velocity"
+}, {
+&"amount": 1.2,
+&"dest": "cutoff",
+&"source": "mod_wheel"
+}])
+velocity_sens = 0.75
+gain_db = -6.7
+seed = 47
+effects = Array[Dictionary]([{
+&"low_db": 2.0,
+&"low_hz": 90.0,
+&"mid_db": -2.0,
+&"mid_hz": 500.0,
+&"mid_q": 0.8,
+&"type": "eq"
+}, {
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.28,
+&"predelay_ms": 20.0,
+&"room": 0.86,
+&"type": "reverb"
+}])

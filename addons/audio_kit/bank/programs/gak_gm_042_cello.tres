@@ -1,0 +1,196 @@
+[gd_resource type="Resource" script_class="AKPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_tt8se"]
+
+[resource]
+resource_name = "gak_gm_042_cello"
+script = ExtResource("1_tt8se")
+category = "strings"
+oscillators = Array[Dictionary]([{
+&"level": 0.5,
+&"shape": "saw"
+}, {
+&"cents": 3.0,
+&"level": 0.05,
+&"shape": "pulse",
+&"width": 0.12
+}, {
+&"color": "pink",
+&"level": 0.012,
+&"shape": "noise"
+}, {
+&"level": 0.7,
+&"level_env": 3,
+&"shape": "noise",
+&"velocity_sens": 1.0
+}])
+filter = {
+&"cutoff_hz": 1900.0,
+&"q": 0.6,
+&"slope_db": 24.0,
+&"type": "lowpass"
+}
+amp_env = {
+&"attack_s": 0.12,
+&"decay_s": 0.4,
+&"release_s": 0.25,
+&"sustain": 0.9
+}
+env3 = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.06,
+&"release_s": 0.05,
+&"sustain": 0.0
+}
+lfo1 = {
+&"delay_s": 0.3,
+&"rate_hz": 5.3,
+&"shape": "sine"
+}
+lfos = Array[Dictionary]([{
+&"rate_hz": 1.3,
+&"shape": "smooth"
+}, {
+&"rate_hz": 0.8,
+&"shape": "smooth"
+}, {
+&"rate_hz": 230.0,
+&"shape": "random"
+}, {
+&"rate_hz": 11.0,
+&"shape": "smooth"
+}])
+filter2 = {
+&"cutoff_hz": 60.0,
+&"q": 0.6,
+&"type": "highpass"
+}
+slop = {
+&"env_time": 0.1,
+&"pitch_cents": 3.0
+}
+drift = {
+&"cents": 4.0,
+&"rate_hz": 0.6
+}
+mods = Array[Dictionary]([{
+&"amount": 0.9,
+&"dest": "cutoff",
+&"source": "velocity"
+}, {
+&"amount": 0.7,
+&"dest": "cutoff",
+&"source": "key"
+}, {
+&"amount": 0.8,
+&"dest": "cutoff",
+&"source": "aftertouch"
+}, {
+&"amount": -0.2,
+&"dest": "pitch",
+&"source": "env3"
+}, {
+&"amount": 0.16,
+&"dest": "pitch",
+&"source": "lfo1"
+}, {
+&"amount": 0.3,
+&"dest": "pitch",
+&"source": "lfo1",
+&"via": "mod_wheel"
+}, {
+&"amount": 0.22,
+&"dest": "lfo1.rate",
+&"source": "lfo3"
+}, {
+&"amount": 0.08,
+&"dest": "pitch",
+&"source": "lfo1",
+&"via": "lfo4"
+}, {
+&"amount": 1.5,
+&"dest": "pitch",
+&"source": "lfo5",
+&"via": "env3"
+}, {
+&"amount": 0.06,
+&"dest": "pitch",
+&"source": "lfo6"
+}])
+key_levels = [[36, 8.9], [42, 6.2], [48, 3.9], [54, 1.9], [58, 0.6], [59, -2.2], [60, 0.0], [66, -1.9], [70, -3.3], [71, -6.9], [72, -4.1], [76, -5.7]]
+gain_db = -5.6
+seed = 42
+effects = Array[Dictionary]([{
+&"high_hz": 4500.0,
+&"low_hz": 80.0,
+&"mix": 0.8,
+&"modes": 80,
+&"q": 25.0,
+&"seed": 3,
+&"spread_db": 6.0,
+&"type": "body",
+&"wide_hz": 1000.0,
+&"width": 0.5
+}, {
+&"mid_db": 4.199999999999999,
+&"mid_hz": 110.0,
+&"mid_q": 4.0,
+&"type": "eq"
+}, {
+&"mid_db": -2.8,
+&"mid_hz": 162.0,
+&"mid_q": 6.0,
+&"type": "eq"
+}, {
+&"mid_db": 3.5,
+&"mid_hz": 184.0,
+&"mid_q": 8.0,
+&"type": "eq"
+}, {
+&"mid_db": 2.8,
+&"mid_hz": 216.0,
+&"mid_q": 8.0,
+&"type": "eq"
+}, {
+&"mid_db": -3.5,
+&"mid_hz": 276.0,
+&"mid_q": 6.0,
+&"type": "eq"
+}, {
+&"mid_db": 2.0999999999999996,
+&"mid_hz": 332.0,
+&"mid_q": 8.0,
+&"type": "eq"
+}, {
+&"mid_db": -1.4,
+&"mid_hz": 408.0,
+&"mid_q": 7.0,
+&"type": "eq"
+}, {
+&"mid_db": 2.0999999999999996,
+&"mid_hz": 472.0,
+&"mid_q": 8.0,
+&"type": "eq"
+}, {
+&"mid_db": -2.0999999999999996,
+&"mid_hz": 568.0,
+&"mid_q": 6.0,
+&"type": "eq"
+}, {
+&"high_db": -4.0,
+&"high_hz": 7000.0,
+&"low_db": -4.0,
+&"low_hz": 100.0,
+&"mid_db": 3.0,
+&"mid_hz": 1414.3999999999999,
+&"mid_q": 0.9,
+&"type": "eq"
+}, {
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.22,
+&"predelay_ms": 18.0,
+&"room": 0.8,
+&"type": "reverb"
+}])

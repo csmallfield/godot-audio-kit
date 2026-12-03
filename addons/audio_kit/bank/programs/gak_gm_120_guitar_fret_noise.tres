@@ -1,0 +1,151 @@
+[gd_resource type="Resource" script_class="AKPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_n0agh"]
+
+[resource]
+resource_name = "gak_gm_120_guitar_fret_noise"
+script = ExtResource("1_n0agh")
+category = "fx"
+oscillators = Array[Dictionary]([{
+&"filter": "1",
+&"level": 0.3,
+&"semitones": 13.0,
+&"shape": "saw"
+}, {
+&"filter": "1",
+&"level": 0.16,
+&"semitones": 13.3,
+&"shape": "pulse",
+&"width": 0.2
+}, {
+&"bands": [[500.0, -12.0, 600.0, 0.0], [1100.0, 0.0, 600.0, 0.0], [2300.0, -2.0, 600.0, 0.0], [4500.0, -9.0, 600.0, 0.0], [8000.0, -24.0, 600.0, 0.0]],
+&"blur": 1.5,
+&"count": 120,
+&"drift": 0.0,
+&"filter": "none",
+&"level": 0.18,
+&"level_env": 4,
+&"level_jitter_db": 1.0,
+&"shape": "cluster",
+&"spacing": 0.7,
+&"track": 0.4
+}, {
+&"bands": [[250.0, -4.0, 0.02], [900.0, 0.0, 0.012], [3500.0, -10.0, 0.006]],
+&"blur": 0.6,
+&"count": 80,
+&"drift": 0.0,
+&"filter": "none",
+&"level": 0.16,
+&"shape": "cluster",
+&"track": 0.3
+}])
+filter = {
+&"cutoff_hz": 1900.0,
+&"q": 0.7,
+&"type": "bandpass"
+}
+amp_env = {
+&"stages": [{
+&"level": 0.8,
+&"time_s": 0.03
+}, {
+&"level": 1.0,
+&"time_s": 0.14
+}, {
+&"level": 0.45,
+&"time_s": 0.16
+}, {
+&"level": 0.0,
+&"time_s": 0.08
+}],
+&"sustain": -1
+}
+envelopes = Array[Dictionary]([{
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.05
+}, {
+&"level": 0.8,
+&"time_s": 0.2
+}, {
+&"level": 0.2,
+&"time_s": 0.12
+}],
+&"start": 0.4,
+&"sustain": -1
+}])
+lfo1 = {
+&"interp": "linear",
+&"once": true,
+&"points": [-0.2, 0.3, 0.7, 0.95, 1.0, 0.9, 0.65, 0.35, 0.15, 0.2, 0.45, 0.6, 0.5, 0.2, -0.1],
+&"rate_hz": 2.5,
+&"shape": "custom"
+}
+lfo2 = {
+&"rate_hz": 45.0,
+&"shape": "smooth"
+}
+lfos = Array[Dictionary]([{
+&"rate_hz": 700.0,
+&"shape": "random"
+}])
+filter2 = {
+&"cutoff_hz": 450.0,
+&"q": 0.7,
+&"type": "highpass"
+}
+mods = Array[Dictionary]([{
+&"amount": 10.0,
+&"dest": "osc1.pitch",
+&"source": "lfo1"
+}, {
+&"amount": 10.0,
+&"dest": "osc2.pitch",
+&"source": "lfo1"
+}, {
+&"amount": 0.7,
+&"dest": "osc1.pitch",
+&"source": "lfo2"
+}, {
+&"amount": 0.6,
+&"dest": "osc2.pitch",
+&"source": "lfo2"
+}, {
+&"amount": 0.5,
+&"dest": "osc1.pitch",
+&"source": "lfo3"
+}, {
+&"amount": 0.5,
+&"dest": "osc2.pitch",
+&"source": "lfo3"
+}, {
+&"amount": 0.25,
+&"dest": "amp",
+&"source": "lfo2"
+}, {
+&"amount": 0.25,
+&"dest": "lfo1.rate",
+&"source": "random"
+}, {
+&"amount": 1.5,
+&"dest": "pitch",
+&"source": "random"
+}, {
+&"amount": 0.6,
+&"dest": "cutoff",
+&"source": "key"
+}, {
+&"amount": -1.2,
+&"dest": "lfo1.rate",
+&"source": "mod_wheel"
+}])
+gain_db = -1.1
+seed = 120
+effects = Array[Dictionary]([{
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.1,
+&"predelay_ms": 8.0,
+&"room": 0.45,
+&"type": "reverb"
+}])

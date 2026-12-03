@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // See synth.h. Every function here follows its namesake in synth_core.gd.
+#if defined(_M_X64) || defined(__SSE2__)
+#include <emmintrin.h>
+#define AK_SSE2 1
+#else
+#define AK_SSE2 0
+#endif
 #include "synth.h"
+#include "flush.h"
 
 #include <algorithm>
 #include <cmath>
@@ -49,7 +56,7 @@ enum { D_PITCH, D_CUTOFF, D_Q, D_AMP, D_PAN, D_OPITCH, D_OLEVEL, D_OFM, D_OWIDTH
 	D_LFO5R, D_LFO6R, D_LFO7R, D_LFO8R, D_COMBFB, D_COMBP, D_CUT2, D_Q2, D_E1T, D_E2T, D_E3T, D_E4T, D_E5T, D_E6T, D_E7T, D_E8T,
 	D_FB, D_E1A, D_E1D = D_E1A + 8, D_E1R = D_E1D + 8, D_CDAMP = D_E1R + 8, D_VOW, D_VOW2, D_FX, D_LAST = D_FX };
 static_assert(D_LAST + 1 == N_DST && SRC_ONE == N_SRC, "matrix enums and sizes disagree");
-enum { SH_SINE, SH_TRI, SH_SAW, SH_SQUARE, SH_PULSE, SH_NOISE, SH_MORPH, SH_TABLE, SH_PD, SH_SAMPLE, SH_PARTIALS, SH_MODAL, SH_GRAINS };  // modal compiles to partials
+enum { SH_SINE, SH_TRI, SH_SAW, SH_SQUARE, SH_PULSE, SH_NOISE, SH_MORPH, SH_TABLE, SH_PD, SH_SAMPLE, SH_PARTIALS, SH_MODAL, SH_GRAINS, SH_CLUSTER };  // modal compiles to partials
 constexpr double PD_NOISE_UP = 6.3496042078727978;  // 2^(32/12): the chip's noise jump
 enum { F_OFF, F_LOW, F_HIGH, F_BAND, F_NOTCH, F_LADDER, F_MIX, F_LSHELF, F_HSHELF, F_BSHELF, F_ALLPASS, F_COMB, F_FORMANT };
 // The formant filter's vowel tables (AKSynthCore.FORMANTS), after the Csound manual's formant table: for each
@@ -209,6 +216,30 @@ void SynthEngine::set_patch(const SynthPatch &patch) {
 	for (int k = 0; k < p.n_modes; k++) {
 		mode_d[k] = p.mode_decay[k] > 0.0 ? std::exp(-1.0 / (p.mode_decay[k] * sr)) : 1.0;
 		mode_g[k] = p.mode_decay[k] > 0.0 ? 1.0 - mode_d[k] : 1e-3;
+		mode_r[k] = p.mode_rise[k] > 0.0 ? std::exp(-1.0 / (p.mode_rise[k] * sr)) : 0.0;
+	}
+	{
+		const size_t ncl = p.cl_hz.size();
+		cl_d.resize(ncl);
+		cl_r.resize(ncl);
+		cl_l.resize(ncl);
+		cl_rt.resize(ncl);
+		cl_b.resize(ncl);
+		for (size_t k = 0; k < ncl; k++) {
+			cl_d[k] = std::exp(-1.0 / (p.cl_dec[k] * sr));
+			cl_r[k] = p.cl_rise[k] > 0.0 ? std::exp(-1.0 / (p.cl_rise[k] * sr)) : 0.0;
+			// A phase walking D rad^2 / s is a line D / TAU Hz wide; each wander holds BLUR_STEPS control steps.
+			cl_b[k] = std::sqrt(TAU * p.cl_blur[k] * 3.0 / (SynthPatch::BLUR_STEPS * CONTROL * sr));
+			const double ang = (p.cl_pan[k] + 1.0) * PI * 0.25;
+			cl_l[k] = std::cos(ang) * SQRT2;
+			cl_rt[k] = std::sin(ang) * SQRT2;
+		}
+		for (int j = 0; j < p.n_osc; j++) {
+			for (int k = p.osc[j].cbase; p.osc[j].crev > 0.0 && k < p.osc[j].cbase + p.osc[j].cn; k++) {
+				cl_d[k] = 1.0 / cl_d[k];  // backwards: growing as fast as it would die, and its bloom fades out
+				cl_r[k] = cl_r[k] > 0.0 ? 1.0 / cl_r[k] : 0.0;
+			}
+		}
 	}
 	dx7_lfo = -1;
 	for (int k = 0; k < 2; k++) {
@@ -365,7 +396,7 @@ void SynthEngine::set_patch(const SynthPatch &patch) {
 	}
 	for (int j = 0; j < SynthPatch::MAX_OSC; j++) {
 		const double op = j < p.n_osc ? p.osc[j].pan : 0.0;
-		stereo = stereo || op != 0.0 || (j < p.n_osc && p.osc[j].shape == SH_GRAINS && p.osc[j].gpan > 0.0);
+		stereo = stereo || op != 0.0 || (j < p.n_osc && ((p.osc[j].shape == SH_GRAINS && p.osc[j].gpan > 0.0) || p.osc[j].cwide));
 		const double ang = (op + 1.0) * PI * 0.25;
 		opl[j] = op == 0.0 ? 1.0 : std::cos(ang) * SQRT2;
 		opr[j] = op == 0.0 ? 1.0 : std::sin(ang) * SQRT2;
@@ -395,12 +426,30 @@ void SynthEngine::set_patch(const SynthPatch &patch) {
 			}
 		}
 	}
+	if (p.cl_hz.size() > cl_stride) {
+		// Room for the modes there are, in steps, so an edit adding a few keeps what rings.
+		cl_stride = (p.cl_hz.size() + 255) / 256 * 256;
+		cl_pool.assign((size_t)64 * SynthVoice::CL_F * cl_stride, 0.0);
+		for (SynthVoice &v : voices) {
+			v.cl = nullptr;
+		}
+	}
+	for (SynthVoice &v : voices) {
+		for (int j = 0; j < SynthPatch::MAX_OSC; j++) {
+			v.clive[j] = std::min(v.clive[j], j < p.n_osc ? p.osc[j].cn : 0);
+			if (!p.cl_hz.empty()) {
+				v.last_semi[j] = -1e9;
+			}
+		}
+		v.cluster_note(p);
+	}
 	if (p.n_modes > 0) {
 		// Sounding partials pick up new modes at the next control step.
 		for (SynthVoice &v : voices) {
 			for (int j = 0; j < SynthPatch::MAX_OSC; j++) {
 				v.last_semi[j] = -1e9;
 			}
+			v.partials_note(p);
 		}
 	}
 	bypass = false;
@@ -562,6 +611,7 @@ int SynthEngine::voice_count() const {
 }
 
 void SynthEngine::render(float *out_l, float *out_r, int n) {
+	const ak::FlushDenormals flush;
 	for (int i = 0; i < n; i++) {
 		while (ev_head < events.size() && events[ev_head].frame <= frame) {
 			const Event e = events[ev_head++];
@@ -885,6 +935,16 @@ void SynthVoice::start(SynthEngine &e, double p_note, double p_vel, double from_
 			g_own[k] = -1;
 		}
 	}
+	srng = rng ^ 0x5BD1E995u;
+	v_sr = e.sr;
+	if (srng == 0) {
+		srng = 0x9E3779B9u;
+	}
+	if (!c.cl_hz.empty() && !e.cl_pool.empty()) {
+		const size_t idx = (size_t)(this - e.voices.data());
+		cl_stride = e.cl_stride;
+		cl = idx < 64 ? const_cast<double *>(e.cl_pool.data()) + idx * CL_F * cl_stride : nullptr;
+	}
 	for (int i = 0; i < MAX_OSC * MAX_SLOT; i++) {
 		phase[i] = 0.0;
 		raw[i] = 0.0;
@@ -902,7 +962,7 @@ void SynthVoice::start(SynthEngine &e, double p_note, double p_vel, double from_
 	}
 	sample_start(c);
 	for (int j = 0; j < c.n_osc; j++) {
-		if (c.unison > 1 || e.slot_n[j] > 1) {
+		if (c.unison > 1 || e.slot_n[j] > 1 || c.osc[j].free_run) {
 			for (int k = 0; k < e.slot_n[j]; k++) {
 				phase[j * MAX_SLOT + k] = white01();
 			}
@@ -1038,6 +1098,12 @@ void SynthVoice::start(SynthEngine &e, double p_note, double p_vel, double from_
 		cds[0] = cds[1] = 0.0;
 		can = 0;
 		cav[0] = cav[1] = 0.0;
+		for (int ch = 0; ch < 2; ch++) {
+			for (int k = 0; k < COMB_STIFF_N; k++) {
+				cst[ch][k] = 0.0;
+			}
+		}
+		csp = -1.0;
 	}
 }
 
@@ -1064,19 +1130,201 @@ void SynthVoice::start_slot(const SynthEngine &e) {
 
 // Sample layers start again from their start (a note, or a mono retrigger).
 void SynthVoice::sample_start(const SynthPatch &c) {
-	if (c.samples.empty() && c.n_modes == 0 && !c.has_grains) {
+	if (c.samples.empty() && c.n_modes == 0 && !c.has_grains && c.cl_hz.empty()) {
 		return;
 	}
 	for (int j = 0; j < c.n_osc; j++) {
 		spos[j] = c.osc[j].s_start;
-		g_next[j] = 0.0;  // a grain cloud starts with a grain
+		g_next[j] = c.osc[j].gdelay * v_sr;  // a grain cloud starts with a grain
 		// Partials start at phase 0, full level; a modal bank is struck (or, resonating
 		// another oscillator, starts still).
 		const double z0 = c.osc[j].excite >= 0 ? 0.0 : 1.0;
+		const std::vector<double> &pph = c.pph[j];
 		for (int k = c.osc[j].pbase; k < c.osc[j].pbase + c.osc[j].pn; k++) {
-			mzr[k] = z0;
-			mzi[k] = 0.0;
+			const size_t i = (size_t)(k - c.osc[j].pbase);
+			if (i < pph.size()) {
+				mzr[k] = z0 * std::cos(pph[i]);
+				mzi[k] = z0 * std::sin(pph[i]);
+			} else {
+				mzr[k] = z0;
+				mzi[k] = 0.0;
+			}
+			msr[k] = 1.0;
+			mvr[k] = 1.0;
 		}
+		if (c.osc[j].strike && c.osc[j].pvary > 0.0) {
+			for (int k = c.osc[j].pbase; k < c.osc[j].pbase + c.osc[j].pn; k++) {
+				mvr[k] = std::pow(10.0, c.osc[j].pvary * (2.0 * strike_rand() - 1.0) / 20.0);
+			}
+		}
+		// A cluster's modes start anywhere in their cycles: together they are a burst of noise, new every hit.
+		clive[j] = 0;
+		cage[j] = 0;
+		if (cl && c.osc[j].cn > 0) {
+			for (int k = c.osc[j].cbase; k < c.osc[j].cbase + c.osc[j].cn; k++) {
+				const double a = TAU * strike_rand();
+				const double z = std::exp(-c.osc[j].crev / c.cl_dec[k]);
+				clf(CZR)[k] = z * std::cos(a);
+				clf(CZI)[k] = z * std::sin(a);
+				clf(CRS)[k] = c.osc[j].crev > 0.0 && c.cl_rise[k] > 0.0 ? std::exp(-c.osc[j].crev / c.cl_rise[k]) : 1.0;
+				clf(CVR)[k] = std::pow(10.0, c.osc[j].pvary * (2.0 * strike_rand() - 1.0) / 20.0);
+			}
+			clive[j] = c.osc[j].cn;
+		}
+	}
+	partials_note(c);
+	cluster_note(c);
+}
+
+static constexpr double C4_HZ = 261.6255653005986;
+
+// The pitch an oscillator starts a note at, before any modulation.
+double SynthVoice::note_hz(const SynthPatch &c, int j) const {
+	if (c.op[j].fixed_hz > 0.0) {
+		return c.op[j].fixed_hz;
+	}
+	return 440.0 * std::pow(2.0, (target + c.osc[j].semis - 69.0) / 12.0) * c.op[j].ratio;
+}
+
+// How much of a mode at hz a beater in contact for t seconds excites.
+static inline double contact_gain(double hz, double t) {
+	const double x = hz * t / 0.6;
+	return 1.0 / (1.0 + x * x);
+}
+
+// A cluster's modes at this note (as _Voice.cluster_note): their levels by velocity, contact and this hit's spot.
+void SynthVoice::cluster_note(const SynthPatch &c) {
+	if (c.cl_hz.empty() || !cl) {
+		return;
+	}
+	for (int j = 0; j < c.n_osc; j++) {
+		const SynthPatch::Osc &o = c.osc[j];
+		if (o.cn == 0) {
+			continue;
+		}
+		const double tv = o.ctv * (1.0 - vel) / 6.020599913279624;
+		const double sc = std::pow(note_hz(c, j) / C4_HZ, o.ctrack);
+		const double ct = o.pcontact * std::pow(2.0, o.pcvel * (1.0 - vel));
+		for (int k = o.cbase; k < o.cbase + o.cn; k++) {
+			double g = c.cl_lev[k] * clf(CVR)[k];
+			if (tv > 0.0) {
+				g *= std::pow(c.cl_hz[k] / o.clo, -tv);
+			}
+			if (ct > 0.0) {
+				g *= contact_gain(c.cl_hz[k] * sc, ct);
+			}
+			clf(CGL)[k] = g;
+		}
+	}
+}
+
+// A cluster's sample: its ringing modes, two at a time where the machine can. Left in the return, right in r.
+double SynthVoice::cluster_tick(const SynthEngine &e, int j, double &r) {
+	const SynthPatch::Osc &o = e.p.osc[j];
+	const int n = clive[j];
+	double acc = 0.0, acc_r = 0.0;
+	if (!cl || n == 0) {
+		r = 0.0;
+		return 0.0;
+	}
+	double *zr = clf(CZR) + o.cbase, *zi = clf(CZI) + o.cbase, *rs = clf(CRS) + o.cbase;
+	const double *cr = clf(CCR) + o.cbase, *ci = clf(CCI) + o.cbase, *g = clf(CGO) + o.cbase;
+	const double *rd = e.cl_r.data() + o.cbase, *gl = e.cl_l.data() + o.cbase, *gr = e.cl_rt.data() + o.cbase;
+	const bool wide = o.cwide && e.stereo;
+	int k = 0;
+#if AK_SSE2
+	__m128d al = _mm_setzero_pd(), ar = _mm_setzero_pd();
+	const __m128d one = _mm_set1_pd(1.0), zero = _mm_setzero_pd();
+	for (; k + 1 < n; k += 2) {
+		const __m128d a = _mm_loadu_pd(zr + k), b = _mm_loadu_pd(zi + k), c = _mm_loadu_pd(cr + k), s = _mm_loadu_pd(ci + k);
+		__m128d x = _mm_mul_pd(_mm_loadu_pd(g + k), b);
+		if (o.crise) {
+			// A mode at full from the strike (rise 0) reads its state as 0.
+			const __m128d q = _mm_loadu_pd(rd + k), st = _mm_loadu_pd(rs + k);
+			x = _mm_mul_pd(x, _mm_sub_pd(one, _mm_and_pd(_mm_cmpgt_pd(q, zero), st)));
+			_mm_storeu_pd(rs + k, _mm_mul_pd(st, q));
+		}
+		if (wide) {
+			al = _mm_add_pd(al, _mm_mul_pd(x, _mm_loadu_pd(gl + k)));
+			ar = _mm_add_pd(ar, _mm_mul_pd(x, _mm_loadu_pd(gr + k)));
+		} else {
+			al = _mm_add_pd(al, x);
+		}
+		_mm_storeu_pd(zr + k, _mm_sub_pd(_mm_mul_pd(c, a), _mm_mul_pd(s, b)));
+		_mm_storeu_pd(zi + k, _mm_add_pd(_mm_mul_pd(s, a), _mm_mul_pd(c, b)));
+	}
+	double t[2];
+	_mm_storeu_pd(t, al);
+	acc = t[0] + t[1];
+	_mm_storeu_pd(t, ar);
+	acc_r = t[0] + t[1];
+#endif
+	for (; k < n; k++) {
+		const double a = zr[k], b = zi[k];
+		double x = g[k] * b;
+		if (rd[k] > 0.0) {
+			x *= 1.0 - rs[k];
+			rs[k] *= rd[k];
+		}
+		if (wide) {
+			acc += x * gl[k];
+			acc_r += x * gr[k];
+		} else {
+			acc += x;
+		}
+		zr[k] = cr[k] * a - ci[k] * b;
+		zi[k] = ci[k] * a + cr[k] * b;
+	}
+	r = wide ? acc_r : acc;
+	return acc;
+}
+
+// A value by key: key, value ... joined by straight lines, held flat past the ends
+// (AKSynthCore.key_lerp).
+static double key_lerp(const std::vector<double> &kl, double key) {
+	const size_t n = kl.size() / 2;
+	if (key <= kl[0] || n == 1) {
+		return kl[1];
+	}
+	for (size_t i = 1; i < n; i++) {
+		if (key < kl[2 * i]) {
+			const double t = (key - kl[2 * i - 2]) / (kl[2 * i] - kl[2 * i - 2]);
+			return kl[2 * i - 1] + (kl[2 * i + 1] - kl[2 * i - 1]) * t;
+		}
+	}
+	return kl[2 * n - 1];
+}
+
+// Partials set per note (as _Voice.partials_note): each mode's ratio stretched by B at this key
+// and its level tilted by the slope at this key and velocity (dB per octave of ratio).
+void SynthVoice::partials_note(const SynthPatch &c) {
+	if (c.n_modes == 0) {
+		return;
+	}
+	for (int j = 0; j < c.n_osc; j++) {
+		if (!c.pnote[j]) {
+			continue;
+		}
+		const double B = c.pstr[j].size() >= 2 ? key_lerp(c.pstr[j], target) : 0.0;
+		const double tv = c.ptvk[j].size() >= 2 ? key_lerp(c.ptvk[j], target) : c.ptv[j];
+		const double tilt = (c.ptilt[j].size() >= 2 ? key_lerp(c.ptilt[j], target) : 0.0) - tv * (1.0 - vel);
+		const double beta = c.pstk[j].size() >= 2 ? key_lerp(c.pstk[j], target) : 0.0;
+		for (int k = c.osc[j].pbase; k < c.osc[j].pbase + c.osc[j].pn; k++) {
+			const double r = c.mode_ratio[k];
+			vmr[k] = r * std::sqrt(1.0 + B * r * r);
+			vml[k] = c.mode_level[k] * (tilt != 0.0 ? std::pow(std::max(r, 1e-3), tilt / 6.020599913279624) : 1.0);
+			if (beta > 0.0 && r * beta > 0.5) {
+				vml[k] *= std::max(std::fabs(std::sin(PI * r * beta)), 0.03);
+			}
+		}
+		if (c.osc[j].strike) {
+			const double nhz = note_hz(c, j);
+			const double ct = c.osc[j].pcontact * std::pow(2.0, c.osc[j].pcvel * (1.0 - vel));
+			for (int k = c.osc[j].pbase; k < c.osc[j].pbase + c.osc[j].pn; k++) {
+				vml[k] *= mvr[k] * (ct > 0.0 ? contact_gain(nhz * vmr[k], ct) : 1.0);
+			}
+		}
+		last_semi[j] = -1e9;
 	}
 }
 
@@ -1785,6 +2033,9 @@ AK_NOINLINE double SynthVoice::stages_tick(const SynthEngine &e, int k) {
 		pend[k] = 0;
 		if (pk == 1) {
 			note_scales(en, k, target, vel);
+			// A retrigger (or a key-up envelope's start) begins no lower than the envelope's start,
+			// as a note does (see synth_core.gd).
+			level[k] = std::max(level[k], en.start * lsc[k]);
 			stage_enter(e, en, k, 0);
 		} else if (en.sustain >= 0) {
 			if (en.sustain + 1 < en.n) {
@@ -2232,6 +2483,45 @@ static void comb_ap_pick(double per, int &n, double &eta, double &deta) {
 	n = n2;
 }
 
+// The comb's stiffness (comb.stiffness; AKSynthCore.comb_stiff_pick): COMB_STIFF_N first-order allpasses
+// (a + z^-1) / (1 + a z^-1) in the loop; with a < 0 the loop's upper partials run sharp, as a stiff
+// string's do. stiffness is the inharmonicity B: an allpass's delay falls as t0 - c w^2,
+// c = -a (1 - a) / (3 (1 + a)^3), so over a loop of per samples B = 8 pi^2 N c / per^3, solved for a by
+// bisection (within -0.95..0). Gives a and the allpasses' delay at the note (the caller shortens the line
+// by it); where the period is too short to hold them, a is eased until the delay leaves two samples.
+static void comb_stiff_pick(double stiff, double per, double &a, double &delay) {
+	const double p = std::max(per, 2.0);
+	const double want = stiff * p * p * p / (8.0 * PI * PI * double(COMB_STIFF_N));
+	double lo = -0.95, hi = 0.0;
+	if (-lo * (1.0 - lo) / (3.0 * std::pow(1.0 + lo, 3.0)) <= want) {
+		hi = lo;
+	} else {
+		for (int i = 0; i < 30; i++) {
+			const double m = 0.5 * (lo + hi);
+			if (-m * (1.0 - m) / (3.0 * std::pow(1.0 + m, 3.0)) > want) {
+				lo = m;
+			} else {
+				hi = m;
+			}
+		}
+	}
+	a = hi;
+	const double w = TAU / p;
+	double d = 0.0;
+	for (int i = 0; i < 8; i++) {
+		d = double(COMB_STIFF_N) * (std::atan2(std::sin(w), a + std::cos(w)) - std::atan2(a * std::sin(w), 1.0 + a * std::cos(w))) / w;
+		if (d <= per - 2.0 || a > -0.01) {
+			break;
+		}
+		a *= 0.6;
+	}
+	if (d > per - 2.0 || a == 0.0) {
+		a = 0.0;
+		d = 0.0;
+	}
+	delay = d;
+}
+
 // One allpass read from a line written at w: v = eta x (line[w - n] - v) + line[w - n - 1].
 static inline double comb_ap_read(const double *line, int w, int n, double eta, double &v) {
 	int r0 = w - n;
@@ -2353,6 +2643,9 @@ double SynthVoice::comb_tick(const SynthPatch &c, double x, int base) {
 			cds[ch] += cda * (dl - cds[ch]);
 			dl = cds[ch];
 		}
+		if (csa != 0.0) {
+			dl = comb_stiff_tick(dl, ch);
+		}
 		const double y = x + cfb * dl;
 		comb[base + cw] = y;
 		return y;
@@ -2370,9 +2663,22 @@ double SynthVoice::comb_tick(const SynthPatch &c, double x, int base) {
 		cds[ch] += cda * (dl - cds[ch]);
 		dl = cds[ch];
 	}
+	if (csa != 0.0) {
+		dl = comb_stiff_tick(dl, ch);
+	}
 	const double y = x + cfb * dl;
 	comb[base + cw] = y;
 	return y;
+}
+
+// The comb's stiffness allpasses on one channel's loop signal (AKSynthCore._comb_stiff_tick).
+double SynthVoice::comb_stiff_tick(double v, int ch) {
+	for (int k = 0; k < COMB_STIFF_N; k++) {
+		const double y = csa * v + cst[ch][k];
+		cst[ch][k] = v - csa * y;
+		v = y;
+	}
+	return v;
 }
 
 // The key_levels gain at a key, as AKSynthCore.key_level.
@@ -2496,6 +2802,9 @@ void SynthVoice::control(SynthEngine &e, double e0, double e1, double e2) {
 		o_fb = clampd(c.fb + m_fb, -1.0, 1.0);
 	}
 	double semi = cur + e.bend * c.bend_range + m_pitch;
+	if (c.tune_kv.size() >= 2) {
+		semi += key_lerp(c.tune_kv, cur) / 100.0;
+	}
 	if (slot >= 0) {
 		semi += s_pitch;
 		m_cut += s_cut;
@@ -2515,6 +2824,13 @@ void SynthVoice::control(SynthEngine &e, double e0, double e1, double e2) {
 			cda = 1.0 - std::exp(-TAU * std::min(dfc, 0.49 * e.sr) / e.sr);
 		} else {
 			cda = 0.0;
+		}
+		if (c.comb_stiff > 0.0) {
+			if (cper != csp) {
+				comb_stiff_pick(c.comb_stiff, cper, csa, csd);
+				csp = cper;
+			}
+			cper -= csd;
 		}
 		if (c.comb_ap) {
 			comb_ap_pick(cper, can, cae, cad);
@@ -2549,13 +2865,44 @@ void SynthVoice::control(SynthEngine &e, double e0, double e1, double e2) {
 			} else {
 				freq[j] = 440.0 * std::pow(2.0, (s - 69.0) / 12.0);
 			}
+			const bool pnote = c.pnote[j];
 			for (int k = o.pbase; k < o.pbase + o.pn; k++) {
 				// Each mode turns by its share of the pitch, shrinking by its decay; silent at Nyquist.
-				const double w = TAU * freq[j] * c.mode_ratio[k] / e.sr;
+				const double w = TAU * freq[j] * (pnote ? vmr[k] : c.mode_ratio[k]) / e.sr;
 				mcr[k] = e.mode_d[k] * std::cos(w);
 				mci[k] = e.mode_d[k] * std::sin(w);
-				mlv[k] = w < 0.98 * PI ? c.mode_level[k] : 0.0;
+				mlv[k] = w < 0.98 * PI ? (pnote ? vml[k] : c.mode_level[k]) : 0.0;
 			}
+			if (clive[j] > 0 && cl) {
+				const double sc = std::pow(freq[j] / C4_HZ, o.ctrack);
+				for (int k = o.cbase; k < o.cbase + clive[j]; k++) {
+					const double w = TAU * c.cl_hz[k] * sc / e.sr;
+					clf(CCR)[k] = e.cl_d[k] * std::cos(w);
+					clf(CCI)[k] = e.cl_d[k] * std::sin(w);
+					clf(CC0)[k] = clf(CCR)[k];
+					clf(CS0)[k] = clf(CCI)[k];
+					clf(CGO)[k] = w < 0.98 * PI ? clf(CGL)[k] : 0.0;
+				}
+			}
+		}
+		if (clive[j] > 0) {
+			// The longest-ringing come first: past 120 dB down, the last ones drop out.
+			if (o.crev > 0.0 && (double)cage[j] >= o.crev * e.sr) {
+				clive[j] = 0;
+			}
+			while (clive[j] > 0 && o.crev == 0.0 && (double)cage[j] > 13.8 * c.cl_dec[o.cbase + clive[j] - 1] * e.sr) {
+				clive[j]--;
+			}
+			if (o.cblur && cl) {
+				for (int k = o.cbase + (int)((cage[j] / CONTROL) % SynthPatch::BLUR_STEPS); k < o.cbase + clive[j]; k += SynthPatch::BLUR_STEPS) {
+					// A slightly faster or slower turn: the phase stays joined up, the length (1 - d^2 / 2) too.
+					const double d = e.cl_b[k] * (2.0 * strike_rand() - 1.0);
+					const double h = 1.0 - 0.5 * d * d;
+					clf(CCR)[k] = clf(CC0)[k] * h - clf(CS0)[k] * d;
+					clf(CCI)[k] = clf(CS0)[k] * h + clf(CC0)[k] * d;
+				}
+			}
+			cage[j] += CONTROL;
 		}
 		for (int k = o.pbase; k < o.pbase + o.pn; k++) {
 			if (std::fabs(mzr[k]) + std::fabs(mzi[k]) < 1e-20) {
@@ -2765,11 +3112,22 @@ double SynthVoice::tick(SynthEngine &e) {
 			// Partials / modal: a bank of decaying phasors, one per mode, as noise one per voice.
 			const double x = o.excite >= 0 ? raw[o.excite * MAX_SLOT] : 0.0;
 			acc = 0.0;
-			for (int k = o.pbase; k < o.pbase + o.pn; k++) {
-				const double zr = mzr[k], zi = mzi[k];
-				acc += mlv[k] * zi;
-				mzr[k] = mcr[k] * zr - mci[k] * zi + e.mode_g[k] * x;
-				mzi[k] = mci[k] * zr + mcr[k] * zi;
+			if (o.bloom) {
+				// Modes the strike reaches late: 1 - e^(-t / rise).
+				for (int k = o.pbase; k < o.pbase + o.pn; k++) {
+					const double zr = mzr[k], zi = mzi[k];
+					acc += mlv[k] * zi * (e.mode_r[k] > 0.0 ? 1.0 - msr[k] : 1.0);
+					msr[k] *= e.mode_r[k];
+					mzr[k] = mcr[k] * zr - mci[k] * zi + e.mode_g[k] * x;
+					mzi[k] = mci[k] * zr + mcr[k] * zi;
+				}
+			} else {
+				for (int k = o.pbase; k < o.pbase + o.pn; k++) {
+					const double zr = mzr[k], zi = mzi[k];
+					acc += mlv[k] * zi;
+					mzr[k] = mcr[k] * zr - mci[k] * zi + e.mode_g[k] * x;
+					mzi[k] = mci[k] * zr + mcr[k] * zi;
+				}
 			}
 			if (qo.level_env >= 0) {
 				acc *= level[qo.level_env];
@@ -2778,6 +3136,15 @@ double SynthVoice::tick(SynthEngine &e) {
 				raw[sb + k] = acc;
 			}
 			acc_r = acc;
+		} else if (o.shape == SH_CLUSTER) {
+			acc = cluster_tick(e, j, acc_r);
+			if (qo.level_env >= 0) {
+				acc *= level[qo.level_env];
+				acc_r *= level[qo.level_env];
+			}
+			for (int k = 0; k < n; k++) {
+				raw[sb + k] = acc;
+			}
 		} else if (o.shape == SH_GRAINS) {
 			acc = grains_tick(e, j, acc_r);
 			if (qo.level_env >= 0) {

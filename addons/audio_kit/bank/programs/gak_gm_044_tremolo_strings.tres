@@ -1,0 +1,224 @@
+[gd_resource type="Resource" script_class="AKPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_n6e44"]
+
+[resource]
+resource_name = "gak_gm_044_tremolo_strings"
+script = ExtResource("1_n6e44")
+category = "strings"
+oscillators = Array[Dictionary]([{
+&"cents": 0.0,
+&"level": 0.3,
+&"pan": 0.0,
+&"shape": "saw"
+}, {
+&"cents": -5.0,
+&"level": 0.3,
+&"level_env": 2,
+&"pan": -0.45,
+&"shape": "saw"
+}, {
+&"cents": 4.0,
+&"level": 0.3,
+&"level_env": 4,
+&"pan": 0.45,
+&"shape": "saw"
+}, {
+&"color": "pink",
+&"level": 0.05,
+&"shape": "noise"
+}, {
+&"level": 0.12,
+&"level_env": 3,
+&"shape": "noise",
+&"velocity_sens": 1.0
+}])
+unison = 3
+detune_cents = 12.0
+spread = 1.0
+filter = {
+&"cutoff_hz": 1900.0,
+&"q": 0.6,
+&"slope_db": 12.0,
+&"type": "lowpass"
+}
+amp_env = {
+&"attack_s": 0.1,
+&"decay_s": 0.6,
+&"release_s": 0.5,
+&"sustain": 0.9
+}
+env2 = {
+&"delay_s": 0.02,
+&"release_s": 0.5,
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.09000000000000001
+}],
+&"start": 0.0,
+&"sustain": 1
+}
+env3 = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.07,
+&"release_s": 0.05,
+&"sustain": 0.0
+}
+envelopes = Array[Dictionary]([{
+&"delay_s": 0.045,
+&"release_s": 0.5,
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.12
+}],
+&"start": 0.0,
+&"sustain": 1
+}])
+lfo1 = {
+&"delay_s": 0.3,
+&"phase": 0.0,
+&"rate_hz": 5.2,
+&"shape": "sine"
+}
+lfo2 = {
+&"rate_hz": 1.1,
+&"shape": "smooth"
+}
+lfos = Array[Dictionary]([{
+&"delay_s": 0.45,
+&"phase": 0.4,
+&"rate_hz": 5.7,
+&"shape": "sine"
+}, {
+&"delay_s": 0.25,
+&"phase": 0.7,
+&"rate_hz": 4.8,
+&"shape": "sine"
+}, {
+&"rate_hz": 0.8,
+&"shape": "smooth"
+}, {
+&"rate_hz": 1.7,
+&"shape": "smooth"
+}, {
+&"rate_hz": 13.0,
+&"shape": "smooth"
+}, {
+&"rate_hz": 12.0,
+&"shape": "triangle"
+}])
+filter2 = {
+&"cutoff_hz": 110.0,
+&"q": 0.7,
+&"type": "highpass"
+}
+slop = {
+&"env_time": 0.15,
+&"pitch_cents": 4.0
+}
+drift = {
+&"cents": 7.0,
+&"rate_hz": 1.0
+}
+mods = Array[Dictionary]([{
+&"amount": 0.05,
+&"dest": "osc1.pitch",
+&"source": "lfo1"
+}, {
+&"amount": 0.05500000000000001,
+&"dest": "osc2.pitch",
+&"source": "lfo3"
+}, {
+&"amount": 0.045000000000000005,
+&"dest": "osc3.pitch",
+&"source": "lfo4"
+}, {
+&"amount": 0.2,
+&"dest": "lfo1.rate",
+&"source": "lfo2"
+}, {
+&"amount": 0.2,
+&"dest": "lfo3.rate",
+&"source": "lfo5"
+}, {
+&"amount": 0.2,
+&"dest": "lfo4.rate",
+&"source": "lfo6"
+}, {
+&"amount": 0.14,
+&"dest": "osc3.level",
+&"source": "lfo2"
+}, {
+&"amount": 0.14,
+&"dest": "osc1.level",
+&"source": "lfo5"
+}, {
+&"amount": 0.14,
+&"dest": "osc2.level",
+&"source": "lfo6"
+}, {
+&"amount": 0.15,
+&"dest": "pitch",
+&"source": "lfo1",
+&"via": "mod_wheel"
+}, {
+&"amount": 0.8,
+&"dest": "cutoff",
+&"source": "velocity"
+}, {
+&"amount": 0.8,
+&"dest": "cutoff",
+&"source": "key"
+}, {
+&"amount": 1.0,
+&"dest": "cutoff",
+&"source": "aftertouch"
+}, {
+&"amount": 0.6,
+&"dest": "cutoff",
+&"source": "mod_wheel"
+}, {
+&"amount": 0.35,
+&"dest": "amp",
+&"source": "lfo7"
+}, {
+&"amount": 0.25,
+&"dest": "amp",
+&"source": "lfo8"
+}, {
+&"amount": 0.03,
+&"dest": "osc4.level",
+&"source": "lfo8"
+}])
+polyphony = 16
+key_levels = [[36, 9.7], [40, 7.7], [41, 3.9], [42, 6.8], [48, 4.2], [51, 3.1], [52, -1.3], [53, -3.5], [54, -0.6], [55, 1.6], [59, 0.3], [60, -4.5], [61, -0.3], [63, -0.9], [64, -3.7], [65, -1.5], [66, -1.8], [72, -3.3], [78, -4.8], [84, -6.2], [90, -7.6], [96, -9.0]]
+gain_db = -5.300000000000001
+seed = 44
+effects = Array[Dictionary]([{
+&"high_hz": 8000.0,
+&"low_hz": 130.0,
+&"mix": 0.8,
+&"modes": 96,
+&"q": 14.0,
+&"seed": 377,
+&"spread_db": 5.0,
+&"type": "body",
+&"width": 1.0
+}, {
+&"high_db": -3.0,
+&"high_hz": 7000.0,
+&"low_db": -3.0,
+&"low_hz": 220.0,
+&"mid_db": 3.0,
+&"mid_hz": 2600.0,
+&"mid_q": 0.7,
+&"type": "eq"
+}, {
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.24,
+&"predelay_ms": 20.0,
+&"room": 0.84,
+&"type": "reverb"
+}])

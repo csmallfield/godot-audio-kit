@@ -22,7 +22,8 @@
 ## `pd_wave`, `pd_amount`), sample (a sound played per note: `sample` = an
 ## AKSample, AKRecipe or path, `track`, `start_s`), partials (sine partials:
 ## `partials`, `decay_s`, `damping`, `stretch` ...) or modal (a struck mode bank:
-## `material`, `hardness`, `excite_from`) or grains (a cloud of short grains: `source`, `density`,
+## `material`, `hardness`, `excite_from`), cluster (hundreds of modes by band, as a cymbal or a slapped
+## skin: `bands`, `count`) or grains (a cloud of short grains: `source`, `density`,
 ## `grain_ms`, `jitter`, `spray`, `pan_spread`, `envelope`, `position_jitter`). `fm_from` (1-based, 0 = none) phase-modulates this oscillator by
 ## another one's output, `fm_index` radians deep; `sync_to` restarts its
 ## cycle whenever that oscillator's does (hard sync); `ring_from` multiplies
@@ -88,7 +89,7 @@
 class_name AKPatch
 extends Resource
 
-const SHAPES := ["sine", "triangle", "saw", "square", "pulse", "noise", "morph", "table", "pd", "sample", "partials", "modal", "grains"]
+const SHAPES := ["sine", "triangle", "saw", "square", "pulse", "noise", "morph", "table", "pd", "sample", "partials", "modal", "grains", "cluster"]
 ## A `grains` oscillator's sources (the engine shape each reads) and grain windows.
 const GRAIN_SOURCES := {"sine": 0, "triangle": 1, "saw": 2, "square": 3, "noise": 5, "sample": 9}
 const GRAIN_ENVS := ["hann", "tri", "perc"]
@@ -111,6 +112,10 @@ const MATERIALS := {
 ## Partials per oscillator, and in a patch.
 const MAX_PARTIALS := 32
 const MAX_MODES := 64
+## Modes in a patch's `cluster` oscillators together.
+const MAX_CLUSTER := 2048
+## Numbers a cluster mode takes in the compiled patch: hz, level, decay, rise, pan, blur (Hz).
+const CLUSTER_F := 6
 ## The note-tuned comb's and the comb filter type's feedback limit (both engines): long enough for a
 ## plucked string to ring for seconds, and below 1 so the loop always decays.
 const COMB_FB_MAX := 0.9999
@@ -318,9 +323,12 @@ static func editor_author() -> String:
 ## editing the patch (held notes carry on).
 @export var macros: Array = []
 ## A comb tuned to the note, on the filtered oscillators before the filters: {semitones, cents, feedback
-## (-0.9999..0.9999), damp_hz, damp_track, interp ("linear" | "allpass")}. Each sample adds feedback x the
-## output one period (of the note moved by semitones and cents) back, read between samples by a straight
-## line or (interp "allpass") a first-order allpass, which keeps the highs ringing. Empty: off.
+## (-0.9999..0.9999), damp_hz, damp_track, interp ("linear" | "allpass"), stiffness (0..0.05)}. Each sample
+## adds feedback x the output one period (of the note moved by semitones and cents) back, read between
+## samples by a straight line or (interp "allpass") a first-order allpass, which keeps the highs ringing.
+## stiffness is a stiff string's inharmonicity B (partial n at n f0 sqrt(1 + B n^2); a guitar about 0.0003):
+## allpasses in the loop make its upper partials run sharp (the line shortened to keep the note in
+## tune). Empty: off.
 @export var comb := {}
 ## The pan of each voice slot (-1..1): new voices take the slots in turn.
 @export var voice_pan: Array = []
@@ -371,6 +379,10 @@ static func editor_author() -> String:
 ## Level by key: [[key, dB], ...] in key order, joined by straight lines in
 ## dB and held flat past the ends. Empty: the same level on every key.
 @export var key_levels: Array = []
+## Tuning by key: [[key, cents], ...] in key order, joined by straight lines and
+## held flat past the ends: a piano's stretched octaves (flat in the bass, sharp
+## in the treble). Empty: equal temperament.
+@export var tune_keys: Array = []
 @export var gain_db := 0.0
 @export_range(-1.0, 1.0) var pan := 0.0
 ## Seeds noise, unison phases and the random source; same seed, same sound.
@@ -405,6 +417,8 @@ func describe() -> Dictionary:
 		d.velocity_curve = velocity_curve
 	if not key_levels.is_empty():
 		d.key_levels = key_levels
+	if not tune_keys.is_empty():
+		d.tune_keys = tune_keys
 	if not envelopes.is_empty():
 		d.envelopes = envelopes
 	if nyquist_clamp:
@@ -480,14 +494,36 @@ static func _compile_partials(o: Dictionary, c: Dictionary, modes: PackedFloat64
 	var damping := float(o.get("damping", mat.get("damping", 0.0)))
 	var rolloff := float(o.get("rolloff", 1.0))
 	var stretch := maxf(0.0, float(o.get("stretch", 0.0)))
+	# Per note: B by key (the ratios stay unstretched here and stretch at each note), the spectral
+	# slope by key and how far velocity lifts it.
+	# Only when set, so the compiled form (and Flavor's fingerprints of it) stays as it was.
+	var pstr := _points(o.get("stretch_keys", []), false)
+	var ptilt := _points(o.get("tilt_keys", []), false)
+	# tilt_velocity: a number, or [[key, dB/oct], ...] when it changes across the keyboard.
+	var tvv: Variant = o.get("tilt_velocity", 0.0)
+	var ptvk := _points(tvv, false) if tvv is Array else PackedFloat64Array()
+	var ptv := 0.0 if tvv is Array else float(tvv)
+	var pstk := _points(o.get("strike_keys", []), false)
+	if pstr.size() >= 2 or ptilt.size() >= 2 or ptv != 0.0 or ptvk.size() >= 2 or pstk.size() >= 2:
+		c.pnote = true
+		c.pstr = pstr
+		c.ptilt = ptilt
+		c.ptv = ptv
+		c.ptvk = ptvk
+		c.pstk = pstk
+	if pstr.size() >= 2:
+		stretch = 0.0
+	var spread := clampf(float(o.get("phase_spread", 0.0)), 0.0, 1.0)
 	var hardness := clampf(float(o.get("hardness", 1.0)), 0.0, 1.0)
 	c.excite = clampi(int(o.get("excite_from", 0)), 0, MAX_OSC) - 1 if modal else -1
-	var list := []   # [ratio, level, decay_s or -1 (from dec)]
+	_compile_strike(o, c)
+	var list := []   # [ratio, level, decay_s or -1 (from dec), rise_s or -1 (the bank's)]
+	var rise := maxf(0.0, float(o.get("rise_s", 0.0)))
 	var pv: Variant = o.get("partials", o.get("modes", null))
 	if pv is Array:
 		for e: Variant in pv:
 			if e is Dictionary:
-				list.append([float(e.get("ratio", 1.0)), float(e.get("level", 1.0)), float(e.get("decay_s", -1.0))])
+				list.append([float(e.get("ratio", 1.0)), float(e.get("level", 1.0)), float(e.get("decay_s", -1.0)), float(e.get("rise_s", -1.0))])
 			elif e is float or e is int:
 				list.append([float(e), 1.0, -1.0])
 	elif pv is float or pv is int:
@@ -506,6 +542,13 @@ static func _compile_partials(o: Dictionary, c: Dictionary, modes: PackedFloat64
 	if have + list.size() > MAX_MODES:
 		push_warning("AKPatch: more than %d partials in a patch; the rest are ignored" % MAX_MODES)
 		list.resize(maxi(0, MAX_MODES - have))
+	# Fixed irregularity, a hash of each partial's number (the same in every bank): a real string's
+	# partials don't follow one smooth rule, and when they do the note sounds like one rigid pulse.
+	var ljit := maxf(0.0, float(o.get("level_jitter_db", 0.0)))
+	var djit := clampf(float(o.get("decay_jitter", 0.0)), 0.0, 0.9)
+	if ljit > 0.0:
+		for k in list.size():
+			list[k][1] *= db_to_linear(ljit * (2.0 * _phash(k + 1, 3.1) - 1.0))
 	var norm := 0.0
 	for e: Array in list:
 		e[0] = maxf(0.0, e[0]) * sqrt(1.0 + stretch * e[0] * e[0])
@@ -515,13 +558,182 @@ static func _compile_partials(o: Dictionary, c: Dictionary, modes: PackedFloat64
 	var g := 1.0 / sqrt(norm) if bool(o.get("normalize", true)) and norm > 0.0 else 1.0
 	c.pbase = have
 	c.pn = list.size()
+	# Modes that bloom after the strike (rise_s: their own, or the bank's on all but the fundamental).
+	var rises := PackedFloat64Array()
 	for e: Array in list:
+		rises.append(e[3] if e.size() > 3 and e[3] >= 0.0 else (rise if e[0] > 1.01 else 0.0))
+	if rises.count(0.0) < rises.size():   # only when set, as above
+		c.prise = rises
+	if spread > 0.0 and int(c.excite) < 0:
+		# Start phases scattered (a fixed hash of each partial's number, the same in every bank): the
+		# partials don't all peak together at the strike, so the peak falls and the sound stays.
+		# Not Schroeder's phases (pi k (k - 1) / N): those sweep through each period, a chirp that
+		# low, nearly harmonic notes keep ringing ("springy").
+		var ph := PackedFloat64Array()
+		for k in list.size():
+			ph.append(spread * TAU * _phash(k + 1, 78.233))
+		c.pph = ph
+	for k in list.size():
+		var e: Array = list[k]
 		var d: float = e[2] if e[2] >= 0.0 else (dec * pow(maxf(e[0], 1e-3), -damping) if dec > 0.0 else 0.0)
+		if djit > 0.0 and d > 0.0:
+			d *= 1.0 + djit * (2.0 * _phash(k + 1, 7.7) - 1.0)
 		if c.excite >= 0 and d <= 0.0:
 			d = 1.0   # a resonator needs a decay
 		modes.append(e[0])
 		modes.append(e[1] * g)
 		modes.append(d)
+
+
+## A fixed number in [0, 1) for partial `k` (1-based) and a salt: start phases, jitter.
+static func _phash(k: int, salt: float) -> float:
+	return fposmod(sin(float(k) * 12.9898 + salt) * 43758.5453, 1.0)
+
+
+## What a strike does to a bank of modes (modal, partials): `contact_ms`, how long the beater stays on it
+## (a soft one longer, taking off everything above about 0.6 / contact), `contact_velocity`, how many octaves
+## longer at velocity 0, and `vary_db`, how far each mode's level lands from its own at every hit (the beater
+## never meets the same spot twice). Only when set, so compiled patches stay as they were.
+static func _compile_strike(o: Dictionary, c: Dictionary) -> void:
+	var contact := maxf(0.0, float(o.get("contact_ms", 0.0))) / 1000.0
+	var vary := maxf(0.0, float(o.get("vary_db", 0.0)))
+	if contact > 0.0 or vary > 0.0:
+		c.pnote = true
+		c.strike = true
+		c.pcontact = contact
+		c.pcvel = float(o.get("contact_velocity", 1.0))
+		c.pvary = vary
+
+
+## Ready-made `cluster` bands: [[hz, dB an octave, decay time constant (s), rise time constant (s)], ...].
+const CLUSTERS := {
+	"cymbal": [[300.0, -6.0, 1.2, 0.0], [700.0, 0.0, 1.5, 0.0], [1400.0, -6.0, 1.6, 0.03], [3000.0, -2.0, 1.1, 0.12], [6000.0, -3.0, 0.7, 0.1], [12000.0, -12.0, 0.35, 0.06]],
+	"gong": [[80.0, 0.0, 5.0, 0.0], [250.0, -3.0, 4.0, 0.15], [800.0, -8.0, 2.5, 0.5], [2500.0, -14.0, 1.5, 0.8], [7000.0, -26.0, 0.8, 0.9]],
+	"hat": [[400.0, -18.0, 0.05, 0.0], [3000.0, -6.0, 0.06, 0.0], [8000.0, 0.0, 0.06, 0.0], [15000.0, -4.0, 0.04, 0.0]],
+	"slap": [[150.0, -6.0, 0.03, 0.0], [600.0, 0.0, 0.015, 0.0], [2500.0, -8.0, 0.008, 0.0], [10000.0, -22.0, 0.004, 0.0]],
+	"shell": [[200.0, -3.0, 0.05, 0.0], [700.0, 0.0, 0.035, 0.0], [2500.0, -9.0, 0.02, 0.0], [8000.0, -24.0, 0.012, 0.0]],
+}
+
+
+## A `cluster` oscillator: hundreds of modes between the first and last of its `bands`, as a cymbal, a gong, a
+## shell or a slapped skin rings: too many to hear one by one. `reverse_s` plays it backwards: each mode grows,
+## as fast as it would die, for that long, its bloom fading out again, then stops. Each band's level (dB an octave, so more modes
+## don't make it louder), decay and rise; `spacing` 0 evenly in Hz, as a plate's modes, 1 evenly in octaves.
+## `spread_db` makes them as unequal as a real cymbal's: levels scattered by that much (a standard deviation), half
+## of it in common with their neighbours within `group_hz`, so strong tones come in groups with gaps between, and
+## `decay_spread` gives each its own ringing time. `blur` lets each mode wander in pitch by that share of the gap to the next: 0 rings as metal, 1 runs together
+## into noise of the bands' colour. Modes go into `cl` as hz (at C4), level, decay, rise, pan, blur; the longest-ringing first, so dead ones drop off the end.
+static func _compile_cluster(o: Dictionary, c: Dictionary, cl: PackedFloat64Array) -> void:
+	c.cbase = cl.size() / CLUSTER_F
+	c.cn = 0
+	var bv: Variant = o.get("bands", "cymbal")
+	if bv is String or bv is StringName:
+		if not CLUSTERS.has(String(bv)):
+			push_warning("AKPatch: unknown cluster '%s'" % bv)
+			bv = "cymbal"
+		bv = CLUSTERS[String(bv)]
+	var bands := []
+	for b: Variant in (bv as Array):
+		if b is Array and (b as Array).size() >= 2:
+			bands.append([maxf(10.0, float(b[0])), float(b[1]), maxf(0.0005, float(b[2]) if b.size() > 2 else 0.5), maxf(0.0, float(b[3]) if b.size() > 3 else 0.0)])
+	if bands.is_empty():
+		push_warning("AKPatch: a cluster without bands plays silence")
+		return
+	bands.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var lo: float = bands[0][0]
+	var hi := maxf(lo * 1.01, bands[-1][0])
+	var n := clampi(int(o.get("count", 200)), 1, MAX_CLUSTER)
+	if int(c.cbase) + n > MAX_CLUSTER:
+		push_warning("AKPatch: more than %d cluster modes in a patch; the rest are ignored" % MAX_CLUSTER)
+		n = maxi(0, MAX_CLUSTER - int(c.cbase))
+	var p := 1.0 - clampf(float(o.get("spacing", 0.5)), 0.0, 1.0)
+	var wide := clampf(float(o.get("pan_spread", 0.0)), 0.0, 1.0)
+	var rough := maxf(0.0, float(o.get("level_jitter_db", 4.0)))
+	var blur := clampf(float(o.get("blur", 0.0)), 0.0, 4.0)
+	var scatter := maxf(0.0, float(o.get("spread_db", 0.0)))
+	var group := maxf(1.0, float(o.get("group_hz", 90.0)))
+	var dscat := maxf(0.0, float(o.get("decay_spread", 0.0)))
+	var common := rng_gauss(int(o.get("seed", 1)))
+	var near := 0.0
+	var last_f := 0.0
+	var halves := {}   # half octave -> (power asked, power drawn)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(o.get("seed", 1)) * 7919 + 17
+	var list := []
+	var norm := 0.0
+	for i in n:
+		# One mode at random in each of n even steps: never two gaps alike, never a hole.
+		var u := (float(i) + rng.randf()) / float(n)
+		var f := 0.0
+		var per_oct := 0.0   # modes an octave here
+		if p > 0.02:
+			var a := pow(lo, p)
+			var d := pow(hi, p) - a
+			f = pow(a + d * u, 1.0 / p)
+			per_oct = n * log(2.0) * p * pow(f, p) / d
+		else:
+			f = lo * pow(hi / lo, u)
+			per_oct = n * log(2.0) / log(hi / lo)
+		var b := _band_at(bands, f)
+		var lv := db_to_linear(float(b[1]) + rough * rng.randf_range(-1.0, 1.0)) / sqrt(maxf(per_oct, 1e-6))
+		var dec := float(b[2]) * rng.randf_range(0.8, 1.25)
+		var even := lv * lv
+		if scatter > 0.0:
+			var held := exp(-(f - last_f) / group)
+			near = held * near + sqrt(1.0 - held * held) * common.randfn()
+			last_f = f
+			lv *= db_to_linear(scatter * (0.7 * near + 0.714 * common.randfn()))
+		if dscat > 0.0:
+			# The long-ringing ones outlive the rest: all a little shorter, so the band fades as asked.
+			# High up they fade together: a lone one left ringing whistles.
+			var ds := dscat * minf(1.0, pow(1500.0 / f, 0.9))
+			dec *= exp(clampf(common.randfn() * ds, -2.0 * ds, 1.5 * ds) - 0.6 * ds * ds)
+		if scatter > 0.0:
+			# Uneven inside each half octave, but the half octave as loud as asked.
+			var h := floori(2.0 * log(f / lo) / log(2.0))
+			var was: Vector2 = halves.get(h, Vector2.ZERO)
+			halves[h] = was + Vector2(even, lv * lv)
+		norm += even
+		list.append([f, lv, dec, float(b[3]), wide * rng.randf_range(-1.0, 1.0), blur * f * log(2.0) / maxf(per_oct, 1e-6)])
+	if scatter > 0.0:
+		for e: Array in list:
+			var v: Vector2 = halves[floori(2.0 * log(float(e[0]) / lo) / log(2.0))]
+			e[1] *= sqrt(v.x / maxf(v.y, 1e-30))
+	list.sort_custom(func(a: Array, b: Array) -> bool: return a[2] > b[2] if a[2] != b[2] else a[0] < b[0])
+	c.cn = n
+	c.ctrack = clampf(float(o.get("track", 1.0)), 0.0, 1.0)
+	c.cwide = wide > 0.0
+	c.crise = list.any(func(e: Array) -> bool: return e[3] > 0.0)
+	c.ctv = maxf(0.0, float(o.get("tilt_velocity", 0.0)))
+	c.clo = lo
+	c.crev = maxf(0.0, float(o.get("reverse_s", 0.0)))
+	c.cblur = blur > 0.0
+	c.pcontact = maxf(0.0, float(o.get("contact_ms", 0.0))) / 1000.0
+	c.pcvel = float(o.get("contact_velocity", 1.0))
+	c.pvary = maxf(0.0, float(o.get("vary_db", 0.0)))
+	var g := 1.0 / sqrt(norm) if norm > 0.0 else 1.0
+	for e: Array in list:
+		cl.append_array(PackedFloat64Array([e[0], e[1] * g, e[2], e[3], e[4], e[5]]))
+
+
+## A second random stream for what only some clusters draw, so the others keep their modes.
+static func rng_gauss(seed_: int) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_ * 104729 + 71
+	return r
+
+
+## A cluster's level, decay and rise at `f`: straight lines over octaves between its bands (the decays in octaves too).
+static func _band_at(bands: Array, f: float) -> Array:
+	if f <= bands[0][0]:
+		return bands[0]
+	for i in range(1, bands.size()):
+		if f < bands[i][0]:
+			var a: Array = bands[i - 1]
+			var b: Array = bands[i]
+			var t := log(f / a[0]) / log(b[0] / a[0])
+			return [f, lerpf(a[1], b[1], t), a[2] * pow(b[2] / a[2], t), lerpf(a[3], b[3], t)]
+	return bands[-1]
 
 
 ## A `grains` oscillator: its source (`gsrc`, an engine shape; a sample source compiles its sound
@@ -546,6 +758,8 @@ static func _compile_grains(o: Dictionary, c: Dictionary, samples: Array, keys: 
 	c.gspray = clampf(float(o.get("spray", 0.0)), 0.0, 48.0)
 	c.gpan = clampf(float(o.get("pan_spread", 0.0)), 0.0, 1.0)
 	c.gposj = clampf(float(o.get("position_jitter", 0.0)), 0.0, 1.0)
+	if float(o.get("delay_s", 0.0)) > 0.0:   # only when set, as above
+		c.gdelay = float(o.delay_s)
 	c.glev = 1.0 / sqrt(maxf(1.0, float(c.gdens) * float(c.glen)))
 
 
@@ -645,6 +859,7 @@ func compile() -> Dictionary:
 	var samples := []
 	var sample_keys := []
 	var modes := PackedFloat64Array()
+	var cl := PackedFloat64Array()
 	for i in mini(MAX_OSC, oscillators.size()):
 		var o: Dictionary = oscillators[i]
 		var shape := SHAPES.find(String(o.get("shape", "sine")))
@@ -666,6 +881,8 @@ func compile() -> Dictionary:
 			phase0 = fposmod(float(o.get("phase", -1.0)), 1.0) if o.has("phase") else -1.0,
 			phase_with = clampi(int(o.get("phase_with", 0)), 0, MAX_OSC) - 1,
 			ncolor = maxi(0, NOISE_COLORS.find(String(o.get("color", "white"))))})
+		if bool(o.get("free", false)):   # only when set: Flavor fingerprints the compiled patch
+			osc.back().free_run = true
 		_compile_operator(o, osc.back())
 		if shape == SHAPES.find("table"):
 			var spec: Variant = o.get("table", "basic")
@@ -682,6 +899,8 @@ func compile() -> Dictionary:
 			_compile_partials(o, osc.back(), modes, modal)
 		if shape == SHAPES.find("grains"):
 			_compile_grains(o, osc.back(), samples, sample_keys)
+		if shape == SHAPES.find("cluster"):
+			_compile_cluster(o, osc.back(), cl)
 	var ft := FILTERS.find(String(filter.get("type", "lowpass")))
 	if ft < 0:
 		push_warning("AKPatch: unknown filter '%s'" % filter.get("type"))
@@ -776,7 +995,11 @@ func compile() -> Dictionary:
 		macros = _macros(),
 		n_lfo = out_lfo.size()}
 	_compile_filter_extras(out)
+	if not tune_keys.is_empty():
+		out.tune_kv = _points(tune_keys, false)
 	_compile_voice_extras(out)
+	if not cl.is_empty():   # only when set: Flavor fingerprints the compiled patch
+		out.cluster = cl
 	return out
 
 
@@ -924,6 +1147,11 @@ func _compile_filter_extras(out: Dictionary) -> void:
 	# The read between samples: "linear" (a low-pass on every pass, so the highs die sooner) or
 	# "allpass" (flat: the highs ring as long as the fundamental; see docs/synth.md).
 	out.comb_ap = String(comb.get("interp", "linear")) == "allpass"
+	# Stiffness: allpasses in the loop that make its upper partials run sharp (0 = off). Only when set,
+	# so the compiled form (and Flavor's fingerprints of it) stays as it was.
+	var stiff := clampf(float(comb.get("stiffness", 0.0)), 0.0, 0.05)
+	if stiff > 0.0:
+		out.comb_stiff = stiff
 
 
 ## Voice slots: each one's pan and slop offsets.
@@ -1178,13 +1406,20 @@ static func _compile_stages(e: Dictionary) -> Dictionary:
 
 ## key_levels as [key, gain, key, gain, ...] (linear gains), sorted by key.
 func _key_levels() -> PackedFloat64Array:
+	return _points(key_levels, true)
+
+
+## Points [[key, value], ...] as [key, value, key, value, ...] sorted by key; `db` turns
+## the values from dB into gains.
+static func _points(arr: Variant, db: bool) -> PackedFloat64Array:
 	var pts := []
-	for kv: Variant in key_levels:
-		if kv is Array and kv.size() >= 2:
-			pts.append([float(kv[0]), float(kv[1])])
+	if arr is Array:
+		for kv: Variant in arr:
+			if kv is Array and kv.size() >= 2:
+				pts.append([float(kv[0]), float(kv[1])])
 	pts.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var out := PackedFloat64Array()
 	for kv: Array in pts:
 		out.append(kv[0])
-		out.append(db_to_linear(kv[1]))
+		out.append(db_to_linear(kv[1]) if db else kv[1])
 	return out

@@ -1,40 +1,180 @@
-[gd_resource type="Resource" script_class="AKRecipe" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="AKRecipe" format=3]
 
-[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_clnpa"]
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_ite14"]
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="2_gsjtj"]
+
+[sub_resource type="Resource" id="Resource_oku44"]
+script = ExtResource("1_ite14")
+category = "drum"
+oscillators = Array[Dictionary]([{
+&"contact_ms": 0.03,
+&"contact_velocity": 2.4499999999999997,
+&"drift": 0.0,
+&"level": 1.0,
+&"modes": [{
+&"decay_s": 0.045,
+&"level": 0.8913000000000001,
+&"ratio": 1.0
+}, {
+&"decay_s": 0.014,
+&"level": 0.3981,
+&"ratio": 1.55
+}, {
+&"decay_s": 0.14,
+&"level": 0.1778,
+&"ratio": 1.98
+}, {
+&"decay_s": 0.04,
+&"level": 0.1995,
+&"ratio": 2.38
+}, {
+&"decay_s": 0.045,
+&"level": 0.3981,
+&"ratio": 2.575
+}, {
+&"decay_s": 0.12,
+&"level": 0.1259,
+&"ratio": 2.575
+}, {
+&"decay_s": 0.045,
+&"level": 0.2818,
+&"ratio": 2.87
+}, {
+&"decay_s": 0.085,
+&"level": 0.0562,
+&"ratio": 3.81
+}, {
+&"decay_s": 0.04,
+&"level": 0.1,
+&"ratio": 4.15
+}, {
+&"decay_s": 0.065,
+&"level": 0.0794,
+&"ratio": 5.0
+}, {
+&"decay_s": 0.036,
+&"level": 0.1585,
+&"ratio": 5.235
+}, {
+&"decay_s": 0.03,
+&"level": 0.0631,
+&"ratio": 5.39
+}, {
+&"decay_s": 0.06,
+&"level": 0.0562,
+&"ratio": 7.23
+}, {
+&"decay_s": 0.035,
+&"level": 0.0708,
+&"ratio": 8.4
+}, {
+&"decay_s": 0.03,
+&"level": 0.050100000000000006,
+&"ratio": 11.6
+}],
+&"normalize": false,
+&"shape": "modal",
+&"vary_db": 2.0
+}, {
+&"bands": [[180.0, -6.0, 0.012], [400.0, -6.0, 0.01], [800.0, -2.0, 0.014], [1600.0, -2.0, 0.007], [3000.0, 0.0, 0.004], [6000.0, -6.0, 0.006], [12000.0, -13.0, 0.003]],
+&"blur": 1.0,
+&"contact_ms": 0.01,
+&"contact_velocity": 3.5,
+&"count": 170,
+&"drift": 0.0,
+&"level": 0.4,
+&"pan_spread": 0.2,
+&"seed": 1,
+&"shape": "cluster",
+&"spacing": 0.7,
+&"track": 0.0,
+&"vary_db": 2.0
+}, {
+&"bands": [[200.0, -14.0, 0.2], [400.0, -8.0, 0.14], [800.0, -7.0, 0.16], [1500.0, -1.0, 0.06], [3000.0, 0.0, 0.05], [6000.0, -9.0, 0.05], [12000.0, -19.0, 0.04]],
+&"blur": 0.4,
+&"contact_ms": 0.006999999999999999,
+&"contact_velocity": 3.5,
+&"count": 220,
+&"decay_spread": 0.0,
+&"drift": 0.0,
+&"group_hz": 90.0,
+&"level": 0.13,
+&"pan_spread": 0.5,
+&"seed": 51,
+&"shape": "cluster",
+&"spacing": 0.7,
+&"spread_db": 5.0,
+&"track": 0.0,
+&"vary_db": 2.0
+}])
+filter = {
+&"type": "off"
+}
+amp_env = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 6.0,
+&"release_s": 0.05,
+&"sustain": 1.0
+}
+env2 = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.02,
+&"release_s": 0.1,
+&"sustain": 0.0
+}
+mods = Array[Dictionary]([{
+&"amount": 0.4,
+&"dest": "osc1.pitch",
+&"source": "env2"
+}, {
+&"amount": 0.4,
+&"dest": "osc1.pitch",
+&"source": "env2",
+&"via": "velocity"
+}])
+polyphony = 4
+velocity_sens = 1.0
+gain_db = -11.4
 
 [resource]
-resource_name = "gm_drum_low_timbale"
-script = ExtResource("1_clnpa")
-voice = &"boing"
+resource_name = "gak_gm_drum_low_timbale"
+script = ExtResource("2_gsjtj")
+voice = &"patch"
 params = {
-&"click": 0.7,
-&"click_hz": 5000.0,
-&"decay_s": 0.22,
-&"drop_s": 0.02,
-&"end_hz": 390.0,
-&"start_hz": 436.80000000000007
+&"freq_hz": 135.75,
+&"gate_s": 0.9,
+&"length_s": 0.9500000000000001,
+&"patch": SubResource("Resource_oku44"),
+&"stereo": true
 }
-layers = Array[Dictionary]([{
-&"gain_db": -9.0,
-&"params": {
-&"damping": 0.5,
-&"decay_s": 0.35,
-&"freq_hz": 1131.0,
-&"hardness": 0.7,
-&"material": &"metal"
-},
-&"voice": &"mallet"
-}])
 fx = Array[Dictionary]([{
-&"mid_db": 3.0,
-&"mid_hz": 2500.0,
-&"mid_q": 0.8,
-&"type": &"eq"
+&"damp": 0.4,
+&"mix": 0.06,
+&"quality": &"small",
+&"room": 0.42,
+&"type": &"room"
+}, {
+&"drive_db": 2.0,
+&"mix": 1.0,
+&"tone_hz": 16000.0,
+&"type": &"saturate"
+}, {
+&"db": 1.8,
+&"type": &"gain"
+}, {
+&"ceiling_db": -1.0,
+&"release_s": 0.01,
+&"type": &"limit"
 }, {
 &"type": &"dcblock"
-}, {
-&"peak_db": -3.0,
-&"type": &"normalize"
 }])
-gain_db = -9.0
+bind = {
+&"intensity": {
+&"velocity": [0.0, 1.0, 8]
+}
+}
+round_robin = 3
+gain_db = -6.5
 pan = 0.2

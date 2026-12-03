@@ -1,0 +1,117 @@
+[gd_resource type="Resource" script_class="AKPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_lx5ka"]
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="2_vj0nu"]
+
+[sub_resource type="Resource" id="Resource_1lywu"]
+script = ExtResource("1_lx5ka")
+voice = &"click"
+params = {
+&"decay_s": 0.002,
+&"freq_hz": 3000.0,
+&"mode": "band",
+&"q": 1.0
+}
+
+[resource]
+resource_name = "gak_gm_013_xylophone"
+script = ExtResource("2_vj0nu")
+category = "bell"
+oscillators = Array[Dictionary]([{
+&"drift": 0.0,
+&"hardness": 0.9,
+&"level": 0.75,
+&"modes": [{
+&"decay_s": 60.0,
+&"level": 1.0,
+&"ratio": 1.0
+}, {
+&"decay_s": 0.15,
+&"level": 0.1,
+&"ratio": 3.0
+}],
+&"semitones": 12.0,
+&"shape": "modal"
+}, {
+&"drift": 0.0,
+&"hardness": 0.9,
+&"key_scaling": {
+&"break_key": 64,
+&"left_curve": "lin",
+&"left_db_oct": 0.0,
+&"right_curve": "lin",
+&"right_db_oct": -18.0
+},
+&"level": 0.5,
+&"modes": [{
+&"decay_s": 0.15,
+&"level": 0.5,
+&"ratio": 3.0
+}, {
+&"decay_s": 0.1,
+&"level": 1.0,
+&"ratio": 6.8
+}, {
+&"decay_s": 0.06,
+&"level": 0.3,
+&"ratio": 11.4
+}],
+&"semitones": 12.0,
+&"shape": "modal",
+&"velocity_sens": 1.0
+}, {
+&"drift": 0.0,
+&"filter": "none",
+&"level": 0.15,
+&"sample": SubResource("Resource_1lywu"),
+&"shape": "sample",
+&"track": 0.4,
+&"velocity_sens": 1.0
+}])
+filter = {
+&"cutoff_hz": 5000.0,
+&"q": 0.6,
+&"type": "lowpass"
+}
+amp_env = {
+&"release_s": 0.3,
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.001
+}, {
+&"amount": -6.9,
+&"curve": "power",
+&"level": 0.001,
+&"time_s": 1.2
+}],
+&"sustain": 1,
+&"time_key": 1.2,
+&"time_key_center": 60,
+&"time_key_stages": [1]
+}
+mods = Array[Dictionary]([{
+&"amount": 1.5,
+&"dest": "cutoff",
+&"source": "velocity"
+}, {
+&"amount": 0.3,
+&"dest": "cutoff",
+&"source": "key"
+}, {
+&"amount": -1.5,
+&"dest": "cutoff",
+&"source": "mod_wheel"
+}])
+polyphony = 16
+velocity_sens = 1.0
+key_levels = [[36, -3.2], [41, -3.0], [48, -2.1], [53, -1.7], [60, 0.0], [65, 1.2], [72, 3.9], [77, 4.5], [84, 5.2], [89, 6.1], [96, 7.9], [103, 8.9], [108, 8.5]]
+gain_db = -7.0
+seed = 13
+effects = Array[Dictionary]([{
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.12,
+&"predelay_ms": 10.0,
+&"room": 0.45,
+&"type": "reverb"
+}])

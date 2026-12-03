@@ -36,18 +36,27 @@ struct SynthPatch {
 		int fm_mode = 0;  // 0 phase, 1 pitch (semitones), 2 linear (Hz)
 		double phase0 = -1.0;  // start phase in cycles (-1: as before)
 		int phase_with = -1;   // take this oscillator's start phases (-1: none)
+		bool free_run = false;   // a random start phase each note, as an oscillator that never stops
 		int ncolor = 0;        // noise: 0 white, 1 pink, 2 red
 		int route = 0;         // with filter 2: 0 filter 1 (series: then 2), 1 filter 2 only, 2 both
 		int sample = -1;       // a sample layer: its sound in samples (-1: none, silent)
 		double track = 1.0;    // how far the sample follows the key (0: at its root on every key)
 		double s_start = 0.0;  // where it starts, in frames of the sound
 		int pbase = 0, pn = 0;  // partials / modal: its modes in the patch's `modes` and the voice's bank
+		// What a strike does (AKPatch._compile_strike): the beater's contact (s), how many octaves longer at
+		// velocity 0, each mode's level spread from hit to hit (dB); whether some modes bloom (mode_rise).
+		bool strike = false, bloom = false;
+		double pcontact = 0.0, pcvel = 1.0, pvary = 0.0;
+		// cluster: its modes in the patch's `cluster`, key tracking, stereo, any rises, velocity tilt from `clo`.
+		int cbase = 0, cn = 0;
+		bool cwide = false, crise = false, cblur = false;
+		double ctrack = 1.0, ctv = 0.0, clo = 100.0, crev = 0.0;
 		int excite = -1;        // modal: the oscillator it resonates (-1: struck once at note-on)
 		// grains: the source (a shape: sine, triangle, saw, square, noise or sample), grains per
 		// second, grain length (s), timing jitter, pitch spray (semitones), pan spread, position
 		// jitter (sample source), window (0 hann, 1 tri, 2 perc) and each grain's level.
 		int gsrc = 0, genv = 0;
-		double gdens = 20.0, glen = 0.05, gjit = 0.0, gspray = 0.0, gpan = 0.0, gposj = 0.0, glev = 1.0;
+		double gdens = 20.0, glen = 0.05, gjit = 0.0, gspray = 0.0, gpan = 0.0, gposj = 0.0, glev = 1.0, gdelay = 0.0;
 	};
 	// Phase 2 operator fields per oscillator (AKPatch._compile_operator): more
 	// modulators, feedback, frequency (ratio, fixed, dx7), its own envelope,
@@ -90,6 +99,11 @@ struct SynthPatch {
 	// pitch, level and decay time (0: none), MAX_MODES in all.
 	static constexpr int MAX_MODES = 64;
 	int n_modes = 0;
+	double mode_rise[MAX_MODES] = {};
+	// Cluster modes (AKPatch._compile_cluster): hz at C4, level, decay and rise (s), pan, blur (Hz).
+	static constexpr int MAX_CLUSTER = 2048, CLUSTER_F = 6;
+	static constexpr int BLUR_STEPS = 8;  // a blurred mode takes a new wander every this many control steps
+	std::vector<double> cl_hz, cl_lev, cl_dec, cl_rise, cl_pan, cl_blur;
 	double mode_ratio[MAX_MODES] = {}, mode_level[MAX_MODES] = {}, mode_decay[MAX_MODES] = {};
 	// Derived when parsed: which oscillators others read (fm or ring) and
 	// which are sync masters, so the rest can skip that bookkeeping.
@@ -212,6 +226,7 @@ struct SynthPatch {
 	double comb_semis = 0.0, comb_fb = 0.0;
 	double comb_damp_hz = 0.0, comb_damp_track = 0.0;  // the comb's damping (0 = off) and its key tracking
 	bool comb_ap = false;  // the comb's read between samples: allpass (comb.interp), else linear
+	double comb_stiff = 0.0;  // the comb's stiffness (comb.stiffness: inharmonicity B, 0 = off): COMB_STIFF_N allpasses in the loop
 	double drift_c = 0.0, drift_rate = 0.5;  // oscillator drift: depth in cents (0 = off), new targets a second
 	// Voice slots: each one's pan, and the slop ranges.
 	int slots = 0;
@@ -237,6 +252,14 @@ struct SynthPatch {
 	double glide_s = 0.0, bend_range = 2.0, vel_sens = 0.5, vel_curve = 1.0, gain = 1.0, pan = 0.0;
 	// Level by key: key, gain, key, gain ... (sorted), straight lines in dB.
 	std::vector<double> key_lv;
+	// Tuning by key: key, cents, key, cents ... (sorted), straight lines (tune_keys).
+	std::vector<double> tune_kv;
+	// Partials set per note, per oscillator (AKPatch._compile_partials): B by key, slope by key
+	// (key, value ... sorted), how far velocity lifts the slope (dB/oct), and whether any is set.
+	std::vector<double> pstr[MAX_OSC], ptilt[MAX_OSC], ptvk[MAX_OSC], pstk[MAX_OSC];
+	std::vector<double> pph[MAX_OSC];  // partials' start phases (phase_spread), per mode of the oscillator
+	double ptv[MAX_OSC] = {};
+	bool pnote[MAX_OSC] = {};
 	double tempo_bpm = 120.0;
 	// The arpeggiator (AKPatch._compile_arp).
 	struct Arp {
@@ -264,6 +287,8 @@ class SynthEngine;
 // Modulation is worked out every CONTROL samples and held between
 // (as AKSynthCore.CONTROL).
 constexpr int CONTROL = 8;
+// The comb's stiffness: this many first-order allpasses in the loop (AKSynthCore.COMB_STIFF_N).
+constexpr int COMB_STIFF_N = 4;
 constexpr int N_SRC = 26;
 // Matrix destinations (pitch .. env8.time).
 constexpr int N_DST = 59;
@@ -403,6 +428,9 @@ struct SynthVoice {
 	// The comb's allpass read: integer delay (0 = not chosen yet), coefficient, its step per sample, output states.
 	int can = 0;
 	double cae = 0.0, cad = 0.0, cav[2] = { 0.0, 0.0 };
+	// The comb's stiffness: the allpasses' coefficient for this note (0 = none) and their states (left, right).
+	double csa = 0.0, cst[2][COMB_STIFF_N] = {};
+	double csp = -1.0, csd = 0.0;  // the period the allpasses were solved for, and their delay
 	int64_t age = 0;
 	double phase[MAX_OSC * MAX_SLOT] = {};
 	double raw[MAX_OSC * MAX_SLOT] = {};
@@ -470,6 +498,8 @@ struct SynthVoice {
 	// and its level now (0 above Nyquist).
 	double mzr[SynthPatch::MAX_MODES] = {}, mzi[SynthPatch::MAX_MODES] = {};
 	double mcr[SynthPatch::MAX_MODES] = {}, mci[SynthPatch::MAX_MODES] = {}, mlv[SynthPatch::MAX_MODES] = {};
+	// Partials set per note: each mode's ratio and level (SynthVoice::partials_note).
+	double vmr[SynthPatch::MAX_MODES] = {}, vml[SynthPatch::MAX_MODES] = {};
 	// Grains: the voice's bank (owner oscillator or -1, phase or read position, increment, age and
 	// length in samples, left and right gains), each oscillator's countdown to its next grain and
 	// the grains' own random stream.
@@ -482,6 +512,26 @@ struct SynthVoice {
 	int g_age[MAX_GRAINS] = {}, g_len[MAX_GRAINS] = {};
 	double g_next[MAX_OSC] = {};
 	uint32_t grng = 1;
+	// Strikes: each mode's rise state and this hit's level. A cluster's bank is in the engine's cl_pool:
+	// CL_F fields of cl_stride modes (phasor, rotation, level at the note and now, rise state, this hit's level).
+	double msr[SynthPatch::MAX_MODES] = {}, mvr[SynthPatch::MAX_MODES] = {};
+	enum { CZR, CZI, CCR, CCI, CGL, CGO, CRS, CVR, CC0, CS0, CL_F };
+	double *cl = nullptr;
+	size_t cl_stride = 0;
+	inline double *clf(int f) const { return cl + f * cl_stride; }
+	int clive[MAX_OSC] = {};
+	int64_t cage[MAX_OSC] = {};
+	uint32_t srng = 1;
+	double v_sr = 48000.0;
+	inline double strike_rand() {
+		srng ^= srng << 13;
+		srng ^= srng >> 17;
+		srng ^= srng << 5;
+		return srng / 4294967295.0;
+	}
+	double note_hz(const SynthPatch &c, int j) const;
+	void cluster_note(const SynthPatch &c);
+	double cluster_tick(const SynthEngine &e, int j, double &r);
 	// Each envelope's attack, decay and release time factors (envN.attack, .decay, .release): [k * 3 + part].
 	double ets[3 * SynthPatch::MAX_ENV] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
 	// Filter feedback: this voice's amount and the filter block's last outputs.
@@ -490,6 +540,7 @@ struct SynthVoice {
 	void cz_enter(const SynthPatch::Env &en, int k, int i);
 	double cz_tick(const SynthEngine &e, int k);
 	double comb_tick(const SynthPatch &c, double x, int base);
+	double comb_stiff_tick(double v, int ch);
 	double lfo_custom(const SynthEngine &e, int k);
 	void note_time_mods(const SynthEngine &e);
 	void start_slot(const SynthEngine &e);
@@ -527,6 +578,7 @@ struct SynthVoice {
 	void start(SynthEngine &e, double note, double vel, double from_note);
 	void retrigger(bool from_zero = false);
 	void sample_start(const SynthPatch &c);
+	void partials_note(const SynthPatch &c);
 	double grains_tick(const SynthEngine &e, int j, double &r);
 	void release();
 	void kill();
@@ -589,6 +641,9 @@ public:
 	int64_t lfo_unit = 0, lfo_ratio = 0, penv_unit = 0;
 	// Each mode's decay per sample at this rate and its input gain (1 - decay) when it resonates.
 	double mode_d[SynthPatch::MAX_MODES] = {}, mode_g[SynthPatch::MAX_MODES] = {};
+	// Each blooming mode's rise per sample (0: at full from the strike); the cluster modes' decay, rise and pan.
+	double mode_r[SynthPatch::MAX_MODES] = {};
+	std::vector<double> cl_d, cl_r, cl_l, cl_rt, cl_b;
 	int64_t freqlut(int64_t logfreq) const;
 	bool lfo_dx7[SynthPatch::MAX_LFO] = {};
 	int dx7_lfo = -1;  // the first DX7 LFO (drives dx7 envelopes' amp modulation)
@@ -615,6 +670,8 @@ public:
 	double pre_lp = 0.0, pre_hp = 0.0;
 	// The comb's lines, two per voice (allocated by set_patch, never on the audio thread).
 	std::vector<double> comb_pool;
+	std::vector<double> cl_pool;  // clusters' banks, per voice, cl_stride modes a field
+	size_t cl_stride = 0;
 	std::vector<double> fcomb_pool;  // comb-type filters' lines: per voice, filter 1 and 2, left and right
 	// Any oscillator around the filter.
 	bool bypass = false;

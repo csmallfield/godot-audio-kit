@@ -316,15 +316,21 @@ static func _wind_phrase(program: int) -> Array:
 	var base: int = {56: 65, 57: 53, 58: 41, 59: 65, 60: 53, 64: 67, 65: 62, 66: 55, 67: 48, 68: 67, 69: 62, 70: 48, 71: 60,
 		72: 79, 73: 72, 74: 72, 75: 67, 76: 60, 77: 62, 78: 79, 79: 67}.get(program, 60)
 	var t := 0.0
+	# Played as a person would: each note a little stronger toward the top of the line, tongued apart.
+	var k := 0
 	for st in [[0, 0.4], [2, 0.4], [4, 0.4], [7, 1.2], [5, 0.4], [4, 0.4], [2, 0.4], [0, 1.2]]:
-		notes.append({time_s = t, note = base + int(st[0]), length_s = float(st[1]) - 0.04, velocity = 0.75})
+		notes.append({time_s = t + [0.0, 0.012, 0.0, 0.01, 0.0, 0.015, 0.0, 0.01][k], note = base + int(st[0]), length_s = float(st[1]) - 0.05,
+			velocity = [0.58, 0.64, 0.7, 0.82, 0.72, 0.66, 0.6, 0.55][k]})
 		t += float(st[1])
+		k += 1
 	for i in 6:
 		notes.append({time_s = t, note = base + [0, 4, 7, 12, 7, 4][i], length_s = 0.1, velocity = 0.45 if i < 3 else 1.0})
 		t += 0.18
 	notes.append({time_s = t, note = base + 2, length_s = 2.4, velocity = 0.85})
-	notes.append({time_s = t + 0.9, mod_wheel = 1.0})
-	notes.append({time_s = t + 2.4, mod_wheel = 0.0})
+	# The wheel comes up over half a second and stays, as a hand moves it.
+	for i in 11:
+		notes.append({time_s = t + 0.8 + 0.06 * i, mod_wheel = i / 10.0})
+	notes.append({time_s = t + 2.45, mod_wheel = 0.0})
 	return notes
 
 

@@ -722,6 +722,93 @@ func test_resonator() -> String:
 	return _fx_everywhere({type = "resonator", mode = "series", freq1_hz = 400.0, freq2_hz = 500.0, q3 = 2.0}, nz, t, &"")
 
 
+## The body: white noise comes out near its level (unit mean power over the modes' band), uneven
+## across frequency (peaks and dips, the modes' fine structure), the two sides different with width,
+## the same seed the same; a click train's spike is spread through the period. Everywhere agrees.
+func test_body() -> String:
+	var n := SR / 2
+	var nz := PackedFloat32Array()
+	nz.resize(n)
+	seed(11)
+	for i in n:
+		nz[i] = randf_range(-0.5, 0.5)
+	var spec := {type = "body", low_hz = 500.0, high_hz = 5000.0, modes = 48, q = 25.0, spread_db = 6.0, seed = 3, width = 1.0}
+	var o := AKStreamFx.process([spec], nz, nz, SR)
+	# Level over the band: within 4 dB of the input's there.
+	var band_in := 0.0
+	var band_out := 0.0
+	var tones := []
+	for f in range(600, 4800, 37):
+		var a := _goertzel(nz, n / 4, 8192, float(f))
+		var b := _goertzel(o[0], n / 4, 8192, float(f))
+		band_in += a * a
+		band_out += b * b
+		tones.append(b / maxf(a, 1e-9))
+	var lvl := 10.0 * log(band_out / band_in) / log(10.0)
+	if absf(lvl) > 4.0:
+		return "the body's level over its band should stay near the input's (%.1f dB)" % lvl
+	tones.sort()
+	var spread := 20.0 * log(tones[tones.size() * 9 / 10] / maxf(tones[tones.size() / 10], 1e-9)) / log(10.0)
+	if spread < 10.0:
+		return "the body's response should be uneven (10th to 90th percentile only %.1f dB)" % spread
+	if _diff(o[0], o[1]) < 0.01:
+		return "width 1 should make the two sides differ"
+	# Below wide_hz the sides are alike: a low tone keeps its level in mono.
+	for hz in [210.0, 277.0, 440.0, 620.0, 880.0]:
+		var lt := _sine_at(hz, n, 0.2)
+		var lo := AKStreamFx.process([{type = "body", low_hz = 200.0, width = 1.0, seed = 3}], lt, lt, SR)
+		var mono := PackedFloat32Array()
+		mono.resize(n)
+		for i in n:
+			mono[i] = 0.5 * (lo[0][i] + lo[1][i])
+		var side := maxf(_goertzel(lo[0], n / 2, 8192, hz), _goertzel(lo[1], n / 2, 8192, hz))
+		if _goertzel(mono, n / 2, 8192, hz) < 0.5 * side:
+			return "a %d Hz tone should survive the mono sum" % int(hz)
+	var o2 := AKStreamFx.process([spec], nz, nz, SR)
+	if _diff(o[0], o2[0]) > 1e-9:
+		return "the same seed should give the same body"
+	# A click train at 220 Hz: the spike's share of each period's energy falls.
+	var ct := PackedFloat32Array()
+	ct.resize(n)
+	var per := SR / 220
+	for i in n:
+		ct[i] = 0.5 if i % per == 0 else 0.0
+	o = AKStreamFx.process([{type = "body", width = 0.0}], ct, ct, SR)
+	var peak := 0.0
+	var tot := 0.0
+	for i in range(n / 2, n / 2 + per * 20):
+		peak = maxf(peak, absf(o[0][i]))
+		tot += o[0][i] * o[0][i]
+	var crest := peak / sqrt(tot / (per * 20))
+	if crest > 6.0:   # 14.8 without it
+		return "the body should spread a click through the period (crest %.1f)" % crest
+	return _fx_everywhere(spec, nz, _sine_at(300.0, n, 0.2), &"")
+
+
+## Silence after a sound is as cheap as the sound: filters fading into denormals cost the body 60 times
+## more (43% of a core) before the native engine flushed them to zero. Best of 5, and a wide margin.
+func test_fading_effects_stay_cheap() -> String:
+	if AKDsp.nat() == null:
+		return ""
+	var click := PackedFloat32Array()
+	click.resize(SR * 4)
+	var nz := click.duplicate()
+	click[0] = 0.5
+	seed(5)
+	for i in nz.size():
+		nz[i] = randf_range(-0.1, 0.1)
+	var best := [INF, INF]
+	for t in 5:
+		for k in 2:
+			var x: PackedFloat32Array = [nz, click][k]
+			var t0 := Time.get_ticks_usec()
+			AKStreamFx.process([{type = "body", modes = 96, q = 14.0}], x, x, SR)
+			best[k] = minf(best[k], float(Time.get_ticks_usec() - t0))
+	if best[1] > best[0] * 5.0:
+		return "a body fading into silence took %.0f times as long as one with sound" % (best[1] / best[0])
+	return ""
+
+
 ## The exciter leaves lows alone and adds harmonics above its frequency to highs. Everywhere agrees.
 func test_exciter() -> String:
 	var n := SR / 2

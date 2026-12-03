@@ -71,6 +71,7 @@ ak::SynthPatch godot::synth_patch_from(const Dictionary &d) {
 		x.fm_mode = std::clamp((int)num(o, "fm_mode", 0), 0, 2);
 		x.phase0 = num(o, "phase0", -1.0);
 		x.phase_with = (int)num(o, "phase_with", -1);
+		x.free_run = (bool)o.get("free_run", false);
 		x.ncolor = std::clamp((int)num(o, "ncolor", 0), 0, 2);
 		x.sample = (int)num(o, "sample", -1);
 		x.track = std::clamp(num(o, "track", 1.0), 0.0, 1.0);
@@ -78,6 +79,36 @@ ak::SynthPatch godot::synth_patch_from(const Dictionary &d) {
 		x.pbase = std::clamp((int)num(o, "pbase", 0), 0, ak::SynthPatch::MAX_MODES);
 		x.pn = std::clamp((int)num(o, "pn", 0), 0, ak::SynthPatch::MAX_MODES - x.pbase);
 		x.excite = (int)num(o, "excite", -1);
+		x.strike = (bool)o.get("strike", false);
+		x.pcontact = std::max(0.0, num(o, "pcontact", 0.0));
+		x.pcvel = num(o, "pcvel", 1.0);
+		x.pvary = std::max(0.0, num(o, "pvary", 0.0));
+		x.cbase = std::clamp((int)num(o, "cbase", 0), 0, ak::SynthPatch::MAX_CLUSTER);
+		x.cn = std::clamp((int)num(o, "cn", 0), 0, ak::SynthPatch::MAX_CLUSTER - x.cbase);
+		x.cwide = (bool)o.get("cwide", false);
+		x.crise = (bool)o.get("crise", false);
+		x.cblur = (bool)o.get("cblur", false);
+		x.ctrack = std::clamp(num(o, "ctrack", 1.0), 0.0, 1.0);
+		x.ctv = std::max(0.0, num(o, "ctv", 0.0));
+		x.crev = std::max(0.0, num(o, "crev", 0.0));
+		x.clo = std::max(1.0, num(o, "clo", 100.0));
+		PackedFloat64Array pr = o.get("prise", PackedFloat64Array());
+		x.bloom = pr.size() > 0;
+		for (int m = 0; m < x.pn; m++) {
+			p.mode_rise[x.pbase + m] = m < pr.size() ? std::max(0.0, pr[m]) : 0.0;
+		}
+		PackedFloat64Array ps = o.get("pstr", PackedFloat64Array());
+		PackedFloat64Array pt = o.get("ptilt", PackedFloat64Array());
+		p.pstr[i].assign(ps.ptr(), ps.ptr() + ps.size());
+		p.ptilt[i].assign(pt.ptr(), pt.ptr() + pt.size());
+		PackedFloat64Array pv = o.get("ptvk", PackedFloat64Array());
+		p.ptvk[i].assign(pv.ptr(), pv.ptr() + pv.size());
+		PackedFloat64Array pk = o.get("pstk", PackedFloat64Array());
+		p.pstk[i].assign(pk.ptr(), pk.ptr() + pk.size());
+		PackedFloat64Array pp = o.get("pph", PackedFloat64Array());
+		p.pph[i].assign(pp.ptr(), pp.ptr() + pp.size());
+		p.ptv[i] = num(o, "ptv", 0.0);
+		p.pnote[i] = (bool)o.get("pnote", false);
 		x.gsrc = (int)num(o, "gsrc", 0);
 		x.genv = std::clamp((int)num(o, "genv", 0), 0, 2);
 		x.gdens = std::clamp(num(o, "gdens", 20.0), 0.1, 1000.0);
@@ -87,6 +118,7 @@ ak::SynthPatch godot::synth_patch_from(const Dictionary &d) {
 		x.gpan = std::clamp(num(o, "gpan", 0.0), 0.0, 1.0);
 		x.gposj = std::clamp(num(o, "gposj", 0.0), 0.0, 1.0);
 		x.glev = num(o, "glev", 1.0);
+		x.gdelay = std::clamp(num(o, "gdelay", 0.0), 0.0, 60.0);
 		ak::SynthPatch::OscOp &q = p.op[i];
 		PackedInt64Array fs = o.get("fm_src", PackedInt64Array());
 		PackedFloat64Array fa = o.get("fm_amt", PackedFloat64Array());
@@ -162,6 +194,21 @@ ak::SynthPatch godot::synth_patch_from(const Dictionary &d) {
 		p.mode_level[k] = md[3 * k + 1];
 		p.mode_decay[k] = md[3 * k + 2];
 	}
+	PackedFloat64Array cv = d.get("cluster", PackedFloat64Array());
+	const int ncl = std::min((int)cv.size() / ak::SynthPatch::CLUSTER_F, ak::SynthPatch::MAX_CLUSTER);
+	for (int k = 0; k < ncl; k++) {
+		p.cl_hz.push_back(cv[ak::SynthPatch::CLUSTER_F * k]);
+		p.cl_lev.push_back(cv[ak::SynthPatch::CLUSTER_F * k + 1]);
+		p.cl_dec.push_back(std::max(1e-4, cv[ak::SynthPatch::CLUSTER_F * k + 2]));
+		p.cl_rise.push_back(std::max(0.0, cv[ak::SynthPatch::CLUSTER_F * k + 3]));
+		p.cl_pan.push_back(cv[ak::SynthPatch::CLUSTER_F * k + 4]);
+		p.cl_blur.push_back(std::max(0.0, cv[ak::SynthPatch::CLUSTER_F * k + 5]));
+	}
+	for (int i = 0; i < p.n_osc; i++) {
+		if (p.osc[i].cbase + p.osc[i].cn > ncl) {
+			p.osc[i].cn = std::max(0, ncl - p.osc[i].cbase);
+		}
+	}
 	Array smps = d.get("samples", Array());
 	for (int i = 0; i < smps.size(); i++) {
 		Dictionary t = smps[i];
@@ -222,6 +269,7 @@ ak::SynthPatch godot::synth_patch_from(const Dictionary &d) {
 	p.drift_rate = std::clamp(num(d, "drift_rate", 0.5), 0.001, 50.0);
 	p.comb_damp_track = std::clamp(num(d, "comb_damp_track", 0.0), 0.0, 1.0);
 	p.comb_ap = (bool)d.get("comb_ap", false);
+	p.comb_stiff = std::clamp(num(d, "comb_stiff", 0.0), 0.0, 0.05);
 	PackedFloat64Array vp = d.get("voice_pan", PackedFloat64Array());
 	for (int i = 0; i < ak::SynthPatch::MAX_SLOTS; i++) {
 		p.voice_pan[i] = i < vp.size() ? vp[i] : 0.0;
@@ -354,6 +402,8 @@ ak::SynthPatch godot::synth_patch_from(const Dictionary &d) {
 	p.vel_curve = num(d, "vel_curve", 1.0);
 	PackedFloat64Array kl = d.get("key_lv", PackedFloat64Array());
 	p.key_lv.assign(kl.ptr(), kl.ptr() + kl.size());
+	PackedFloat64Array tk = d.get("tune_kv", PackedFloat64Array());
+	p.tune_kv.assign(tk.ptr(), tk.ptr() + tk.size());
 	p.gain = num(d, "gain", 1.0);
 	p.pan = num(d, "pan", 0.0);
 	p.seed = (int64_t)d.get("seed", 0);

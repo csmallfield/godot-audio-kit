@@ -39,6 +39,7 @@
 ##   {type = "geq", band1_db .. band11_db, output_db}   (30 Hz .. 16 kHz, peaks of +-12 dB)
 ##   {type = "resonator", freq1_hz, freq2_hz, freq3_hz, q1 .. q3, gain1_db .. gain3_db, series, output_db, mix}
 ##   {type = "exciter", freq_hz = 3000.0, drive = 0.5, mix = 0.5}
+##   {type = "body", low_hz = 600.0, high_hz = 5500.0, modes = 64, q = 25.0, spread_db = 6.0, seed = 1, width = 0.5, wide_hz = 1000.0, output_db = 0.0, mix = 1.0}
 ##   {type = "waveshaper", curve = "soft", drive_db = 6.0, bias, pre_hp_hz, post_lp_hz, output_db, mix}
 ##   {type = "midside", mid_db, side_db, side_hp_hz, mid_pan}
 ##   {type = "ensemble", slow_hz, slow_depth, fast_hz, fast_depth, center_ms, tone_hz, width, mix}
@@ -72,7 +73,7 @@ const DELAY_MODES := ["stereo", "cross", "pingpong"]
 const FILTER_MODES := ["lowpass", "highpass"]
 const TYPES := ["", "chorus", "flanger", "phaser", "eq", "compressor", "saturate", "pitch", "ring", "growl", "crush", "delay", "reverb",
 	"filter", "limiter", "freqshift", "rotary", "stutter", "conditioner", "geq", "resonator", "exciter", "waveshaper", "midside",
-	"ensemble", "combulator", "tape", "treemonster", "spring", "bonsai", "chow", "neuron", "granular", "airwindows"]
+	"ensemble", "combulator", "tape", "treemonster", "spring", "bonsai", "chow", "neuron", "granular", "airwindows", "body"]
 const T_FREQSHIFT := 15
 const T_ROTARY := 16
 const T_STUTTER := 17
@@ -92,6 +93,7 @@ const T_CHOW := 30
 const T_NEURON := 31
 const T_GRANULAR := 32
 const T_AIRWINDOWS := 33
+const T_BODY := 34
 ## The Airwindows algorithms (the `name` setting; its index is the compiled `algo`), their
 ## parameters' names in order (a, b, c ...), and their defaults (ak::Fx::aw_defaults).
 const AW_NAMES := ["density", "console7channel", "console7buss", "console7", "purestdrive", "tube", "capacitor", "totape6", "air",
@@ -183,6 +185,7 @@ const DEFAULTS := {
 	"granular": {position = 0.5, size = 0.5, pitch = 0.0, density = 0.7, texture = 0.5, recycle = 0.0, pan_spread = 0.5, reverb = 0.0,
 		freeze = 0.0, mix = 0.5},
 	"airwindows": {algo = 0.0, a = -1.0, b = -1.0, c = -1.0, d = -1.0, e = -1.0, f = -1.0},
+	"body": {low_hz = 600.0, high_hz = 5500.0, modes = 64.0, q = 25.0, spread_db = 6.0, seed = 1.0, width = 0.5, output_db = 0.0, wide_hz = 1000.0, mix = 1.0},
 }
 ## The newer types' own knobs: [name, default, low, high] in the order ak::Fx::xkeys
 ## keeps them (its xk[]); compile fills and clamps them.
@@ -197,6 +200,9 @@ const XKEYS := {
 	"geq": [["band1_db", 0.0, -12.0, 12.0], ["band2_db", 0.0, -12.0, 12.0], ["band3_db", 0.0, -12.0, 12.0], ["band4_db", 0.0, -12.0, 12.0], ["band5_db", 0.0, -12.0, 12.0], ["band6_db", 0.0, -12.0, 12.0], ["band7_db", 0.0, -12.0, 12.0], ["band8_db", 0.0, -12.0, 12.0], ["band9_db", 0.0, -12.0, 12.0], ["band10_db", 0.0, -12.0, 12.0], ["band11_db", 0.0, -12.0, 12.0], ["output_db", 0.0, -24.0, 24.0]],
 	"resonator": [["freq1_hz", 300.0, 20.0, 20000.0], ["freq2_hz", 1200.0, 20.0, 20000.0], ["freq3_hz", 3500.0, 20.0, 20000.0], ["q1", 8.0, 0.5, 100.0], ["q2", 8.0, 0.5, 100.0], ["q3", 8.0, 0.5, 100.0], ["gain1_db", 0.0, -48.0, 24.0], ["gain2_db", 0.0, -48.0, 24.0], ["gain3_db", 0.0, -48.0, 24.0], ["series", 0.0, 0.0, 1.0], ["output_db", 0.0, -24.0, 24.0]],
 	"exciter": [["freq_hz", 3000.0, 500.0, 16000.0], ["drive", 0.5, 0.0, 1.0]],
+	"body": [["low_hz", 600.0, 50.0, 10000.0], ["high_hz", 5500.0, 100.0, 20000.0], ["modes", 64.0, 1.0, 96.0], ["q", 25.0, 1.0, 200.0],
+		["spread_db", 6.0, 0.0, 24.0], ["seed", 1.0, 0.0, 9999.0], ["width", 0.5, 0.0, 1.0], ["output_db", 0.0, -24.0, 24.0],
+		["wide_hz", 1000.0, 0.0, 20000.0]],
 	"waveshaper": [["curve", 0.0, 0.0, 5.0], ["drive_db", 6.0, -24.0, 48.0], ["bias", 0.0, -1.0, 1.0], ["pre_hp_hz", 0.0, 0.0, 2000.0], ["post_lp_hz", 0.0, 0.0, 20000.0], ["output_db", 0.0, -48.0, 24.0]],
 	"midside": [["mid_db", 0.0, -48.0, 24.0], ["side_db", 0.0, -48.0, 24.0], ["side_hp_hz", 0.0, 0.0, 2000.0], ["mid_pan", 0.0, -1.0, 1.0]],
 	"ensemble": [["slow_hz", 0.6, 0.01, 10.0], ["slow_depth", 0.5, 0.0, 1.0], ["fast_hz", 6.0, 0.5, 20.0], ["fast_depth", 0.2, 0.0, 1.0],
@@ -283,7 +289,7 @@ const MOD_KEYS := {
 		e = [0.0, 1.0, false], f = [0.0, 1.0, false]},
 }
 const _MIXED := ["chorus", "flanger", "phaser", "saturate", "pitch", "ring", "growl", "crush", "delay", "reverb", "freqshift", "rotary",
-	"stutter", "resonator", "exciter", "waveshaper", "ensemble", "combulator", "tape", "treemonster", "spring", "bonsai", "chow", "neuron", "granular"]
+	"stutter", "resonator", "exciter", "waveshaper", "ensemble", "combulator", "tape", "treemonster", "spring", "bonsai", "chow", "neuron", "granular", "body"]
 const _FEEDBACK := ["chorus", "flanger", "phaser", "delay", "freqshift"]
 ## The rotary's speed by name.
 const ROTARY_SPEEDS := {"slow": 0.0, "fast": 1.0}
@@ -488,6 +494,9 @@ static func tail_s(specs: Array) -> float:
 				t += maxf(c.q1 / c.freq1_hz, maxf(c.q2 / c.freq2_hz, c.q3 / c.freq3_hz)) * 2.0
 			"ensemble", "tape":
 				t += 0.05
+			"body":
+				var c := compile(s)
+				t += 3.0 * c.q / c.low_hz
 			"combulator":
 				var c := compile(s)
 				var lo := clampf(c.tune_hz * pow(2.0, minf(0.0, minf(c.offset2, c.offset3)) / 12.0), 20.0, 20000.0)
@@ -692,6 +701,12 @@ class Effect:
 		rv_lcz = o.rv_lcz
 		rv_hcz = o.rv_hcz
 		lim_g = o.lim_g
+		# Biquads keep their coefficients in xb beside their states: the old ones came over with it,
+		# so work the new ones out again (ak::Fx::retune).
+		if type == T_BODY:
+			_setup_body()
+		elif type >= T_CONDITIONER and type <= T_NEURON:
+			_recoef_x()
 		return true
 
 	func _init(c: Dictionary, p_sr: int) -> void:
@@ -831,6 +846,9 @@ class Effect:
 		xw = 0
 		if type == T_GRANULAR:
 			_setup_g()
+		elif type == T_BODY:
+			xb.clear()
+			_setup_body()
 		elif type == T_AIRWINDOWS:
 			_setup_aw()
 		elif type == T_FREQSHIFT:
@@ -971,6 +989,93 @@ class Effect:
 			else:
 				o = _xbq(0, x, ch) * xc[0] + _xbq(13, x, ch) * xc[1] + _xbq(26, x, ch) * xc[2]
 			io[ch] = x * dmx + o * xc[3] * wmx
+
+	# Body (ak::Fx::setup_body): modes band-passes (0 dB peaks, constant Q) spread evenly in Hz from
+	# low_hz to high_hz, each moved up to 0.4 of the spacing, its gain up to +-spread_db and its sign
+	# a fixed hash of (mode, seed); the right channel's signs differ on a width/2 share of those above wide_hz. Each
+	# side is scaled to unit mean power over low_hz..high_hz (256 log-spaced points), then output_db.
+	# xb: per mode b0, a1, a2, left gain, right gain, s1, s2 (transposed direct form II).
+	static func _bhash(k: int, salt: float) -> float:
+		var v := sin(float(k) * 12.9898 + salt) * 43758.5453
+		return v - floorf(v)
+
+	func _setup_body() -> void:
+		var n := clampi(roundi(xk[2]), 1, 96)
+		xb.resize(7 * n)   # the states stay (carry_from); _setup_x clears them
+		var lo := xk[0]
+		var hi := maxf(xk[1], lo + 1.0)
+		var sp := (hi - lo) / n
+		var sd := roundi(xk[5])
+		var gl := PackedFloat64Array()
+		var gr := PackedFloat64Array()
+		gl.resize(n)
+		gr.resize(n)
+		for i in n:
+			var k := i + 1 + 131 * sd
+			var f := lo + (float(i) + 0.5 + 0.8 * (_bhash(k, 1.3) - 0.5)) * sp
+			if f >= 0.45 * sr:
+				for c in 3:
+					xb[7 * i + c] = 0.0
+				continue
+			var g := pow(10.0, xk[4] * (2.0 * _bhash(k, 2.7) - 1.0) / 20.0)
+			var s := 1.0 if _bhash(k, 4.1) < 0.5 else -1.0
+			gl[i] = g * s
+			gr[i] = g * s * (-1.0 if f >= xk[8] and _bhash(k, 5.9) < 0.5 * xk[6] else 1.0)
+			var w0 := TAU * f / sr
+			var alpha := sin(w0) / (2.0 * xk[3])
+			var a0 := 1.0 + alpha
+			xb[7 * i] = alpha / a0
+			xb[7 * i + 1] = -2.0 * cos(w0) / a0
+			xb[7 * i + 2] = (1.0 - alpha) / a0
+		var pl := 0.0
+		var pr := 0.0
+		for j in 256:
+			var w := TAU * lo * pow(hi / lo, (float(j) + 0.5) / 256.0) / sr
+			var c1 := cos(w)
+			var s1 := sin(w)
+			var c2 := cos(2.0 * w)
+			var s2 := sin(2.0 * w)
+			var lr := 0.0
+			var li := 0.0
+			var rr := 0.0
+			var ri := 0.0
+			for i in n:
+				var b0 := xb[7 * i]
+				if b0 == 0.0:
+					continue
+				# H = b0 (1 - e^-2jw) / (1 + a1 e^-jw + a2 e^-2jw)
+				var nr := b0 * (1.0 - c2)
+				var ni := b0 * s2
+				var dr := 1.0 + xb[7 * i + 1] * c1 + xb[7 * i + 2] * c2
+				var di := -xb[7 * i + 1] * s1 - xb[7 * i + 2] * s2
+				var dd := dr * dr + di * di
+				var hr := (nr * dr + ni * di) / dd
+				var hi2 := (ni * dr - nr * di) / dd
+				lr += gl[i] * hr
+				li += gl[i] * hi2
+				rr += gr[i] * hr
+				ri += gr[i] * hi2
+			pl += lr * lr + li * li
+			pr += rr * rr + ri * ri
+		var og := pow(10.0, xk[7] / 20.0)
+		var nl := og / sqrt(pl / 256.0) if pl > 0.0 else 0.0
+		var nr2 := og / sqrt(pr / 256.0) if pr > 0.0 else 0.0
+		for i in n:
+			xb[7 * i + 3] = gl[i] * nl
+			xb[7 * i + 4] = gr[i] * nr2
+
+	func _tick_body(io: PackedFloat64Array) -> void:
+		var x := 0.5 * (io[0] + io[1])
+		var yl := 0.0
+		var yr := 0.0
+		for o in range(0, xb.size(), 7):
+			var y := xb[o] * x + xb[o + 5]
+			xb[o + 5] = xb[o + 6] - xb[o + 1] * y
+			xb[o + 6] = -xb[o] * x - xb[o + 2] * y
+			yl += xb[o + 3] * y
+			yr += xb[o + 4] * y
+		io[0] = io[0] * dmx + yl * wmx
+		io[1] = io[1] * dmx + yr * wmx
 
 	func _tick_waveshaper(io: PackedFloat64Array) -> void:
 		var cv := roundi(xk[0])
@@ -2765,3 +2870,5 @@ class Effect:
 				_tick_granular(io)
 			33:
 				_tick_aw(io)
+			34:
+				_tick_body(io)

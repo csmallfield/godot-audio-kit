@@ -1,0 +1,187 @@
+[gd_resource type="Resource" script_class="AKPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_cs4cl"]
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="2_p2ufc"]
+
+[sub_resource type="Resource" id="Resource_a1so2"]
+script = ExtResource("1_cs4cl")
+voice = &"click"
+params = {
+&"decay_s": 0.003,
+&"freq_hz": 2800.0,
+&"mode": "band",
+&"q": 1.0
+}
+
+[sub_resource type="Resource" id="Resource_xj14i"]
+script = ExtResource("1_cs4cl")
+voice = &"click"
+params = {
+&"attack_s": 0.004,
+&"decay_s": 0.018,
+&"freq_hz": 900.0,
+&"mode": "band",
+&"q": 4.0
+}
+
+[resource]
+resource_name = "gak_gm_034_electric_bass_pick"
+script = ExtResource("2_p2ufc")
+category = "bass"
+oscillators = Array[Dictionary]([{
+&"drift": 0.0,
+&"level": 0.8,
+&"level_env": 3,
+&"shape": "pulse",
+&"width": 0.19
+}, {
+&"level": 0.15,
+&"level_env": 3,
+&"shape": "noise"
+}, {
+&"drift": 0.0,
+&"filter": "none",
+&"key_scaling": {
+&"break_key": 48,
+&"left_curve": "lin",
+&"left_db_oct": -3.0,
+&"right_curve": "lin",
+&"right_db_oct": 3.0
+},
+&"level": 0.1,
+&"sample": SubResource("Resource_a1so2"),
+&"shape": "sample",
+&"track": 0.4,
+&"velocity_sens": 0.8
+}, {
+&"drift": 0.0,
+&"filter": "none",
+&"level": 0.04,
+&"level_env": 4,
+&"sample": SubResource("Resource_xj14i"),
+&"shape": "sample",
+&"track": 0.5
+}])
+filter = {
+&"cutoff_hz": 1900.0,
+&"q": 0.8,
+&"type": "lowpass"
+}
+amp_env = {
+&"release_s": 0.08,
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.0
+}, {
+&"amount": -6.9,
+&"curve": "power",
+&"level": 0.001,
+&"time_s": 30.0
+}],
+&"sustain": 1,
+&"time_key": 1.0,
+&"time_key_center": 60,
+&"time_key_stages": [1]
+}
+env3 = {
+&"stages": [{
+&"amount": -1.5,
+&"curve": "power",
+&"level": 0.0,
+&"time_s": 0.002293314986813439
+}],
+&"start": 1.0,
+&"sustain": -1,
+&"time_key": 0.3,
+&"time_key_center": 60
+}
+envelopes = Array[Dictionary]([{
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.02,
+&"release_s": 0.02,
+&"sustain": 0.0,
+&"trigger": "release"
+}, {
+&"release_s": 0.05,
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.0
+}, {
+&"amount": -2.0,
+&"curve": "power",
+&"level": 0.0,
+&"time_s": 0.05
+}],
+&"sustain": 1
+}])
+lfo1 = {
+&"delay_s": 0.0,
+&"rate_hz": 5.5,
+&"shape": "sine"
+}
+pre_filter = {
+&"highpass_hz": 30.0
+}
+filter2 = {
+&"comb_feedback": -0.35,
+&"cutoff_hz": 889.5419999999999,
+&"type": "comb"
+}
+comb = {
+&"damp_hz": 8000.0,
+&"damp_track": 0.5,
+&"feedback": 0.9991,
+&"interp": "allpass",
+&"semitones": 0.0,
+&"stiffness": 0.0008
+}
+mods = Array[Dictionary]([{
+&"amount": 0.0028,
+&"dest": "comb.feedback",
+&"source": "key"
+}, {
+&"amount": 0.0,
+&"dest": "comb.damp",
+&"source": "env5"
+}, {
+&"amount": 0.4,
+&"dest": "cutoff2",
+&"source": "key"
+}, {
+&"amount": 0.6,
+&"dest": "comb.damp",
+&"source": "velocity"
+}, {
+&"amount": 0.4,
+&"dest": "cutoff",
+&"source": "velocity"
+}, {
+&"amount": 0.6,
+&"dest": "cutoff",
+&"source": "key"
+}, {
+&"amount": 0.0,
+&"dest": "pitch",
+&"source": "lfo1"
+}, {
+&"amount": 0.25,
+&"dest": "pitch",
+&"source": "lfo1",
+&"via": "mod_wheel"
+}, {
+&"amount": 0.025,
+&"dest": "osc1.width",
+&"source": "key"
+}])
+key_levels = [[28, 0.0], [60, 0.0]]
+gain_db = -3.9000000000000004
+seed = 34
+effects = Array[Dictionary]([{
+&"low_db": 2.0,
+&"low_hz": 90.0,
+&"mid_db": -2.0,
+&"mid_hz": 450.0,
+&"mid_q": 0.9,
+&"type": "eq"
+}])

@@ -1,0 +1,136 @@
+[gd_resource type="Resource" script_class="AKPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_4823x"]
+
+[resource]
+resource_name = "gak_gm_091_pad_4_choir"
+script = ExtResource("1_4823x")
+category = "pad"
+oscillators = Array[Dictionary]([{
+&"cents": 6.0,
+&"drift": 1.2,
+&"free": true,
+&"level": 0.42,
+&"pan": -0.8,
+&"shape": "saw"
+}, {
+&"cents": -6.0,
+&"drift": 1.2,
+&"free": true,
+&"level": 0.42,
+&"pan": 0.8,
+&"shape": "saw"
+}, {
+&"drift": 1.0,
+&"filter": "2",
+&"free": true,
+&"level": 0.3,
+&"shape": "triangle"
+}])
+filter = {
+&"formant_q": 0.8,
+&"formant_set": "alto",
+&"formant_shift": 2.0,
+&"type": "formant",
+&"vowel": 0.12
+}
+amp_env = {
+&"release_s": 0.7,
+&"stages": [{
+&"amount": -1.0,
+&"curve": "power",
+&"level": 1.0,
+&"time_s": 0.22
+}],
+&"start": 0.0,
+&"sustain": 0
+}
+lfo1 = {
+&"delay_s": 0.5,
+&"rate_hz": 5.0,
+&"shape": "sine"
+}
+lfo2 = {
+&"rate_hz": 0.4,
+&"shape": "smooth"
+}
+lfos = Array[Dictionary]([{
+&"rate_hz": 1.1,
+&"shape": "smooth"
+}])
+filter2 = {
+&"cutoff_hz": 2300.0,
+&"q": 0.7,
+&"slope_db": 24.0,
+&"type": "lowpass"
+}
+slop = {
+&"cutoff_octaves": 0.05,
+&"env_time": 0.08,
+&"level_db": 0.5,
+&"pitch_cents": 2.0
+}
+drift = {
+&"cents": 2.5,
+&"rate_hz": 0.35
+}
+mods = Array[Dictionary]([{
+&"amount": 0.08,
+&"dest": "vowel",
+&"source": "lfo2"
+}, {
+&"amount": 0.3,
+&"dest": "cutoff2",
+&"source": "key"
+}, {
+&"amount": 0.4,
+&"dest": "cutoff2",
+&"source": "velocity"
+}, {
+&"amount": 0.5,
+&"dest": "vowel",
+&"source": "mod_wheel"
+}, {
+&"amount": 0.05,
+&"dest": "pitch",
+&"source": "lfo1"
+}, {
+&"amount": 0.020000000000000004,
+&"dest": "pitch",
+&"source": "lfo1",
+&"via": "lfo3"
+}, {
+&"amount": 0.1,
+&"dest": "lfo1.rate",
+&"source": "lfo3"
+}, {
+&"amount": 0.15,
+&"dest": "pitch",
+&"source": "lfo1",
+&"via": "mod_wheel"
+}])
+polyphony = 16
+velocity_sens = 0.35
+key_levels = [[36, 3.3], [48, 1.0], [60, 0.0], [66, -3.7], [72, -1.9], [78, -8.2], [84, -5.5], [90, -9.4], [96, -7.3]]
+gain_db = -6.1
+seed = 91
+effects = Array[Dictionary]([{
+&"mid_db": 8.0,
+&"mid_hz": 1300.0,
+&"mid_q": 0.8,
+&"type": "eq"
+}, {
+&"fast_depth": 0.1,
+&"fast_hz": 5.0,
+&"mix": 0.35,
+&"slow_depth": 0.45,
+&"slow_hz": 0.4,
+&"type": "ensemble"
+}, {
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.34,
+&"predelay_ms": 30.0,
+&"room": 0.88,
+&"type": "reverb"
+}])

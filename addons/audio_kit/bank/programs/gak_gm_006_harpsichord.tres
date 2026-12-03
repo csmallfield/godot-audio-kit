@@ -1,0 +1,200 @@
+[gd_resource type="Resource" script_class="AKPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_qncrw"]
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="2_761sl"]
+
+[sub_resource type="Resource" id="Resource_diq5m"]
+script = ExtResource("1_qncrw")
+voice = &"click"
+params = {
+&"decay_s": 0.003,
+&"freq_hz": 3200.0,
+&"mode": "band",
+&"q": 1.0
+}
+
+[sub_resource type="Resource" id="Resource_agrrc"]
+script = ExtResource("1_qncrw")
+voice = &"click"
+params = {
+&"attack_s": 0.004,
+&"decay_s": 0.018,
+&"freq_hz": 3200.0,
+&"mode": "band",
+&"q": 4.0
+}
+
+[resource]
+resource_name = "gak_gm_006_harpsichord"
+script = ExtResource("2_761sl")
+category = "pluck"
+oscillators = Array[Dictionary]([{
+&"drift": 0.0,
+&"level": 0.8,
+&"level_env": 3,
+&"shape": "pulse",
+&"width": 0.06
+}, {
+&"level": 0.1,
+&"level_env": 3,
+&"shape": "noise"
+}, {
+&"drift": 0.0,
+&"filter": "none",
+&"key_scaling": {
+&"break_key": 48,
+&"left_curve": "lin",
+&"left_db_oct": -3.0,
+&"right_curve": "lin",
+&"right_db_oct": 0.0
+},
+&"level": 0.05,
+&"sample": SubResource("Resource_diq5m"),
+&"shape": "sample",
+&"track": 0.4,
+&"velocity_sens": 0.8
+}, {
+&"drift": 0.0,
+&"filter": "none",
+&"level": 0.12,
+&"level_env": 4,
+&"sample": SubResource("Resource_agrrc"),
+&"shape": "sample",
+&"track": 0.5
+}, {
+&"drift": 0.0,
+&"level": 0.0,
+&"level_env": 3,
+&"semitones": 12.0,
+&"shape": "pulse",
+&"width": 0.06
+}])
+filter = {
+&"cutoff_hz": 12000.0,
+&"q": 0.6,
+&"type": "lowpass"
+}
+amp_env = {
+&"release_s": 0.09,
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.0
+}, {
+&"amount": -6.9,
+&"curve": "power",
+&"level": 0.001,
+&"time_s": 20.0
+}],
+&"sustain": 1,
+&"time_key": 1.4,
+&"time_key_center": 60,
+&"time_key_stages": [1]
+}
+env3 = {
+&"stages": [{
+&"amount": -1.5,
+&"curve": "power",
+&"level": 0.0,
+&"time_s": 0.0011466574934067195
+}],
+&"start": 1.0,
+&"sustain": -1,
+&"time_key": 0.0,
+&"time_key_center": 60
+}
+envelopes = Array[Dictionary]([{
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 0.02,
+&"release_s": 0.02,
+&"sustain": 0.0,
+&"trigger": "release"
+}, {
+&"release_s": 0.05,
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.0
+}, {
+&"amount": -2.0,
+&"curve": "power",
+&"level": 0.0,
+&"time_s": 0.04
+}],
+&"sustain": 1
+}])
+pre_filter = {
+&"highpass_hz": 120.0
+}
+filter2 = {
+&"comb_feedback": 0.0,
+&"cutoff_hz": 1831.4099999999999,
+&"type": "comb"
+}
+comb = {
+&"damp_hz": 15000.0,
+&"damp_track": 1.0,
+&"feedback": 0.997,
+&"interp": "allpass",
+&"semitones": 0.0,
+&"stiffness": 0.0001
+}
+mods = Array[Dictionary]([{
+&"amount": 0.0015,
+&"dest": "comb.feedback",
+&"source": "key"
+}, {
+&"amount": 0.0,
+&"dest": "comb.damp",
+&"source": "env5"
+}, {
+&"amount": 1.0,
+&"dest": "cutoff2",
+&"source": "key"
+}, {
+&"amount": 0.4,
+&"dest": "comb.damp",
+&"source": "velocity"
+}, {
+&"amount": 0.4,
+&"dest": "cutoff",
+&"source": "velocity"
+}, {
+&"amount": 0.0,
+&"dest": "cutoff",
+&"source": "key"
+}, {
+&"amount": 0.6,
+&"dest": "osc5.level",
+&"source": "mod_wheel"
+}])
+polyphony = 12
+velocity_sens = 0.15
+key_levels = [[21, 9.0], [28, 9.0], [36, 8.0], [41, 6.3], [48, 4.3], [53, 2.6], [60, 0.0], [65, -0.7], [72, -0.3], [77, -0.9], [84, 1.6], [89, 1.6], [96, 3.9], [102, 7.8], [108, 8.0]]
+gain_db = -3.5
+seed = 6
+effects = Array[Dictionary]([{
+&"delay_ms": 6.0,
+&"depth_ms": 1.2,
+&"mix": 0.35,
+&"rate_hz": 0.3,
+&"type": "chorus",
+&"voices": 2
+}, {
+&"low_db": -2.0,
+&"low_hz": 140.0,
+&"mid_db": 1.5,
+&"mid_hz": 1200.0,
+&"mid_q": 0.8,
+&"type": "eq"
+}, {
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.18,
+&"predelay_ms": 10.0,
+&"room": 0.5,
+&"type": "reverb"
+}, {
+&"ceiling_db": -3.0,
+&"release_s": 0.05,
+&"type": "limiter"
+}])

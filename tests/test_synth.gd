@@ -512,6 +512,34 @@ func test_mono_legato_and_glide() -> String:
 	return ""
 
 
+## A mono retrigger begins a stages envelope no lower than its `start`, as a note does: a comb
+## string's pluck burst (start 1, falling to 0) fires again on every mono note, so each note is
+## plucked (it used to rise from the burst's 0 to 0: one pluck, then the phrase faded out).
+func test_mono_retrigger_restarts_a_pluck() -> String:
+	var p := AKPatch.new()
+	p.oscillators = [{shape = "pulse", width = 0.2, level = 0.8, level_env = 3}]
+	p.filter = {type = "off"}
+	p.comb = {semitones = 0.0, feedback = 0.995, damp_hz = 4000.0}
+	p.env3 = {stages = [{time_s = 0.004, level = 0.0}], start = 1.0, sustain = -1}
+	p.amp_env = {attack_s = 0.0, decay_s = 1.0, sustain = 1.0, release_s = 0.05}
+	p.velocity_sens = 0.0
+	p.mode = "mono"
+	var notes := []
+	for k in 4:
+		notes.append({time_s = 0.5 * k, note = [40, 43, 45, 47][k], velocity = 0.8, length_s = 0.4})
+	var b := AKSynth.render_notes(p, notes, 2.0, SR)
+	var peaks: Array[float] = []
+	for k in 4:
+		var pk := 0.0
+		for i in range(int(0.5 * k * SR), int(0.5 * k * SR + 0.05 * SR)):
+			pk = maxf(pk, absf(b.l[i]))
+		peaks.append(pk)
+	for k in range(1, 4):
+		if peaks[k] < peaks[0] * 0.5:
+			return "mono note %d should be plucked again: peaks %s" % [k + 1, str(peaks)]
+	return _parity(p, notes, 2.0, "mono pluck")
+
+
 func test_bend_and_matrix_move_the_sound() -> String:
 	var p := AKPatch.new()
 	p.oscillators = [{shape = "sine", level = 1.0}]
@@ -1555,6 +1583,18 @@ func test_start_phase_nyquist_and_noise_env() -> String:
 	var e := _parity(q, [{time_s = 0.0, note = 48, length_s = 0.2}], 0.3, "phase_with")
 	if e != "":
 		return e
+	# free: each note starts at its own phase (not at 0), the same in both engines.
+	var f := _tone(220.0)
+	f.oscillators = [{shape = "saw", level = 0.5, free = true}, {shape = "saw", level = -0.5}]
+	f.seed = 3
+	var fb := AKSynth.render_notes(f, [{time_s = 0.0, note = 57, length_s = 0.2}, {time_s = 0.5, note = 57, length_s = 0.2}], 0.8)
+	if _rms_db(fb, 0.05, 0.15) < -50.0:
+		return "a free oscillator shouldn't start in step with one that restarts"
+	if absf(_rms_db(fb, 0.05, 0.15) - _rms_db(fb, 0.55, 0.65)) < 0.01:
+		return "a free oscillator should start each note at another phase"
+	e = _parity(f, [{time_s = 0.0, note = 57, length_s = 0.2}, {time_s = 0.3, note = 60, length_s = 0.2}], 0.6, "free oscillator")
+	if e != "":
+		return e
 	# A sine at 30 kHz aliases to 18 kHz; clamped, it plays just under Nyquist.
 	var n := _tone(30000.0)
 	n.filter = {type = "off"}
@@ -2008,6 +2048,90 @@ func test_comb_allpass() -> String:
 	ap = extra.call(_held(p, 57, 0.7))
 	if absf(ap) > 1.0 or lin < ap + 2.0:
 		return "comb_interp allpass: the 8th harmonic should fall about as fast as the fundamental (%.2f dB more; linear %.2f dB)" % [ap, lin]
+	return ""
+
+
+## comb.stiffness (a stiff string's inharmonicity B): allpasses in the loop make its upper partials run
+## sharp, near n f0 sqrt(1 + B n^2), while the note stays in tune; 0 is the comb as it was; it stays
+## bounded at the feedback cap; the top notes, too short to hold the allpasses, ease off rather than go
+## out of tune; native and GDScript agree.
+func test_comb_stiffness() -> String:
+	var p := AKPatch.new()
+	p.oscillators = [{shape = "noise", level = 0.5, level_env = 2}]
+	p.env2 = {attack_s = 0.0, decay_s = 0.004, sustain = 0.0, release_s = 0.01}
+	p.amp_env = {attack_s = 0.0, decay_s = 2.0, sustain = 1.0, release_s = 0.01}
+	p.velocity_sens = 0.0
+	p.seed = 5
+	p.comb = {feedback = 0.995, interp = "allpass"}
+	var ref := _held(p, 45, 0.4, true)
+	p.comb = {feedback = 0.995, interp = "allpass", stiffness = 0.0}
+	if _diff(ref, _held(p, 45, 0.4, true)) != 0.0:
+		return "stiffness 0 should be the comb as it was"
+	# A partial's frequency, found to a cent: the peak of a scan around n x the note, refined by a parabola.
+	var cents_of := func(b: AKBuffer, hz: float) -> float:
+		var best := -1.0
+		var bc := 0
+		var mags := {}
+		for c in range(-40, 81, 2):
+			var m := _mag(b.l, roundi(0.1 * SR), roundi(0.9 * SR), hz * pow(2.0, c / 1200.0))
+			mags[c] = m
+			if m > best:
+				best = m
+				bc = c
+		if bc <= -40 or bc >= 80:
+			return INF
+		var ym: float = mags[bc - 2]
+		var yp: float = mags[bc + 2]
+		return bc + 2.0 * 0.5 * (ym - yp) / (ym - 2.0 * best + yp)
+	for interp in ["linear", "allpass"]:
+		var base8 := 0.0
+		for st in [0.0, 0.0002, 0.0006]:
+			p.comb = {feedback = 0.997, interp = interp, stiffness = st}
+			var b := _held(p, 45, 1.0)
+			var f1: float = cents_of.call(b, 110.0)
+			var f8: float = cents_of.call(b, 880.0)
+			if absf(f1) > 3.0:
+				return "%s, stiffness %.4f: A2 should stay in tune (%.2f cents)" % [interp, st, f1]
+			if st == 0.0:
+				base8 = f8
+				continue
+			# The 8th partial against the fundamental, as B predicts (1200 log2 sqrt(1 + 64 B)), within 40%.
+			var want := 600.0 * log(1.0 + 64.0 * st) / log(2.0)
+			var got := f8 - base8 - f1
+			if absf(got - want) > 0.4 * want:
+				return "%s, stiffness %.4f: the 8th partial should run %.1f cents sharp (%.1f)" % [interp, st, want, got]
+		# In tune up the keyboard, where the allpasses ease off on the shortest periods.
+		for note in [62, 81, 93, 100]:
+			p.comb = {feedback = 0.995, interp = interp, stiffness = 0.002}
+			var b := _held(p, note, 0.9)
+			var c: float = cents_of.call(b, 440.0 * pow(2.0, (note - 69) / 12.0))
+			if absf(c) > 3.0:
+				return "%s, stiffness 0.002: note %d should stay in tune (%.2f cents)" % [interp, note, c]
+	# Bounded at the cap: a held tone over 10 s stays finite and within x / (1 - feedback).
+	var q: AKPatch = p.duplicate(true)
+	q.oscillators = [{shape = "saw", level = 0.05}]
+	q.comb = {feedback = 0.9999, interp = "allpass", stiffness = 0.05}
+	var bi := _held(q, 57, 10.0)
+	var last := 0.0
+	for i in range(9 * SR, 10 * SR):
+		if is_nan(bi.l[i]) or is_inf(bi.l[i]):
+			return "stiffness: a comb at 0.9999 should stay finite"
+		last = maxf(last, absf(bi.l[i]))
+	if last > 0.06 / (1.0 - AKPatch.COMB_FB_MAX) or last <= 0.0:
+		return "stiffness: a comb at 0.9999 on a held tone should stay bounded (last second %.3f)" % last
+	if p.describe().comb.has("stiffness") == false:
+		return "describe() should keep comb.stiffness"
+	# Native and GDScript agree: stereo, damping, glide and a comb.pitch row.
+	var notes := [{time_s = 0.0, note = 40, length_s = 0.25}, {time_s = 0.05, note = 69, length_s = 0.2}, {time_s = 0.15, note = 100, length_s = 0.15}]
+	p.oscillators = [{shape = "noise", level = 0.1, level_env = 2, pan = -0.4}, {shape = "saw", level = 0.025, pan = 0.4}]
+	p.glide_s = 0.05
+	p.lfo1 = {shape = "sine", rate_hz = 7.0}
+	p.mods = [{source = "lfo1", dest = "comb.pitch", amount = 0.7}]
+	for interp in ["linear", "allpass"]:
+		p.comb = {feedback = 0.995, damp_hz = 6000.0, damp_track = 0.5, interp = interp, stiffness = 0.0004}
+		var err := _parity(p, notes, 0.35, "stiff comb (%s)" % interp)
+		if err != "":
+			return err
 	return ""
 
 
@@ -2468,6 +2592,39 @@ func test_live_edits_keep_notes_and_tails() -> String:
 	return ""
 
 
+## A live edit to an effect that keeps biquads takes hold: once its filters have settled, the held
+## note sounds as if it had been played on the edited patch (the old coefficients used to carry over).
+func test_live_edit_moves_biquad_effects() -> String:
+	var pairs := [
+		[{type = "body", seed = 1}, {type = "body", seed = 2, q = 15.0}],
+		[{type = "geq", band5_db = 0.0}, {type = "geq", band5_db = 12.0}],
+		[{type = "resonator", freq1_hz = 200.0}, {type = "resonator", freq1_hz = 500.0}],
+		[{type = "conditioner", bass_db = 0.0}, {type = "conditioner", bass_db = 12.0}],
+		[{type = "exciter", freq_hz = 1000.0, mix = 1.0}, {type = "exciter", freq_hz = 6000.0, mix = 1.0}]]
+	for native in ([true, false] if AKSynth.available() else [false]):
+		for pr: Array in pairs:
+			var p := AKPatch.new()
+			p.oscillators = [{shape = "saw", level = 0.3}]
+			p.amp_env = {attack_s = 0.0, decay_s = 1.0, sustain = 1.0, release_s = 0.05}
+			p.effects = [pr[0]]
+			var c1 := p.compile()
+			p.effects = [pr[1]]
+			var c2 := p.compile()
+			var edited: PackedFloat32Array = _live_edit(native, c1, c2, 57.0, 0.0, 0.05, 0.4)[1]
+			var fresh: PackedFloat32Array = _live_edit(native, c2, c2, 57.0, 0.0, 0.05, 0.4)[1]
+			var kept: PackedFloat32Array = _live_edit(native, c1, c1, 57.0, 0.0, 0.05, 0.4)[1]
+			var off := 0.0
+			var moved := 0.0
+			for i in range(edited.size() - 2400, edited.size()):
+				off = maxf(off, absf(edited[i] - fresh[i]))
+				moved = maxf(moved, absf(kept[i] - fresh[i]))
+			if moved < 0.01:
+				return "%s: the two settings should sound different (%f)" % [pr[0].type, moved]
+			if off > moved * 0.05:
+				return "%s %s: an edited setting should take hold on a held note (off by %.4f of %.4f)" % ["native" if native else "GDScript", pr[0].type, off, moved]
+	return ""
+
+
 ## Plays `note` (released after `off_s`, unless 0) on c1, renders `pre_s`, switches to c2,
 ## renders `post_s`: [before, after] (left channel).
 func _live_edit(native: bool, c1: Dictionary, c2: Dictionary, note: float, off_s: float, pre_s: float, post_s: float) -> Array:
@@ -2674,7 +2831,7 @@ func test_grains() -> String:
 	# grains with an LFO on position; mono with glide, then poly.
 	p.oscillators = [{shape = "grains", density = 45.0, grain_ms = 35.0, spray = 5.0, jitter = 0.6, pan_spread = 0.8, level = 0.5},
 		{shape = "grains", source = "saw", envelope = "perc", density = 25.0, grain_ms = 60.0, level = 0.4, level_env = 2},
-		{shape = "grains", source = "noise", envelope = "tri", density = 120.0, grain_ms = 8.0, level = 0.2},
+		{shape = "grains", source = "noise", envelope = "tri", density = 120.0, grain_ms = 8.0, level = 0.2, delay_s = 0.05},
 		{shape = "grains", source = "sample", sample = smp, position = 0.3, position_jitter = 0.2, density = 70.0, grain_ms = 25.0, level = 0.4}]
 	p.env2 = {attack_s = 0.01, decay_s = 0.3, sustain = 0.4}
 	p.mods = [{source = "lfo1", dest = "pitch", amount = 0.3}, {source = "lfo1", dest = "osc4.position", amount = 0.4}]
@@ -2686,6 +2843,152 @@ func test_grains() -> String:
 		return err
 	p.mode = "poly"
 	return _parity(p, notes, 0.7, "grains, poly")
+
+
+## Struck banks: `rise_s` makes a mode bloom after the strike, `contact_ms` is the beater (soft and slow
+## takes off the top, whatever the note), `vary_db` makes each hit its own.
+func test_strikes() -> String:
+	var p := AKPatch.new()
+	p.oscillators = [{shape = "modal", modes = [{ratio = 1.0, level = 1.0}, {ratio = 4.0, level = 1.0, rise_s = 0.05}], decay_s = 1.0, damping = 0.0, normalize = false, level = 0.4}]
+	p.filter = {type = "off"}
+	p.amp_env = {attack_s = 0.0, decay_s = 4.0, sustain = 1.0, release_s = 0.1}
+	var b := _held(p, 57, 0.5)
+	var early := _mag(b.l, 0, roundi(0.01 * SR), 880.0)
+	var late := _mag(b.l, roundi(0.15 * SR), roundi(0.2 * SR), 880.0)
+	if late < 4.0 * early or _mag(b.l, 0, roundi(0.01 * SR), 220.0) < 0.3:
+		return "a mode with rise_s should come in after the strike (%.3f then %.3f), the others at once" % [early, late]
+	# A 1 ms contact passes 220 Hz and takes most of 2200 off; softer is longer, so darker still.
+	p.oscillators = [{shape = "modal", modes = [1.0, 10.0], decay_s = 1.0, damping = 0.0, normalize = false, level = 0.4, contact_ms = 1.0}]
+	var bal := []
+	for v: float in [1.0, 0.2]:
+		b = AKSynth.render_note(p, 57, v, 0.3)
+		bal.append(_mag(b.l, 4800, 9600, 2200.0) / _mag(b.l, 4800, 9600, 220.0))
+	if absf(bal[0] / (1.0 / (1.0 + pow(2.2 / 0.6, 2.0)) * (1.0 + pow(0.22 / 0.6, 2.0))) - 1.0) > 0.05 or bal[1] > 0.5 * bal[0]:
+		return "contact_ms should darken by frequency, more when softly hit (%s)" % [bal]
+	# The same key hit twice differs with vary_db and is the same without it.
+	for vary: float in [0.0, 6.0]:
+		p.oscillators = [{shape = "modal", modes = [1.0, 2.0, 3.0, 5.0], decay_s = 0.1, damping = 0.0, vary_db = vary, level = 0.4}]
+		b = AKSynth.render_notes(p, [{time_s = 0.0, note = 57, length_s = 0.4}, {time_s = 1.0, note = 57, length_s = 0.4}], 1.5)
+		var d := 0.0
+		for i in 4800:
+			d = maxf(d, absf(b.l[i] - b.l[SR + i]))
+		if (vary == 0.0 and d > 0.001) or (vary > 0.0 and d < 0.02):
+			return "vary_db %.0f: two hits differ by %.4f" % [vary, d]
+	p.oscillators = [{shape = "modal", material = "skin", rise_s = 0.02, contact_ms = 0.8, vary_db = 3.0, level = 0.5},
+		{shape = "partials", partials = 6, decay_s = 0.4, contact_ms = 0.3, level = 0.2, fixed_hz = 300.0}]
+	p.mods = [{source = "env2", dest = "pitch", amount = 2.0}]
+	p.env2 = {attack_s = 0.0, decay_s = 0.1, sustain = 0.0}
+	return _parity(p, [{time_s = 0.0, note = 45, length_s = 0.3, velocity = 0.9}, {time_s = 0.2, note = 52, length_s = 0.3, velocity = 0.4}], 0.7, "strikes")
+
+
+## Clusters: hundreds of modes between their bands, each band with its level, decay and rise.
+func test_cluster() -> String:
+	var p := AKPatch.new()
+	p.filter = {type = "off"}
+	p.amp_env = {attack_s = 0.0, decay_s = 8.0, sustain = 1.0, release_s = 0.1}
+	# The lows ring, the highs die: 500 Hz keeps its level over 0.3 s, 8 kHz is gone.
+	p.oscillators = [{shape = "cluster", bands = [[300.0, 0.0, 1.0], [1000.0, 0.0, 0.6], [8000.0, 0.0, 0.03], [12000.0, 0.0, 0.02]], count = 300, level = 0.4}]
+	var b := _held(p, 60, 0.6)
+	var lo := []
+	var hi := []
+	for t: float in [0.0, 0.3]:
+		var seg := b.l.slice(roundi(t * SR), roundi((t + 0.04) * SR))
+		var l := 0.0
+		var h := 0.0
+		for i in range(1, seg.size()):
+			h += pow(seg[i] - seg[i - 1], 2.0)   # a difference: the highs
+			l += pow(seg[i] + seg[i - 1], 2.0)
+		lo.append(l)
+		hi.append(h)
+	if lo[1] < 0.1 * lo[0] or hi[1] > 0.05 * hi[0]:
+		return "a cluster's highs should die first (lows %s, highs %s)" % [lo, hi]
+	# Its level is a sine's, whatever the count; it is the same patch every render, and stereo when wide.
+	var r := []
+	for n: int in [50, 400]:
+		p.oscillators[0].count = n
+		p.oscillators[0].bands = [[300.0, 0.0, 5.0], [9000.0, 0.0, 5.0]]
+		r.append(_rms_db(_held(p, 60, 0.3), 0.0, 0.3))
+	if absf(r[0] - r[1]) > 2.5 or absf(r[1] + 11.0) > 2.5:
+		return "a cluster should keep its level whatever the count (%s dB)" % [r]
+	if _diff_lr(_held(p, 60, 0.1)) > 0.0:
+		return "a cluster without pan_spread should be centred"
+	p.oscillators[0].pan_spread = 1.0
+	if _diff_lr(_held(p, 60, 0.1)) < 0.01:
+		return "pan_spread 1 should spread the modes across the field"
+	# The key moves it (unless track is 0): a narrow cluster around 1 kHz at C4, an octave up at C5.
+	p.oscillators = [{shape = "cluster", bands = [[990.0, 0.0, 1.0], [1010.0, 0.0, 1.0]], count = 12, level = 0.4}]
+	for tr: float in [1.0, 0.0]:
+		p.oscillators[0].track = tr
+		b = _held(p, 72, 0.3)
+		var up := _rms_at(b.l, 2000.0) > _rms_at(b.l, 1000.0)
+		if up != (tr == 1.0):
+			return "track %.0f: wrong pitch at C5" % tr
+	# Backwards: it grows to reverse_s and stops.
+	p.oscillators = [{shape = "cluster", bands = [[300.0, 0.0, 0.1], [9000.0, 0.0, 0.1]], count = 100, level = 0.4, reverse_s = 0.4}]
+	b = _held(p, 60, 0.6)
+	if _rms_db(b, 0.35, 0.4) < _rms_db(b, 0.1, 0.15) + 15.0 or _rms_db(b, 0.42, 0.6) > -90.0:
+		return "reverse_s should swell and stop (%.1f, %.1f, %.1f dB)" % [_rms_db(b, 0.1, 0.15), _rms_db(b, 0.35, 0.4), _rms_db(b, 0.42, 0.6)]
+	p.oscillators[0].bands = [[300.0, 0.0, 0.3, 0.1], [9000.0, 0.0, 0.3, 0.1]]
+	b = _held(p, 60, 0.6)
+	if _rms_db(b, 0.385, 0.395) > _rms_db(b, 0.25, 0.3) - 8.0:
+		return "backwards, a bloom should fade out (%.1f then %.1f dB)" % [_rms_db(b, 0.25, 0.3), _rms_db(b, 0.385, 0.395)]
+	# Blurred, steady modes run together into noise: no line stands out, and the level holds.
+	var peaky := []
+	for bl: float in [0.0, 1.0]:
+		p.oscillators = [{shape = "cluster", bands = [[500.0, 0.0, 500.0], [4000.0, 0.0, 500.0]], count = 60, level = 0.4, blur = bl, level_jitter_db = 0.0}]
+		b = _held(p, 60, 2.2)
+		var m := PackedFloat64Array()
+		for k in 120:
+			m.append(_mag(b.l, 0, 2 * SR, 1200.0 + 0.5 * k))
+		m.sort()
+		peaky.append(m[119] / m[60])
+		if absf(_rms_db(b, 0.0, 0.5) - _rms_db(b, 1.7, 2.2)) > 2.0:
+			return "blur %.0f: the level should hold (%.1f, %.1f dB)" % [bl, _rms_db(b, 0.0, 0.5), _rms_db(b, 1.7, 2.2)]
+	if peaky[0] < 3.0 * peaky[1]:
+		return "blur should turn lines into noise (strongest over middle bin: %s)" % [peaky]
+	# Uneven, a few modes carry it (its energy is kept), and their own decays don't change the band's level at the start.
+	var share := []
+	var level := []
+	for sp: float in [0.0, 9.0]:
+		p.oscillators = [{shape = "cluster", bands = [[500.0, 0.0, 500.0], [4000.0, 0.0, 500.0]], count = 300, level = 0.4, level_jitter_db = 0.0, spread_db = sp}]
+		b = _held(p, 60, 1.0)
+		level.append(_rms_db(b, 0.0, 1.0))
+		var m := PackedFloat64Array()
+		for k in 200:
+			m.append(pow(_mag(b.l, 0, SR, 1200.0 + 2.0 * k), 2.0))
+		m.sort()
+		var all := 0.0
+		var top := 0.0
+		for k in 200:
+			all += m[k]
+			if k >= 190:
+				top += m[k]
+		share.append(top / all)
+	if share[1] < 1.3 * share[0] or absf(level[0] - level[1]) > 2.0:
+		return "spread_db should let a few modes stand out at the same level (strongest tenth %s, %s dB)" % [share, level]
+	p.oscillators = [{shape = "cluster", bands = [[400.0, 0.0, 0.8], [9000.0, -3.0, 0.3]], count = 150, spread_db = 8.0, group_hz = 120.0, decay_spread = 0.6, pan_spread = 0.5, level = 0.4}]
+	var e2 := _parity(p, [{time_s = 0.0, note = 60, length_s = 0.3, velocity = 0.8}], 0.4, "an uneven cluster")
+	if e2 != "":
+		return e2
+	p.oscillators = [{shape = "cluster", bands = "cymbal", count = 60, pan_spread = 0.8, vary_db = 3.0, blur = 0.7, contact_ms = 0.2, tilt_velocity = 4.0, level = 0.4},
+		{shape = "cluster", bands = "slap", count = 41, level_env = 2, level = 0.4, seed = 3},
+		{shape = "cluster", bands = [[200.0, 0.0, 0.1, 0.02], [4000.0, 0.0, 0.1, 0.0]], count = 20, level = 0.2, reverse_s = 0.1}]
+	p.env2 = {attack_s = 0.0, decay_s = 0.1, sustain = 0.3}
+	p.mods = [{source = "lfo1", dest = "pitch", amount = 0.3}]
+	var notes := [{time_s = 0.0, note = 57, length_s = 0.2, velocity = 0.9}, {time_s = 0.15, note = 64, length_s = 0.2, velocity = 0.4}]
+	var err := _parity(p, notes, 0.4, "clusters, poly")
+	if err != "":
+		return err
+	p.mode = "mono"
+	return _parity(p, notes, 0.4, "clusters, mono")
+
+
+## The strongest of a few bins around `hz`.
+func _rms_at(x: PackedFloat32Array, hz: float) -> float:
+	var m := 0.0
+	for k in range(-5, 6):
+		m = maxf(m, _mag(x, 0, roundi(0.25 * SR), hz * (1.0 + 0.004 * k)))
+	return m
 
 
 func _diff_lr(b: AKBuffer) -> float:
@@ -2883,3 +3186,112 @@ func test_partials_and_modal() -> String:
 		return err
 	p.mode = "poly"
 	return _parity(p, notes, 0.7, "partials and modal, poly")
+
+
+## Partials set per note: `stretch_keys` gives B by key (a piano's inharmonicity rises up the
+## keyboard), `tilt_keys` and `tilt_velocity` tilt the levels in dB per octave (a harder hammer,
+## brighter); `strike_keys` notches the partials with a node at the strike point; `level_jitter_db`
+## and `decay_jitter` make them uneven; `phase_spread` spreads the start phases (a lower peak);
+## `tune_keys` stretches the tuning by key. Native and GDScript agree.
+func test_partials_per_note_and_tuning() -> String:
+	var p := AKPatch.new()
+	p.amp_env = {attack_s = 0.0, decay_s = 1.0, sustain = 1.0, release_s = 0.01}
+	p.velocity_sens = 0.0
+	p.filter = {type = "off"}
+	var a := roundi(0.05 * SR)
+	var z := roundi(0.35 * SR)
+	# B from 0 at key 45 to 0.002 at key 69: 0.001 at key 57 (220 Hz), whose 6th partial moves to
+	# 6 sqrt(1.036); at key 45 the 6th stays harmonic.
+	p.oscillators = [{shape = "partials", partials = 6, stretch = 0.01, stretch_keys = [[69, 0.002], [45, 0.0]]}]
+	for gd in [false, true]:
+		var b := _held(p, 57, 0.4, gd)
+		var f6 := 220.0 * 6.0 * sqrt(1.036)
+		if _mag(b.l, a, z, f6) < 3.0 * _mag(b.l, a, z, 1320.0):
+			return "B 0.001 at key 57: the 6th partial should sit at %.1f Hz (gd %s)" % [f6, gd]
+		b = _held(p, 45, 0.4, gd)
+		if _mag(b.l, a, z, 660.0) < 3.0 * _mag(b.l, a, z, 660.0 * sqrt(1.0 + 0.01 * 36.0)):
+			return "B 0 at key 45: the 6th partial should stay at 660 Hz, the static stretch unused (gd %s)" % gd
+	# Tilt: velocity 1 leaves the levels; velocity 0.5 with tilt_velocity 6.02 tilts by -3.01 dB per
+	# octave, so the partial at ratio 4 falls to half against the fundamental.
+	p.oscillators = [{shape = "partials", partials = [1.0, 4.0], normalize = false, tilt_velocity = 6.0206}]
+	for gd in [false, true]:
+		for v: float in [1.0, 0.5]:
+			var ev := AKSynth.events_for([{time_s = 0.0, note = 45, velocity = v, length_s = 0.4}])
+			var b := AKSynth.render_events(p.compile(), ev, roundi(0.4 * SR), SR, gd or AKDsp.nat() == null)
+			var r := _mag(b.l, a, z, 440.0) / _mag(b.l, a, z, 110.0)
+			var want := 1.0 if v == 1.0 else 0.5
+			if absf(r - want) > 0.03:
+				return "tilt at velocity %.1f: the 4th partial at %.3f of the fundamental (want %.2f, gd %s)" % [v, r, want, gd]
+	# tilt_keys: -6.02 dB/oct at key 45 halves the 2nd partial.
+	p.oscillators = [{shape = "partials", partials = [1.0, 2.0], normalize = false, tilt_keys = [[45, -6.0206], [80, 0.0]]}]
+	var bt := _held(p, 45, 0.4)
+	if absf(_mag(bt.l, a, z, 220.0) / _mag(bt.l, a, z, 110.0) - 0.5) > 0.03:
+		return "tilt_keys -6.02 at key 45 should halve the 2nd partial"
+	# tilt_velocity by key: 12.04 at key 45 (from 0 at key 33 to 24.08 at key 57): at velocity 0.5,
+	# -6.02 dB/oct, the 2nd partial halved.
+	p.oscillators = [{shape = "partials", partials = [1.0, 2.0], normalize = false, tilt_velocity = [[57, 24.0824], [33, 0.0]]}]
+	for gd in [false, true]:
+		var ev := AKSynth.events_for([{time_s = 0.0, note = 45, velocity = 0.5, length_s = 0.4}])
+		var b := AKSynth.render_events(p.compile(), ev, roundi(0.4 * SR), SR, gd or AKDsp.nat() == null)
+		if absf(_mag(b.l, a, z, 220.0) / _mag(b.l, a, z, 110.0) - 0.5) > 0.03:
+			return "tilt_velocity by key at velocity 0.5 should halve the 2nd partial at key 45 (gd %s)" % gd
+	# Tuning: +100 cents at key 72 plays C#5; +50 cents halfway (key 66).
+	var t := _tone(0.0)
+	t.oscillators = [{shape = "sine", level = 0.5}]
+	t.tune_keys = [[60, 0.0], [72, 100.0]]
+	for gd in [false, true]:
+		var b := _held(t, 72, 0.4, gd)
+		if _mag(b.l, a, z, 554.365) < 5.0 * _mag(b.l, a, z, 523.251):
+			return "tune_keys +100 cents at key 72 should sound at 554.4 Hz (gd %s)" % gd
+		b = _held(t, 66, 0.4, gd)
+		var f := 440.0 * pow(2.0, (66.5 - 69.0) / 12.0)
+		if _mag(b.l, a, z, f) < 5.0 * _mag(b.l, a, z, 440.0 * pow(2.0, (66.0 - 69.0) / 12.0)):
+			return "tune_keys +50 cents at key 66 should sound at %.1f Hz (gd %s)" % [f, gd]
+	# strike_keys: struck at 1/4 at key 45, the 4th partial (a node there) falls to 0.03; the 1st and
+	# 2nd (up to the first antinode) keep their levels.
+	p.oscillators = [{shape = "partials", partials = [1.0, 2.0, 4.0], normalize = false, strike_keys = [[30, 0.25], [60, 0.25]]}]
+	for gd in [false, true]:
+		var bs := _held(p, 45, 0.4, gd)
+		var m1 := _mag(bs.l, a, z, 110.0)
+		if absf(_mag(bs.l, a, z, 220.0) / m1 - 1.0) > 0.03 or _mag(bs.l, a, z, 440.0) / m1 > 0.05:
+			return "strike at 1/4: the 2nd partial should stay, the 4th nearly vanish (gd %s)" % gd
+	# level_jitter_db: levels move within the bound and differ from each other; decay_jitter: decays too.
+	var q0 := AKPatch.new()
+	q0.oscillators = [{shape = "partials", partials = 8, rolloff = 0.0, normalize = false, decay_s = 2.0, level_jitter_db = 4.0, decay_jitter = 0.4}]
+	var md: PackedFloat64Array = q0.compile().modes
+	var lv := []
+	for k in 8:
+		lv.append(md[3 * k + 1])
+		if absf(linear_to_db(md[3 * k + 1])) > 4.001 or md[3 * k + 2] < 2.0 * 0.6 - 1e-9 or md[3 * k + 2] > 2.0 * 1.4 + 1e-9:
+			return "jitter out of bounds at partial %d: %.3f, %.3f s" % [k + 1, md[3 * k + 1], md[3 * k + 2]]
+	if lv.max() - lv.min() < 0.2:
+		return "level_jitter_db should make the partials' levels differ"
+	# phase_spread: 24 equal partials peak together at the strike; scattered phases bring the peak
+	# down by over 6 dB at the same level (the same partials, so the same RMS).
+	var q := AKPatch.new()
+	q.amp_env = {attack_s = 0.0, decay_s = 1.0, sustain = 1.0, release_s = 0.01}
+	q.velocity_sens = 0.0
+	q.filter = {type = "off"}
+	q.oscillators = [{shape = "partials", partials = 24, rolloff = 0.0}]
+	for gd in [false, true]:
+		var b0 := _held(q, 36, 0.3, gd)
+		q.oscillators = [{shape = "partials", partials = 24, rolloff = 0.0, phase_spread = 1.0}]
+		var b1 := _held(q, 36, 0.3, gd)
+		q.oscillators = [{shape = "partials", partials = 24, rolloff = 0.0}]
+		if absf(_rms_db(b0, 0.05, 0.25) - _rms_db(b1, 0.05, 0.25)) > 0.3:
+			return "phase_spread shouldn't change the level (gd %s)" % gd
+		if linear_to_db(b0.peak()) - linear_to_db(b1.peak()) < 6.0:
+			return "phase_spread 1 should take the peak down 6 dB or more: %.1f -> %.1f dB (gd %s)" % [linear_to_db(b0.peak()), linear_to_db(b1.peak()), gd]
+	# Parity: everything at once, poly with velocities, then mono retriggering.
+	p.oscillators = [{shape = "partials", partials = 16, rolloff = 0.8, decay_s = 2.0, damping = 0.6, level = 0.5,
+			stretch_keys = [[21, 0.00006], [60, 0.0004], [96, 0.006]], tilt_keys = [[21, -3.0], [96, -14.0]], tilt_velocity = 7.0, phase_spread = 0.8,
+			strike_keys = [[21, 0.12], [96, 0.06]], level_jitter_db = 3.0, decay_jitter = 0.3},
+		{shape = "partials", partials = 8, stretch = 0.0003, level = 0.3, tilt_velocity = [[30, 4.0], [60, 12.0], [90, 1.0]]}]
+	p.tune_keys = [[21, -8.0], [60, 0.0], [108, 35.0]]
+	var notes := [{time_s = 0.0, note = 33, velocity = 0.3, length_s = 0.3}, {time_s = 0.1, note = 64, velocity = 0.9, length_s = 0.3},
+		{time_s = 0.25, note = 88, velocity = 0.6, length_s = 0.2}]
+	var err := _parity(p, notes, 0.6, "partials per note, poly")
+	if err != "":
+		return err
+	p.mode = "mono"
+	return _parity(p, notes, 0.6, "partials per note, mono")

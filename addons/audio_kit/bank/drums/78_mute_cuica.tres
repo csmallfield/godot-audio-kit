@@ -1,30 +1,135 @@
-[gd_resource type="Resource" script_class="AKRecipe" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="AKRecipe" format=3]
 
-[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_8axr1"]
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_l0dbp"]
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="2_g8p3b"]
+
+[sub_resource type="Resource" id="Resource_wditm"]
+script = ExtResource("1_l0dbp")
+category = "drum"
+oscillators = Array[Dictionary]([{
+&"drift": 0.0,
+&"filter": "1",
+&"level": 0.5,
+&"shape": "saw"
+}, {
+&"drift": 0.0,
+&"filter": "1",
+&"level": 0.55,
+&"shape": "triangle"
+}, {
+&"bands": [[250.0, -10.0, 600.0, 0.0], [550.0, 0.0, 600.0, 0.0], [1100.0, -4.0, 600.0, 0.0], [2200.0, -10.0, 600.0, 0.0], [4500.0, -20.0, 600.0, 0.0]],
+&"blur": 1.5,
+&"count": 110,
+&"drift": 0.0,
+&"filter": "1",
+&"level": 0.1,
+&"level_jitter_db": 1.0,
+&"shape": "cluster",
+&"spacing": 0.7,
+&"track": 0.5
+}])
+filter = {
+&"cutoff_hz": 800.0,
+&"q": 1.3,
+&"slope_db": 24.0,
+&"type": "lowpass"
+}
+amp_env = {
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.018
+}, {
+&"level": 0.6,
+&"time_s": 0.05
+}, {
+&"level": 0.0,
+&"time_s": 0.035
+}],
+&"start": 0.0,
+&"sustain": -1
+}
+lfo1 = {
+&"interp": "linear",
+&"once": true,
+&"points": [-0.3, 0.3, 0.5, 0.2, -0.4, -1.0],
+&"rate_hz": 9.0,
+&"shape": "custom"
+}
+lfo2 = {
+&"rate_hz": 55.0,
+&"shape": "smooth"
+}
+filter2 = {
+&"cutoff_hz": 220.0,
+&"q": 0.7,
+&"type": "highpass"
+}
+mods = Array[Dictionary]([{
+&"amount": 2.0,
+&"dest": "pitch",
+&"source": "lfo1"
+}, {
+&"amount": 0.5,
+&"dest": "cutoff",
+&"source": "lfo1"
+}, {
+&"amount": 0.3,
+&"dest": "pitch",
+&"source": "lfo2"
+}, {
+&"amount": 0.25,
+&"dest": "amp",
+&"source": "lfo2"
+}, {
+&"amount": 0.8,
+&"dest": "cutoff",
+&"source": "velocity"
+}, {
+&"amount": 0.4,
+&"dest": "pitch",
+&"source": "random"
+}])
+polyphony = 4
+velocity_sens = 1.0
+gain_db = -4.7
 
 [resource]
-resource_name = "gm_drum_mute_cuica"
-script = ExtResource("1_8axr1")
-voice = &"tone"
+resource_name = "gak_gm_drum_mute_cuica"
+script = ExtResource("2_g8p3b")
+voice = &"patch"
 params = {
-&"attack_s": 0.004,
-&"decay_s": 0.06,
-&"end_hz": 560.0,
-&"freq_hz": 700.0,
-&"gate_s": 0.06,
-&"glide_s": 0.03,
-&"release_s": 0.02,
-&"sustain": 0.0,
-&"wave": &"triangle"
+&"freq_hz": 400.0,
+&"gate_s": 0.16,
+&"length_s": 0.21000000000000002,
+&"patch": SubResource("Resource_wditm"),
+&"stereo": true
 }
 fx = Array[Dictionary]([{
-&"cutoff_hz": 2400.0,
-&"type": &"lowpass"
+&"damp": 0.4,
+&"mix": 0.04,
+&"quality": &"small",
+&"room": 0.42,
+&"type": &"room"
+}, {
+&"drive_db": 2.0,
+&"mix": 1.0,
+&"tone_hz": 16000.0,
+&"type": &"saturate"
+}, {
+&"db": 1.8,
+&"type": &"gain"
+}, {
+&"ceiling_db": -1.0,
+&"release_s": 0.01,
+&"type": &"limit"
 }, {
 &"type": &"dcblock"
-}, {
-&"peak_db": -3.0,
-&"type": &"normalize"
 }])
-gain_db = -12.0
+bind = {
+&"intensity": {
+&"velocity": [0.0, 1.0, 8]
+}
+}
+round_robin = 3
+gain_db = -14.5
 pan = -0.15

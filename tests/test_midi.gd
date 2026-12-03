@@ -276,7 +276,7 @@ func test_bank_is_complete_and_fresh() -> String:
 			return "no drum for note %d" % note
 		if String(d.lane) != AKGeneralMidi.drum_slug(note) or String(d.recipe) != AKGeneralMidi.drum_path(note):
 			return "note %d: %s" % [note, d]
-		if not _close(r.describe(), AKGeneralMidi.drum_recipe(note).describe()) or not is_equal_approx(r.gain_db, AKGeneralMidi.drum_recipe(note).gain_db):
+		if not _close(AK._hashable(r.describe()), AK._hashable(AKGeneralMidi.drum_recipe(note).describe())) or not is_equal_approx(r.gain_db, AKGeneralMidi.drum_recipe(note).gain_db):
 			return "%s (drum %d) is stale: run tools/make_bank.gd" % [r.resource_path, note]
 	if bank.drum_for(36).lane != "bass_drum_1" or bank.drum_for(42).lane != "closed_hi_hat" or bank.drum_for(81).lane != "open_triangle" \
 			or bank.drum_for(27).lane != "percussion":
@@ -433,7 +433,8 @@ func test_bank_key_up_layers() -> String:
 					before = maxf(before, d)
 				else:
 					after = maxf(after, d)
-			if before > 1e-6 or after < 2e-3:
+			# 1e-3: the quietest layers (guitar harmonics, shamisen) at the bank's -16 LUFS balance.
+			if before > 1e-6 or after < 1e-3:
 				bad.append("%d %s osc %d: %.6f before the key-up, %.4f after" % [n, AKGeneralMidi.program_name(n), i + 1, before, after])
 	if found < 3:
 		bad.append("only %d key-up layers" % found)
@@ -827,3 +828,32 @@ func _lab_checks(lab: AKSynthLab) -> String:
 		if a.peak() < 0.02:
 			return "the opened song didn't play live"
 	return ""
+
+
+## Channel 10 renders a drum at a few strengths and takes: the bake's strength times its gain is the velocity,
+## takes alternate, and prepare_drums leaves nothing to render in the tune.
+func test_router_drum_strengths_and_takes() -> String:
+	if not AKMidiRouter.native_drums_available():
+		print("        (native core not built: skipped)")
+		return ""
+	var r := AKMidiRouter.new()
+	r.open_inputs = false
+	r.listen = false
+	r.omni = false
+	r.prepare_drums([37])
+	var err := ""
+	var made: int = r._drum_cache.size()
+	if made != AKMidiRouter.DRUM_STRENGTHS * AKMidiRouter.DRUM_TAKES:
+		err = "prepare_drums made %d bakes" % made
+	for v in [0.1, 0.35, 0.6, 0.85, 1.0]:
+		for i in 3:
+			r.note_on(37, v, 10)
+	if err == "" and r._drum_cache.size() != made:
+		err = "a prepared drum was rendered again"
+	var recipe: AKRecipe = r._drum_cache.keys()[0][0]
+	var a: Dictionary = r._drum_shot(recipe, 0.5)
+	var b: Dictionary = r._drum_shot(recipe, 0.5)
+	if err == "" and (a.take == b.take or not is_equal_approx(a.strength * a.gain, 0.5) or not is_equal_approx(a.strength, 0.6)):
+		err = "velocity 0.5 played %s then %s" % [a, b]
+	r.free()
+	return err

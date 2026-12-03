@@ -1,0 +1,399 @@
+[gd_resource type="Resource" script_class="AKPatch" format=3 uid="uid://dmai2lpqarydj"]
+
+[ext_resource type="Script" uid="uid://c844f35anebd0" path="res://addons/audio_kit/synth/patch.gd" id="1_o2253"]
+
+[resource]
+resource_name = "flavor"
+script = ExtResource("1_o2253")
+category = "other"
+oscillators = Array[Dictionary]([{
+&"decay_s": 4.0,
+&"filter": "1",
+&"fm": [{
+&"from": 4,
+&"index": 0.05794698
+}],
+&"hardness": 0.859111252874136,
+&"level": 0.7400343815217613,
+&"material": "bell",
+&"shape": "modal"
+}, {
+&"decay_s": 0.5,
+&"filter": "1",
+&"hardness": 0.9,
+&"level": 0.14766625314347886,
+&"material": "metal",
+&"semitones": 24.0,
+&"shape": "modal"
+}, {
+&"filter": "1",
+&"level": 0.03333625369784654,
+&"semitones": -12.0,
+&"shape": "square"
+}, {
+&"filter": "1",
+&"level": 0.0,
+&"shape": "noise"
+}, {
+&"filter": "1",
+&"level": 0.023451508010555136,
+&"semitones": 19.0,
+&"shape": "saw",
+&"sync_to": 1
+}, {
+&"decay_s": 0.3328799091279506,
+&"filter": "1",
+&"hardness": 0.85,
+&"level": 0.06334727930046688,
+&"material": "wood",
+&"semitones": 12.0,
+&"shape": "modal"
+}, {
+&"filter": "1",
+&"level": 0.19141205774477277,
+&"semitones": 12.0,
+&"shape": "saw",
+&"stack": 2,
+&"stack_cents": 18.0
+}, {
+&"cents": -6.0,
+&"filter": "1",
+&"level": 0.09570602887238638,
+&"semitones": 24.0,
+&"shape": "saw"
+}, {
+&"filter": "none",
+&"level": 0.14036884234616673,
+&"partials": [{
+&"decay_s": 0.25,
+&"level": 1.0,
+&"ratio": 1.0
+}, {
+&"decay_s": 0.12,
+&"level": 0.4,
+&"ratio": 2.76
+}],
+&"semitones": 36.0,
+&"shape": "partials"
+}, {
+&"filter": "2",
+&"level": 0.031098970770835878,
+&"shape": "saw"
+}, {
+&"density": 18.47093653678894,
+&"envelope": "perc",
+&"filter": "1",
+&"grain_ms": 62.72019639611244,
+&"jitter": 0.8,
+&"level": 0.08897537738084794,
+&"pan_spread": 0.8,
+&"shape": "grains",
+&"source": "saw",
+&"spray": 0.18397241681814192
+}, {
+&"decay_s": 4.0,
+&"filter": "1",
+&"hardness": 0.75,
+&"level": 0.11589566843850271,
+&"material": "bell",
+&"position": 0.0,
+&"semitones": 12.0,
+&"shape": "modal"
+}])
+unison = 3
+detune_cents = 4.416324131190777
+spread = 0.38355207815766335
+filter = {
+&"cutoff_hz": 18000.0,
+&"drive": 1.13038070499897,
+&"resonance": 0.07286780923604966,
+&"type": "ladder"
+}
+amp_env = {
+&"attack_s": 0.0013034389377541544,
+&"curve": "exp",
+&"decay_s": 4.770825798660517,
+&"release_s": 1.8040773094474103,
+&"sustain": 0.0
+}
+env2 = {
+&"attack_s": 0.009043911695480347,
+&"curve": "exp",
+&"decay_s": 0.4249733214080334,
+&"release_s": 1.0,
+&"sustain": 0.28882957324385644
+}
+lfo2 = {
+&"delay_s": 0.0,
+&"rate_hz": 0.4335356729314005,
+&"shape": "sine"
+}
+filter2 = {
+&"formant_q": 1.184450514614582,
+&"formant_set": "tenor",
+&"formant_shift": -0.11662114039063454,
+&"type": "formant",
+&"vowel": 0.8616621140390635
+}
+filter_routing = "parallel"
+macros = [0.0, 0.0, 0.0, 0.0]
+drift = {
+&"cents": 4.201240166377575,
+&"rate_hz": 0.43740003490448
+}
+mods = Array[Dictionary]([{
+&"amount": 1.9673240318894387,
+&"dest": "cutoff",
+&"source": "env2"
+}, {
+&"amount": 0.8138447,
+&"dest": "cutoff",
+&"source": "key"
+}, {
+&"amount": 1.0752116791903974,
+&"dest": "cutoff",
+&"source": "velocity"
+}, {
+&"amount": 0.04294822067022323,
+&"dest": "pitch",
+&"source": "random"
+}, {
+&"amount": 0.08320753431320191,
+&"dest": "pan",
+&"source": "lfo2"
+}, {
+&"amount": 0.020801883578300477,
+&"dest": "osc.position",
+&"source": "lfo2"
+}, {
+&"amount": 0.057250014543533324,
+&"dest": "cutoff",
+&"source": "random"
+}, {
+&"amount": 0.08610083532588764,
+&"dest": "osc7.level",
+&"source": "macro1"
+}, {
+&"amount": 0.04305041766294382,
+&"dest": "osc8.level",
+&"source": "macro1"
+}, {
+&"amount": 0.0631406125723176,
+&"dest": "osc9.level",
+&"source": "macro1"
+}, {
+&"amount": 0.05504118900352539,
+&"dest": "amp",
+&"source": "macro1"
+}, {
+&"amount": 0.18615532,
+&"dest": "cutoff",
+&"source": "key",
+&"via": "macro1"
+}, {
+&"amount": 0.15512943,
+&"dest": "cutoff",
+&"source": "velocity",
+&"via": "macro1"
+}, {
+&"amount": 3.1025887,
+&"dest": "fx1.high_db",
+&"source": "macro1"
+}, {
+&"amount": -0.27123351540624213,
+&"dest": "fx1.high_hz",
+&"source": "macro1"
+}, {
+&"amount": 0.124103546,
+&"dest": "fx5.mix",
+&"source": "macro1"
+}, {
+&"amount": 0.18615532,
+&"dest": "fx7.feedback",
+&"source": "macro1"
+}, {
+&"amount": 0.09307766,
+&"dest": "fx7.mix",
+&"source": "macro1"
+}, {
+&"amount": 0.024820709228515647,
+&"dest": "fx11.mix",
+&"source": "macro1"
+}, {
+&"amount": 0.4916785068408539,
+&"dest": "osc6.level",
+&"source": "macro2"
+}, {
+&"amount": -0.8424368958606957,
+&"dest": "cutoff",
+&"source": "macro2"
+}, {
+&"amount": 1.4975229100257437,
+&"dest": "q",
+&"source": "macro2"
+}, {
+&"amount": -0.049716150104707535,
+&"dest": "amp",
+&"source": "macro2"
+}, {
+&"amount": 1.3287990912795067,
+&"dest": "cutoff",
+&"source": "env2",
+&"via": "macro2"
+}, {
+&"amount": 5.315196365118027,
+&"dest": "fx1.mid_db",
+&"source": "macro2"
+}, {
+&"amount": -3.543464243412018,
+&"dest": "fx1.high_db",
+&"source": "macro2"
+}, {
+&"amount": 0.48926298724486567,
+&"dest": "fx1.mid_hz",
+&"source": "macro2"
+}])
+mode = "mono"
+glide_s = 0.02205295089304499
+velocity_sens = 0.7
+gain_db = -13.80497769280596
+effects = Array[Dictionary]([{
+&"high_db": 6.297151573002338,
+&"high_hz": 3620.5177307128906,
+&"low_db": 0.5405627824366093,
+&"low_hz": 156.00625313818455,
+&"mid_db": 1.3631763756275177,
+&"mid_hz": 329.1325971484184,
+&"mid_q": 0.8,
+&"type": "eq"
+}, {
+&"attack_s": 0.01120125062763691,
+&"makeup_db": 0.30031265690922737,
+&"ratio": 1.1801875941455364,
+&"threshold_db": -20.0,
+&"type": "compressor"
+}, {
+&"asymmetry": 0.0,
+&"drive_db": 2.480500251054764,
+&"mix": 0.1740250125527382,
+&"output_db": -0.2912938877192394,
+&"tone_hz": 8000.0,
+&"type": "saturate"
+}, {
+&"bump_db": 0.0,
+&"drive_db": 1.1589396,
+&"flutter": 0.0,
+&"hf_hz": 18000.0,
+&"hyst": 0.043460235,
+&"mix": 1.0,
+&"output_db": 0.362168624997139,
+&"type": "tape",
+&"wow": 0.0
+}, {
+&"delay_ms": 10.0,
+&"depth_ms": 3.0,
+&"mix": 0.2758964538574219,
+&"rate_hz": 1.2,
+&"type": "chorus",
+&"voices": 3
+}, {
+&"dry": 0.9271934074759484,
+&"fast_depth": 0.2208018835783005,
+&"fast_hz": 6.0,
+&"slow_depth": 0.4624056507349015,
+&"slow_hz": 0.5624056507349015,
+&"type": "ensemble",
+&"wet": 0.15601412683725357,
+&"width": 1.0
+}, {
+&"echo_ms": 110.0,
+&"feedback": 0.4138446807861328,
+&"mix": 0.2069223403930664,
+&"shift_hz": 4.0,
+&"stereo": 1.0,
+&"type": "freqshift"
+}, {
+&"cutoff_hz": 20.0,
+&"mode": "highpass",
+&"q": 0.707,
+&"slope_db": 12,
+&"type": "filter"
+}, {
+&"damp_hz": 1800.0,
+&"feedback": 0.8,
+&"mix": 0.7,
+&"time_sync": "1/8.",
+&"type": "delay"
+}, {
+&"chirp": 0.6,
+&"decay_s": 1.9335601,
+&"length_ms": 35.0,
+&"mix": 0.130068039894104,
+&"tone_hz": 4500.0,
+&"type": "spring",
+&"width": 1.0
+}, {
+&"damp": 0.5623544961214065,
+&"mix": 0.803898856639862,
+&"room": 0.98,
+&"type": "reverb",
+&"width": 1.0
+}, {
+&"bigness": 1.0,
+&"brightness": 0.4,
+&"detune": 0.5,
+&"dry_wet": 0.05208358900804955,
+&"name": "galactic",
+&"replace": 0.5,
+&"type": "airwindows"
+}, {
+&"ceiling_db": -1.0,
+&"release_s": 0.08,
+&"type": "limiter"
+}])
+metadata/flavor = {
+&"fingerprint": "e352544e5d50ad13e6d1c413bc2e159b",
+&"level_gain_db": 0.0,
+&"macros": [{
+&"from": 0.68974113,
+&"knob": "murky_sparkly",
+&"name": "Sparkly",
+&"to": 1.0
+}, {
+&"from": -0.11413394,
+&"knob": "woody_glassy",
+&"name": "Woody",
+&"to": -1.0
+}],
+&"settings": {
+&"body": "bell",
+"bounce": false,
+"clean_filthy": 0.0,
+"dry_drenched": 0.69883597,
+"haunted": 0.0,
+"hum_sing": -0.038873713,
+"lean_beefy": 0.06006253,
+"lofi": false,
+"minor": false,
+"murky_sparkly": 0.68974113,
+"note_chord": 0.06760580658912659,
+"pluck_bloom": -0.62700224,
+"polite_farty": 0.0,
+"pump": false,
+"shut_quack": -0.09409822,
+"silky_gritty": 0.072433725,
+"smooth_grainy": 0.09706405,
+"soft_struck": -0.07536593,
+"solo_crowd": 0.11936011,
+"steady_wonky": 0.11450002908706665,
+"stiff_slinky": 0.06539863169193268,
+"still_swirl": 0.10400941789150238,
+"wide": false,
+"woody_glassy": -0.11413394
+},
+&"version": 2
+}
+metadata/ak_library = {
+&"source": "flavor"
+}
+metadata/ak_macro_names = PackedStringArray("Sparkly", "Woody", "", "")

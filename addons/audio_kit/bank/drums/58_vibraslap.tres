@@ -1,41 +1,153 @@
-[gd_resource type="Resource" script_class="AKRecipe" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="AKRecipe" format=3]
 
-[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_2lrye"]
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_stj5p"]
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="2_734u3"]
+
+[sub_resource type="Resource" id="Resource_166q1"]
+script = ExtResource("1_stj5p")
+category = "drum"
+oscillators = Array[Dictionary]([{
+&"drift": 0.0,
+&"excite_from": 2,
+&"level": 60.0,
+&"modes": [{
+&"decay_s": 0.09,
+&"level": 1.0,
+&"ratio": 1.0
+}, {
+&"decay_s": 0.012,
+&"level": 1.122,
+&"ratio": 2.95
+}, {
+&"decay_s": 0.014,
+&"level": 1.2589000000000001,
+&"ratio": 3.08
+}, {
+&"decay_s": 0.01,
+&"level": 1.0,
+&"ratio": 3.25
+}, {
+&"decay_s": 0.012,
+&"level": 2.2387,
+&"ratio": 5.2
+}, {
+&"decay_s": 0.013,
+&"level": 2.5119000000000002,
+&"ratio": 5.38
+}, {
+&"decay_s": 0.01,
+&"level": 1.9953,
+&"ratio": 5.55
+}, {
+&"decay_s": 0.008,
+&"level": 2.5119000000000002,
+&"ratio": 7.7
+}, {
+&"decay_s": 0.009,
+&"level": 2.5119000000000002,
+&"ratio": 8.2
+}, {
+&"decay_s": 0.008,
+&"level": 2.5119000000000002,
+&"ratio": 9.1
+}],
+&"normalize": false,
+&"shape": "modal"
+}, {
+&"density": 105.0,
+&"drift": 0.0,
+&"envelope": "perc",
+&"grain_ms": 2.5,
+&"jitter": 0.45,
+&"level": 0.12,
+&"level_env": 4,
+&"shape": "grains",
+&"source": "noise"
+}])
+filter = {
+&"cutoff_hz": 500.0,
+&"q": 0.6,
+&"type": "highpass"
+}
+amp_env = {
+&"attack_s": 0.0,
+&"curve": "exp",
+&"decay_s": 6.0,
+&"release_s": 0.1,
+&"sustain": 1.0
+}
+envelopes = Array[Dictionary]([{
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.004
+}, {
+&"level": 0.75,
+&"time_s": 0.06
+}, {
+&"level": 0.7,
+&"time_s": 0.9
+}, {
+&"level": 0.5,
+&"time_s": 0.3
+}, {
+&"level": 0.0,
+&"time_s": 0.06
+}],
+&"start": 0.0,
+&"sustain": -1
+}])
+lfo1 = {
+&"interp": "linear",
+&"points": [1.0, 0.5, 0.1, -0.3, 0.2, -0.4, -0.5, -0.2],
+&"rate_hz": 27.0,
+&"shape": "custom"
+}
+mods = Array[Dictionary]([{
+&"amount": 25.0,
+&"dest": "osc1.level",
+&"source": "lfo1"
+}])
+polyphony = 4
+velocity_sens = 1.0
+gain_db = -19.4
 
 [resource]
-resource_name = "gm_drum_vibraslap"
-script = ExtResource("1_2lrye")
-voice = &"ratchet"
+resource_name = "gak_gm_drum_vibraslap"
+script = ExtResource("2_734u3")
+voice = &"patch"
 params = {
-&"click_decay_s": 0.012,
-&"click_hz": 2600.0,
-&"end_rate_hz": 24.0,
-&"fade": 0.95,
-&"jitter": 0.15,
-&"length_s": 0.9,
-&"q": 9.0,
-&"start_rate_hz": 32.0
+&"freq_hz": 940.0,
+&"gate_s": 1.75,
+&"length_s": 1.8,
+&"patch": SubResource("Resource_166q1"),
+&"stereo": true
 }
-layers = Array[Dictionary]([{
-&"gain_db": -4.0,
-&"params": {
-&"body": 0.4,
-&"body_hz": 220.0,
-&"decay_s": 0.01,
-&"freq_hz": 900.0,
-&"mode": &"band",
-&"q": 2.0
-},
-&"voice": &"click"
-}])
 fx = Array[Dictionary]([{
-&"cutoff_hz": 600.0,
-&"type": &"highpass"
+&"damp": 0.4,
+&"mix": 0.04,
+&"quality": &"small",
+&"room": 0.42,
+&"type": &"room"
+}, {
+&"drive_db": 1.0,
+&"mix": 1.0,
+&"tone_hz": 16000.0,
+&"type": &"saturate"
+}, {
+&"db": 0.9,
+&"type": &"gain"
+}, {
+&"ceiling_db": -1.0,
+&"release_s": 0.01,
+&"type": &"limit"
 }, {
 &"type": &"dcblock"
-}, {
-&"peak_db": -3.0,
-&"type": &"normalize"
 }])
-gain_db = -12.0
+bind = {
+&"intensity": {
+&"velocity": [0.0, 1.0, 8]
+}
+}
+round_robin = 3
+gain_db = -17.0
 pan = 0.25

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "ak_fx.h"
+#include "flush.h"
 
 #include <godot_cpp/classes/audio_server.hpp>
 #include <godot_cpp/core/class_db.hpp>
@@ -277,6 +278,7 @@ Ref<AudioEffectInstance> AKBusEffect::_instantiate() {
 }
 
 Array AKBusEffect::process_offline(const PackedFloat32Array &l, const PackedFloat32Array &r, int sr) {
+	const ak::FlushDenormals flush;
 	Ref<AKBusEffectInstance> inst;
 	inst.instantiate();
 	inst->set_effect(Ref<AKBusEffect>(this), sr);
@@ -306,6 +308,7 @@ Array AKBusEffect::process_offline(const PackedFloat32Array &l, const PackedFloa
 // ------------------------------------------------------------------ instance
 
 void AKBusEffectInstance::_process(const void *p_src_buffer, AudioFrame *p_dst_buffer, int32_t p_frame_count) {
+	const ak::FlushDenormals flush;
 	const AudioFrame *src = (const AudioFrame *)p_src_buffer;
 	if (effect.is_valid() && effect->get_version() != seen) {
 		// New settings: rebuild (a delay or phaser restarts clean).

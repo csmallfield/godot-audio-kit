@@ -29,6 +29,11 @@ const MAX_STACK := 16
 const MAX_SLOT := 64
 ## Grains per voice (the native SynthVoice::MAX_GRAINS).
 const MAX_GRAINS := 32
+## Middle C, where a cluster's frequencies are given.
+const C4_HZ := 261.6255653005986
+const CLF := AKPatch.CLUSTER_F
+## A blurred cluster mode takes a new wander every this many control steps (the modes in turn).
+const BLUR_STEPS := 8
 ## The highest phase increment an oscillator plays (cycles per sample, just under Nyquist):
 ## a pitch pushed past it holds there instead of folding back down as aliasing.
 const MAX_INC := 0.49
@@ -47,6 +52,8 @@ const N_SRC := 26
 const N_LFO := 8
 ## The comb's buffer, in samples (AKPatch.COMB_MAX).
 const COMB_MAX := 4096
+## The comb's stiffness: this many first-order allpasses in the loop (ak COMB_STIFF_N).
+const COMB_STIFF_N := 4
 ## Middle C in Hz: where comb damping tracking is neutral.
 const MIDDLE_C_HZ := 261.6255653005986
 ## Envelopes: amp_env, env2, env3, then AKPatch.envelopes.
@@ -125,7 +132,7 @@ const DX7_EXP_SCALE: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 14, 16, 19,
 enum { D_PITCH, D_CUTOFF, D_Q, D_AMP, D_PAN, D_OPITCH, D_OLEVEL, D_OFM, D_OWIDTH, D_OPOS, D_LFO1R, D_LFO2R, D_LFO3R, D_LFO4R,
 	D_LFO5R, D_LFO6R, D_LFO7R, D_LFO8R, D_COMBFB, D_COMBP, D_CUT2, D_Q2, D_E1T, D_E2T, D_E3T, D_E4T, D_E5T, D_E6T, D_E7T, D_E8T,
 	D_FB, D_E1A, D_E1D = D_E1A + 8, D_E1R = D_E1D + 8, D_CDAMP = D_E1R + 8, D_VOW, D_VOW2, D_FX }
-enum { SH_SINE, SH_TRI, SH_SAW, SH_SQUARE, SH_PULSE, SH_NOISE, SH_MORPH, SH_TABLE, SH_PD, SH_SAMPLE, SH_PARTIALS, SH_MODAL, SH_GRAINS }  # modal compiles to partials
+enum { SH_SINE, SH_TRI, SH_SAW, SH_SQUARE, SH_PULSE, SH_NOISE, SH_MORPH, SH_TABLE, SH_PD, SH_SAMPLE, SH_PARTIALS, SH_MODAL, SH_GRAINS, SH_CLUSTER }  # modal compiles to partials
 ## 2^(32/12): the CZ chip's noise pitch jump.
 const PD_NOISE_UP := 6.3496042078727978
 enum { F_OFF, F_LOW, F_HIGH, F_BAND, F_NOTCH, F_LADDER, F_MIX, F_LSHELF, F_HSHELF, F_BSHELF, F_ALLPASS, F_COMB, F_FORMANT }
@@ -296,6 +303,8 @@ var _comb_damp_hz := 0.0
 var _comb_damp_track := 0.0
 ## The comb reads between samples with an allpass (comb.interp "allpass"), else a straight line.
 var _comb_ap := false
+## The comb's stiffness (comb.stiffness: the inharmonicity B, 0 = off): COMB_STIFF_N allpasses in the loop.
+var _comb_stiff := 0.0
 ## Tempo-synced LFOs: the rate in beats per cycle (0: rate_hz), and the free
 ## clock's cycles at _lfo_base_frame (a tempo change starts a new segment).
 var _lfo_beats := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
@@ -348,6 +357,16 @@ var _samples: Array = []
 var _sample_inc := PackedFloat64Array()
 ## Partials' modes (ratio, level, decay_s each), each one's decay per sample and resonating gain.
 var _modes := PackedFloat64Array()
+## Each blooming mode's rise per sample (0: at full from the strike), one per mode of `_modes`.
+var _mode_r := PackedFloat64Array()
+## Cluster modes (hz at C4, level, decay_s, rise_s, pan), and each one's decay and rise per sample and pan gains.
+var _cl := PackedFloat64Array()
+var _cl_d := PackedFloat64Array()
+var _cl_r := PackedFloat64Array()
+var _cl_l := PackedFloat64Array()
+var _cl_rt := PackedFloat64Array()
+## How far a blurred mode's turn per sample wanders (radians).
+var _cl_b := PackedFloat64Array()
 var _mode_d := PackedFloat64Array()
 var _mode_g := PackedFloat64Array()
 var _kg := 0.0
@@ -500,7 +519,7 @@ func set_patch(c: Dictionary) -> void:
 	_opr.resize(oscs.size())
 	for j in oscs.size():
 		var op := float(oscs[j].get("pan", 0.0))
-		_stereo = _stereo or op != 0.0 or (int(oscs[j].shape) == SH_GRAINS and float(oscs[j].get("gpan", 0.0)) > 0.0)
+		_stereo = _stereo or op != 0.0 or (int(oscs[j].shape) == SH_GRAINS and float(oscs[j].get("gpan", 0.0)) > 0.0) or bool(oscs[j].get("cwide", false))
 		var ang := (op + 1.0) * PI * 0.25
 		_opl[j] = 1.0 if op == 0.0 else cos(ang) * sqrt(2.0)
 		_opr[j] = 1.0 if op == 0.0 else sin(ang) * sqrt(2.0)
@@ -514,11 +533,45 @@ func set_patch(c: Dictionary) -> void:
 		var dk := _modes[3 * k + 2]
 		_mode_d[k] = exp(-1.0 / (dk * sr)) if dk > 0.0 else 1.0
 		_mode_g[k] = 1.0 - _mode_d[k] if dk > 0.0 else 1e-3
+	_mode_r.resize(nm)
+	_mode_r.fill(0.0)
+	for o: Dictionary in oscs:
+		var pr: PackedFloat64Array = o.get("prise", PackedFloat64Array())
+		for k in pr.size():
+			_mode_r[int(o.pbase) + k] = exp(-1.0 / (pr[k] * sr)) if pr[k] > 0.0 else 0.0
+	_cl = c.get("cluster", PackedFloat64Array())
+	var ncl := _cl.size() / CLF
+	_cl_d.resize(ncl)
+	_cl_r.resize(ncl)
+	_cl_l.resize(ncl)
+	_cl_rt.resize(ncl)
+	_cl_b.resize(ncl)
+	for k in ncl:
+		_cl_d[k] = exp(-1.0 / (_cl[CLF * k + 2] * sr))
+		_cl_r[k] = exp(-1.0 / (_cl[CLF * k + 3] * sr)) if _cl[CLF * k + 3] > 0.0 else 0.0
+		# A phase walking D rad^2 / s is a line D / TAU Hz wide; each wander holds BLUR_STEPS control steps.
+		_cl_b[k] = sqrt(TAU * _cl[CLF * k + 5] * 3.0 / (BLUR_STEPS * CONTROL * sr))
+		var cang := (_cl[CLF * k + 4] + 1.0) * PI * 0.25
+		_cl_l[k] = cos(cang) * sqrt(2.0)
+		_cl_rt[k] = sin(cang) * sqrt(2.0)
+	for o: Dictionary in oscs:
+		if float(o.get("crev", 0.0)) > 0.0:   # backwards: growing as fast as it would die
+			for k in range(int(o.cbase), int(o.cbase) + int(o.cn)):
+				_cl_d[k] = 1.0 / _cl_d[k]
+				if _cl_r[k] > 0.0:
+					_cl_r[k] = 1.0 / _cl_r[k]   # and its bloom fades out
+	for v in voices:
+		for j in v.clive.size():
+			v.clive[j] = mini(v.clive[j], int(oscs[j].get("cn", 0)) if j < oscs.size() else 0)
+		if ncl > 0 and v.last_semi.size() > 0:
+			v.last_semi.fill(-1e9)
+			v.cluster_note(c)
 	if nm > 0:
 		# Sounding partials pick up new modes at the next control step.
 		for v in voices:
 			if v.last_semi.size() > 0:
 				v.last_semi.fill(-1e9)
+				v.partials_note(c)
 	_sample_inc.clear()
 	for sm: Dictionary in _samples:
 		_sample_inc.append(float(sm.rate) / (440.0 * pow(2.0, (float(sm.root) - 69.0) / 12.0)))
@@ -585,6 +638,7 @@ func _set_extras(c: Dictionary) -> void:
 	_comb_damp_hz = float(c.get("comb_damp_hz", 0.0))
 	_comb_damp_track = float(c.get("comb_damp_track", 0.0))
 	_comb_ap = bool(c.get("comb_ap", false))
+	_comb_stiff = float(c.get("comb_stiff", 0.0))
 
 
 ## A voice slot's fixed random offset k, -1..1, from the patch seed (the same numbers as the native engine).
@@ -1053,6 +1107,54 @@ static func comb_ap_pick(per: float, n: int) -> int:
 static func comb_ap_coef(per: float, n: int) -> float:
 	var d := maxf(per - float(n), 0.1)
 	return (1.0 - d) / (1.0 + d)
+
+
+## The comb's stiffness (comb.stiffness; ak comb_stiff_pick): COMB_STIFF_N first-order allpasses
+## (a + z^-1) / (1 + a z^-1) in the loop. With a < 0 they delay the lows more than the highs, so the
+## loop's upper partials run sharp, as a stiff string's do, and a pluck's sharp pulse spreads out as
+## the note rings. stiffness is the string's inharmonicity B (partial n at n f0 sqrt(1 + B n^2)): an
+## allpass's delay falls as t0 - c w^2, c = -a (1 - a) / (3 (1 + a)^3), which over a loop of `per`
+## samples gives B = 8 pi^2 N c / per^3, so each note solves for its own a (bisection; a stays within
+## -0.95..0). Returns (a, the allpasses' delay at the note): the caller shortens the line by that delay
+## so the note stays in tune. Where the period is too short to hold them (the top notes), a is eased
+## until the delay leaves at least two samples.
+static func comb_stiff_pick(stiff: float, per: float) -> Vector2:
+	var p := maxf(per, 2.0)
+	var want := stiff * p * p * p / (8.0 * PI * PI * float(COMB_STIFF_N))
+	var lo := -0.95
+	var hi := 0.0
+	if -lo * (1.0 - lo) / (3.0 * pow(1.0 + lo, 3.0)) <= want:
+		hi = lo
+	else:
+		for _i in 30:
+			var m := 0.5 * (lo + hi)
+			if -m * (1.0 - m) / (3.0 * pow(1.0 + m, 3.0)) > want:
+				lo = m
+			else:
+				hi = m
+	var a := hi
+	var w := TAU / p
+	var d := 0.0
+	for _i in 8:
+		d = float(COMB_STIFF_N) * (atan2(sin(w), a + cos(w)) - atan2(a * sin(w), 1.0 + a * cos(w))) / w
+		if d <= per - 2.0 or a > -0.01:
+			break
+		a *= 0.6
+	if d > per - 2.0 or a == 0.0:
+		return Vector2.ZERO
+	return Vector2(a, d)
+
+
+## A value by key: [key, value, ...] joined by straight lines, held flat past the ends.
+static func key_lerp(kl: PackedFloat64Array, key: float) -> float:
+	var n := kl.size() / 2
+	if key <= kl[0] or n == 1:
+		return kl[1]
+	for i in range(1, n):
+		if key < kl[2 * i]:
+			var t := (key - kl[2 * i - 2]) / (kl[2 * i] - kl[2 * i - 2])
+			return kl[2 * i - 1] + (kl[2 * i + 1] - kl[2 * i - 1]) * t
+	return kl[2 * n - 1]
 
 
 static func key_level(kl: PackedFloat64Array, key: float) -> float:
@@ -1951,6 +2053,13 @@ class _Voice:
 	var cae := 0.0
 	var cad := 0.0
 	var cav := PackedFloat64Array([0.0, 0.0])
+	## The comb's stiffness: the allpasses' coefficient for this note (0 = none) and their states
+	## (left then right, COMB_STIFF_N each).
+	var csa := 0.0
+	var cst := PackedFloat64Array()
+	## The period the allpasses were last solved for (they are re-solved when it moves) and their delay.
+	var csp := -1.0
+	var csd := 0.0
 	var age := 0
 	var phase := PackedFloat64Array()
 	var raw := PackedFloat64Array()
@@ -1980,10 +2089,31 @@ class _Voice:
 	var grng := 1
 	# Partials: each mode's phasor, its rotation per sample (with its decay), its level now.
 	var mzr := PackedFloat64Array()
+	# Strikes: each mode's rise state and this hit's level; a cluster's phasors, rotations, levels (at the note,
+	# and now), rise states and this hit's levels; how many of each cluster's modes still ring and its age (samples).
+	var msr := PackedFloat64Array()
+	var mvr := PackedFloat64Array()
+	var kzr := PackedFloat64Array()
+	var kzi := PackedFloat64Array()
+	var kcr := PackedFloat64Array()
+	var kci := PackedFloat64Array()
+	var kc0 := PackedFloat64Array()   # the rotation before the wander
+	var ks0 := PackedFloat64Array()
+	var cgl := PackedFloat64Array()
+	var cgo := PackedFloat64Array()
+	var crs := PackedFloat64Array()
+	var cvr := PackedFloat64Array()
+	var clive := PackedInt64Array()
+	var cage := PackedInt64Array()
+	var srng := 1
+	var _sr := 48000.0
 	var mzi := PackedFloat64Array()
 	var mcr := PackedFloat64Array()
 	var mci := PackedFloat64Array()
 	var mlv := PackedFloat64Array()
+	# Partials set per note (stretch_keys, tilt_keys, tilt_velocity): each mode's ratio and level.
+	var vmr := PackedFloat64Array()
+	var vml := PackedFloat64Array()
 	var last_semi := PackedFloat64Array()
 	var freq := PackedFloat64Array()
 	## Drift: its own random stream, and per oscillator where the wander comes from and goes to,
@@ -2072,7 +2202,15 @@ class _Voice:
 		mcr.resize(AKPatch.MAX_MODES)
 		mci.resize(AKPatch.MAX_MODES)
 		mlv.resize(AKPatch.MAX_MODES)
+		vmr.resize(AKPatch.MAX_MODES)
+		vml.resize(AKPatch.MAX_MODES)
 		last_semi.resize(MAX_OSC)
+		clive.resize(MAX_OSC)
+		cage.resize(MAX_OSC)
+		msr.resize(AKPatch.MAX_MODES)
+		msr.fill(1.0)
+		mvr.resize(AKPatch.MAX_MODES)
+		mvr.fill(1.0)
 		dfrom.resize(MAX_OSC)
 		dto.resize(MAX_OSC)
 		dph.resize(MAX_OSC)
@@ -2089,6 +2227,65 @@ class _Voice:
 		o_dxnote.resize(MAX_OSC)
 		o_dxbase.resize(MAX_OSC)
 		o_inc.resize(MAX_OSC)
+
+	## The strike's own random stream (each hit's spot on the surface, a cluster's phases), so other noise
+	## keeps its sequence.
+	func strike_rand() -> float:
+		var r := srng
+		r ^= (r << 13) & 0xFFFFFFFF
+		r ^= r >> 17
+		r ^= (r << 5) & 0xFFFFFFFF
+		srng = r
+		return float(r) / 4294967295.0
+
+	## The pitch an oscillator starts a note at, before any modulation.
+	func _note_hz(o: Dictionary) -> float:
+		if float(o.get("fixed_hz", 0.0)) > 0.0:
+			return float(o.fixed_hz)
+		return 440.0 * pow(2.0, (target + float(o.semis) - 69.0) / 12.0) * float(o.get("ratio", 1.0))
+
+	## How much of a mode at `hz` a beater in contact for `t` seconds excites.
+	static func _contact(hz: float, t: float) -> float:
+		var x := hz * t / 0.6
+		return 1.0 / (1.0 + x * x)
+
+	## A cluster's modes at this note: their levels by velocity, contact and this hit's spot. Runs at a note,
+	## a mono retrigger and a patch edit.
+	func cluster_note(c: Dictionary) -> void:
+		var cl: PackedFloat64Array = c.get("cluster", PackedFloat64Array())
+		if cl.is_empty():
+			return
+		_cluster_size(cl.size() / CLF)
+		for o: Dictionary in c.osc:
+			var cb := int(o.get("cbase", 0))
+			var cn := int(o.get("cn", 0))
+			if cn == 0:
+				continue
+			var tv := float(o.ctv) * (1.0 - vel) / 6.020599913279624
+			var sc := pow(_note_hz(o) / AKSynthCore.C4_HZ, float(o.ctrack))
+			var ct := float(o.pcontact) * pow(2.0, float(o.pcvel) * (1.0 - vel))
+			for k in range(cb, cb + cn):
+				var f := cl[CLF * k]
+				var g := cl[CLF * k + 1] * cvr[k]
+				if tv > 0.0:
+					g *= pow(f / float(o.clo), -tv)
+				if ct > 0.0:
+					g *= _contact(f * sc, ct)
+				cgl[k] = g
+
+	func _cluster_size(n: int) -> void:
+		if kzr.size() >= n:
+			return
+		kzr.resize(n)
+		kzi.resize(n)
+		kcr.resize(n)
+		kci.resize(n)
+		kc0.resize(n)
+		ks0.resize(n)
+		cgl.resize(n)
+		cgo.resize(n)
+		crs.resize(n)
+		cvr.resize(n)
 
 	## 32-bit xorshift, the same sequence as the native engine.
 	func white01() -> float:
@@ -2286,6 +2483,10 @@ class _Voice:
 			if grng == 0:
 				grng = 0x9E3779B9
 			g_own.fill(-1)
+		srng = rng ^ 0x5BD1E995
+		_sr = core.sr
+		if srng == 0:
+			srng = 0x9E3779B9
 		phase.fill(0.0)
 		raw.fill(0.0)
 		sync_c.fill(0.0)
@@ -2294,7 +2495,7 @@ class _Voice:
 		sample_start(c)
 		var u := int(c.unison)
 		for j in (c.osc as Array).size():
-			if u > 1 or core._slot_n[j] > 1:
+			if u > 1 or core._slot_n[j] > 1 or bool(c.osc[j].get("free_run", false)):
 				for k in core._slot_n[j]:
 					phase[j * MAX_SLOT + k] = white01()
 		_start_phases(core)
@@ -2385,6 +2586,9 @@ class _Voice:
 			cds.fill(0.0)
 			can = 0
 			cav.fill(0.0)
+			cst.resize(2 * COMB_STIFF_N)
+			cst.fill(0.0)
+			csp = -1.0
 
 	## This voice's slot numbers, and its ADSR numbers scaled by the slot's time factor.
 	func _start_slot(core: AKSynthCore) -> void:
@@ -2406,20 +2610,81 @@ class _Voice:
 	## Sample layers start again from their start (a note, or a mono retrigger).
 	func sample_start(c: Dictionary) -> void:
 		if (c.get("samples", []) as Array).is_empty() and (c.get("modes", PackedFloat64Array()) as PackedFloat64Array).is_empty() \
-				and not bool(c.get("has_grains", false)):
+				and not bool(c.get("has_grains", false)) and not c.has("cluster"):
 			return
 		var oscs: Array = c.osc
 		for j in oscs.size():
 			var o: Dictionary = oscs[j]
 			spos[j] = float(o.get("s_start", 0.0))
-			g_next[j] = 0.0   # a grain cloud starts with a grain
+			g_next[j] = float(o.get("gdelay", 0.0)) * _sr   # a grain cloud starts with a grain
 			# Partials start at phase 0, full level; a modal bank is struck (or, resonating
 			# another oscillator, starts still).
 			var z0 := 0.0 if int(o.get("excite", -1)) >= 0 else 1.0
 			var pb := int(o.get("pbase", 0))
+			var pph: PackedFloat64Array = o.get("pph", PackedFloat64Array())
 			for k in range(pb, pb + int(o.get("pn", 0))):
-				mzr[k] = z0
-				mzi[k] = 0.0
+				if pph.size() > k - pb:
+					mzr[k] = z0 * cos(pph[k - pb])
+					mzi[k] = z0 * sin(pph[k - pb])
+				else:
+					mzr[k] = z0
+					mzi[k] = 0.0
+				msr[k] = 1.0
+				mvr[k] = 1.0
+			if bool(o.get("strike", false)) and float(o.pvary) > 0.0:
+				for k in range(pb, pb + int(o.pn)):
+					mvr[k] = pow(10.0, float(o.pvary) * (2.0 * strike_rand() - 1.0) / 20.0)
+			# A cluster's modes start anywhere in their cycles: together they are a burst of noise, new every hit.
+			var cb := int(o.get("cbase", 0))
+			var cn := int(o.get("cn", 0))
+			_cluster_size(cb + cn)
+			for k in range(cb, cb + cn):
+				var a := TAU * strike_rand()
+				var z := exp(-float(o.crev) / float(c.cluster[CLF * k + 2]))
+				kzr[k] = z * cos(a)
+				kzi[k] = z * sin(a)
+				crs[k] = exp(-float(o.crev) / float(c.cluster[CLF * k + 3])) if float(o.crev) > 0.0 and float(c.cluster[CLF * k + 3]) > 0.0 else 1.0
+				cvr[k] = pow(10.0, float(o.pvary) * (2.0 * strike_rand() - 1.0) / 20.0)
+			clive[j] = cn
+			cage[j] = 0
+		partials_note(c)
+		cluster_note(c)
+
+	## Partials set per note: each mode's ratio stretched by B at this key (r sqrt(1 + B r^2)) and
+	## its level tilted by the slope at this key and velocity (r^(slope / 6.02): dB per octave,
+	## the fundamental unchanged). Runs at a note and a mono retrigger.
+	func partials_note(c: Dictionary) -> void:
+		var modes: PackedFloat64Array = c.get("modes", PackedFloat64Array())
+		if modes.is_empty():
+			return
+		var oscs: Array = c.osc
+		for j in oscs.size():
+			var o: Dictionary = oscs[j]
+			if not bool(o.get("pnote", false)):
+				continue
+			var pstr: PackedFloat64Array = o.get("pstr", PackedFloat64Array())
+			var ptilt: PackedFloat64Array = o.get("ptilt", PackedFloat64Array())
+			var B := AKSynthCore.key_lerp(pstr, target) if pstr.size() >= 2 else 0.0
+			var ptvk: PackedFloat64Array = o.get("ptvk", PackedFloat64Array())
+			var tv := AKSynthCore.key_lerp(ptvk, target) if ptvk.size() >= 2 else float(o.get("ptv", 0.0))
+			var tilt := (AKSynthCore.key_lerp(ptilt, target) if ptilt.size() >= 2 else 0.0) - tv * (1.0 - vel)
+			var pstk: PackedFloat64Array = o.get("pstk", PackedFloat64Array())
+			var beta := AKSynthCore.key_lerp(pstk, target) if pstk.size() >= 2 else 0.0
+			var pb := int(o.get("pbase", 0))
+			for k in range(pb, pb + int(o.get("pn", 0))):
+				var r := modes[3 * k]
+				vmr[k] = r * sqrt(1.0 + B * r * r)
+				vml[k] = modes[3 * k + 1] * (pow(maxf(r, 1e-3), tilt / 6.020599913279624) if tilt != 0.0 else 1.0)
+				if beta > 0.0 and r * beta > 0.5:
+					# Struck at beta of the string's length: partials with a node there are hardly excited.
+					# Only the notches: below the first antinode the slope (measured) already holds the rise.
+					vml[k] *= maxf(absf(sin(PI * r * beta)), 0.03)
+			if bool(o.get("strike", false)):
+				var nhz := _note_hz(o)
+				var ct := float(o.pcontact) * pow(2.0, float(o.pcvel) * (1.0 - vel))
+				for k in range(pb, pb + int(o.get("pn", 0))):
+					vml[k] *= mvr[k] * (_contact(nhz * vmr[k], ct) if ct > 0.0 else 1.0)
+			last_semi[j] = -1e9
 
 	## A sample layer's sound at frame position p (ak's sample_at): 4-point Catmull-Rom,
 	## silent outside the sound, the loop's start following its end.
@@ -2615,6 +2880,10 @@ class _Voice:
 			pend[k] = 0
 			if pk == 1:
 				_note_scales(e, k, target, vel)
+				# A retrigger (or a key-up envelope's start) begins no lower than the envelope's
+				# `start`, as a note does: a pluck's burst (start 1, falling to 0) fires again on
+				# each mono or legato note; an envelope starting at 0 still rises from where it is.
+				level[k] = maxf(level[k], float(e.start) * lsc[k])
 				_stage_enter(core, e, k, 0)
 			else:
 				var sus := int(e.sustain)
@@ -2939,6 +3208,9 @@ class _Voice:
 		if core._fb_on:
 			o_fb = clampf(core._fb + m_fb, -1.0, 1.0)
 		var semi := cur + core.bend * float(c.bend_range) + m_pitch
+		var tkv: PackedFloat64Array = c.get("tune_kv", PackedFloat64Array())
+		if tkv.size() >= 2:
+			semi += AKSynthCore.key_lerp(tkv, cur) / 100.0
 		if slot >= 0:
 			semi += s_pitch
 			m_cut += s_cut
@@ -2956,6 +3228,13 @@ class _Voice:
 				cda = 1.0 - exp(-TAU * minf(dfc, 0.49 * core.sr) / core.sr)
 			else:
 				cda = 0.0
+			if core._comb_stiff > 0.0:
+				if cper != csp:
+					var sd := AKSynthCore.comb_stiff_pick(core._comb_stiff, cper)
+					csp = cper
+					csa = sd.x
+					csd = sd.y
+				cper -= csd
 			if core._comb_ap:
 				var n2 := AKSynthCore.comb_ap_pick(cper, can)
 				var et := AKSynthCore.comb_ap_coef(cper, n2)
@@ -2992,12 +3271,37 @@ class _Voice:
 				else:
 					freq[j] = 440.0 * pow(2.0, (s - 69.0) / 12.0)
 				var pb := int(o.get("pbase", 0))
+				var pnote := bool(o.get("pnote", false))
 				for k in range(pb, pb + int(o.get("pn", 0))):
 					# Each mode turns by its share of the pitch, shrinking by its decay; silent at Nyquist.
-					var w := TAU * freq[j] * core._modes[3 * k] / core.sr
+					var w := TAU * freq[j] * (vmr[k] if pnote else core._modes[3 * k]) / core.sr
 					mcr[k] = core._mode_d[k] * cos(w)
 					mci[k] = core._mode_d[k] * sin(w)
-					mlv[k] = core._modes[3 * k + 1] if w < 0.98 * PI else 0.0
+					mlv[k] = (vml[k] if pnote else core._modes[3 * k + 1]) if w < 0.98 * PI else 0.0
+				if clive[j] > 0:
+					var sc := pow(freq[j] / AKSynthCore.C4_HZ, float(o.ctrack))
+					for k in range(int(o.cbase), int(o.cbase) + clive[j]):
+						var w := TAU * core._cl[CLF * k] * sc / core.sr
+						kcr[k] = core._cl_d[k] * cos(w)
+						kci[k] = core._cl_d[k] * sin(w)
+						kc0[k] = kcr[k]
+						ks0[k] = kci[k]
+						cgo[k] = cgl[k] if w < 0.98 * PI else 0.0
+			if clive[j] > 0:
+				# The longest-ringing come first: past 120 dB down, the last ones drop out.
+				if float(o.crev) > 0.0:
+					if float(cage[j]) >= float(o.crev) * core.sr:
+						clive[j] = 0
+				while clive[j] > 0 and float(o.crev) == 0.0 and float(cage[j]) > 13.8 * core._cl[CLF * (int(o.cbase) + clive[j] - 1) + 2] * core.sr:
+					clive[j] -= 1
+				if bool(o.get("cblur", false)):
+					for k in range(int(o.cbase) + (cage[j] / CONTROL) % BLUR_STEPS, int(o.cbase) + clive[j], BLUR_STEPS):
+						# A slightly faster or slower turn: the phase stays joined up, the length (1 - d^2 / 2) too.
+						var d := core._cl_b[k] * (2.0 * strike_rand() - 1.0)
+						var h := 1.0 - 0.5 * d * d
+						kcr[k] = kc0[k] * h - ks0[k] * d
+						kci[k] = ks0[k] * h + kc0[k] * d
+				cage[j] += CONTROL
 			var pb2 := int(o.get("pbase", 0))
 			for k in range(pb2, pb2 + int(o.get("pn", 0))):
 				if absf(mzr[k]) + absf(mzi[k]) < 1e-20:
@@ -3193,10 +3497,16 @@ class _Voice:
 				var ex := int(o.get("excite", -1))
 				var xin := raw[ex * MAX_SLOT] if ex >= 0 else 0.0
 				var pb := int(o.get("pbase", 0))
+				var bloom := o.has("prise")
 				for k in range(pb, pb + int(o.get("pn", 0))):
 					var zr := mzr[k]
 					var zi := mzi[k]
-					acc += mlv[k] * zi
+					if bloom:
+						# A mode the strike reaches late: 1 - e^(-t / rise).
+						acc += mlv[k] * zi * (1.0 - msr[k] if core._mode_r[k] > 0.0 else 1.0)
+						msr[k] *= core._mode_r[k]
+					else:
+						acc += mlv[k] * zi
 					mzr[k] = mcr[k] * zr - mci[k] * zi + core._mode_g[k] * xin
 					mzi[k] = mci[k] * zr + mcr[k] * zi
 				var ple := int(o.get("level_env", -1))
@@ -3205,6 +3515,26 @@ class _Voice:
 				for k in n:
 					raw[sb + k] = acc
 				acc_r = acc
+			elif shape == SH_CLUSTER:
+				var cb := int(o.cbase)
+				var wide := bool(o.get("cwide", false)) and core._stereo
+				for k in range(cb, cb + clive[j]):
+					var zr := kzr[k]
+					var zi := kzi[k]
+					var x := cgo[k] * zi
+					if core._cl_r[k] > 0.0:
+						x *= 1.0 - crs[k]
+						crs[k] *= core._cl_r[k]
+					acc += x * core._cl_l[k] if wide else x
+					acc_r += x * core._cl_rt[k] if wide else x
+					kzr[k] = kcr[k] * zr - kci[k] * zi
+					kzi[k] = kci[k] * zr + kcr[k] * zi
+				var cle := int(o.get("level_env", -1))
+				if cle >= 0:
+					acc *= level[cle]
+					acc_r *= level[cle]
+				for k in n:
+					raw[sb + k] = acc
 			elif shape == SH_GRAINS:
 				var gr := _grains_tick(core, o, j)
 				acc = gr.x
@@ -3607,6 +3937,8 @@ class _Voice:
 			if cda > 0.0:
 				cds[ch] += cda * (v - cds[ch])
 				v = cds[ch]
+			if csa != 0.0:
+				v = _comb_stiff_tick(v, ch)
 			var yy := x + core_fb * v
 			comb[base + cw] = yy
 			return yy
@@ -3622,9 +3954,20 @@ class _Voice:
 			var ch := 0 if base == 0 else 1
 			cds[ch] += cda * (dl - cds[ch])
 			dl = cds[ch]
+		if csa != 0.0:
+			dl = _comb_stiff_tick(dl, 0 if base == 0 else 1)
 		var y := x + core_fb * dl
 		comb[base + cw] = y
 		return y
+
+	## The comb's stiffness allpasses on one channel's loop signal (transposed direct form II).
+	func _comb_stiff_tick(v: float, ch: int) -> float:
+		var b := ch * COMB_STIFF_N
+		for k in COMB_STIFF_N:
+			var y := csa * v + cst[b + k]
+			cst[b + k] = v - csa * y
+			v = y
+		return v
 
 	## The four-pole ladder (zero-delay feedback, solved per sample), states
 	## lad[s0 .. s0 + 3], with tanh saturation at its input. The output is the fourth pole, or (poles,

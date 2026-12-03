@@ -1,0 +1,155 @@
+[gd_resource type="Resource" script_class="AKPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_5dw7u"]
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="2_8paed"]
+
+[sub_resource type="Resource" id="Resource_gug3f"]
+script = ExtResource("1_5dw7u")
+voice = &"click"
+params = {
+&"body": 0.6,
+&"body_hz": 290.0,
+&"decay_s": 0.006,
+&"freq_hz": 1900.0,
+&"mode": "band",
+&"q": 1.0
+}
+
+[resource]
+resource_name = "gak_gm_108_kalimba"
+script = ExtResource("2_8paed")
+category = "bell"
+oscillators = Array[Dictionary]([{
+&"drift": 0.0,
+&"level": 0.7,
+&"normalize": false,
+&"partials": [{
+&"decay_s": 0.16,
+&"level": 1.0,
+&"ratio": 1.0
+}, {
+&"decay_s": 0.62,
+&"level": 0.4,
+&"ratio": 1.0
+}, {
+&"decay_s": 0.2,
+&"level": 0.07,
+&"ratio": 2.0
+}],
+&"shape": "partials"
+}, {
+&"drift": 0.0,
+&"level": 0.65,
+&"normalize": false,
+&"partials": [{
+&"decay_s": 0.03,
+&"level": 0.4,
+&"ratio": 6.27
+}, {
+&"decay_s": 0.045,
+&"level": 0.2,
+&"ratio": 6.7
+}, {
+&"decay_s": 0.02,
+&"level": 0.15,
+&"ratio": 10.4
+}, {
+&"decay_s": 0.012,
+&"level": 0.1,
+&"ratio": 17.5
+}],
+&"phase_spread": 1.0,
+&"shape": "partials",
+&"velocity_sens": 0.8
+}, {
+&"drift": 0.0,
+&"fixed_hz": 246.0,
+&"level": 0.018,
+&"normalize": false,
+&"partials": [{
+&"decay_s": 0.35,
+&"level": 1.0,
+&"ratio": 1.0
+}, {
+&"decay_s": 0.45,
+&"level": 0.8,
+&"ratio": 1.27
+}, {
+&"decay_s": 0.4,
+&"level": 0.7,
+&"ratio": 1.51
+}, {
+&"decay_s": 0.4,
+&"level": 0.6,
+&"ratio": 2.03
+}, {
+&"decay_s": 0.3,
+&"level": 0.35,
+&"ratio": 2.57
+}],
+&"phase_spread": 1.0,
+&"shape": "partials"
+}, {
+&"drift": 0.0,
+&"filter": "none",
+&"level": 0.14,
+&"sample": SubResource("Resource_gug3f"),
+&"shape": "sample",
+&"track": 0.15,
+&"velocity_sens": 0.8
+}])
+filter = {
+&"cutoff_hz": 7000.0,
+&"q": 0.6,
+&"type": "lowpass"
+}
+amp_env = {
+&"attack_s": 0.0015,
+&"curve": "exp",
+&"decay_s": 8.0,
+&"release_s": 0.25,
+&"sustain": 1.0
+}
+lfo2 = {
+&"rate_hz": 5.0,
+&"shape": "sine"
+}
+slop = {
+&"level_db": 0.8,
+&"pitch_cents": 4.0
+}
+mods = Array[Dictionary]([{
+&"amount": 0.8,
+&"dest": "cutoff",
+&"source": "velocity"
+}, {
+&"amount": 0.08,
+&"dest": "osc2.level",
+&"source": "random"
+}, {
+&"amount": 0.03,
+&"dest": "osc4.level",
+&"source": "random"
+}, {
+&"amount": 0.5,
+&"dest": "amp",
+&"source": "lfo2",
+&"via": "mod_wheel"
+}])
+polyphony = 16
+velocity_sens = 0.7
+key_levels = [[36, 3.3], [44, 1.7], [52, 0.7], [60, 0.0], [68, -1.1], [76, -0.9], [84, -1.6], [92, -3.5]]
+gain_db = -9.399999999999999
+seed = 108
+effects = Array[Dictionary]([{
+&"low_db": -2.0,
+&"low_hz": 160.0,
+&"type": "eq"
+}, {
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.14,
+&"predelay_ms": 15.0,
+&"room": 0.5,
+&"type": "reverb"
+}])

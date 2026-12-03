@@ -29,8 +29,9 @@ signal edited(path: String)
 const OSC_DEFAULTS := {shape = "sine", level = 1.0, semitones = 0.0, cents = 0.0, width = 0.5, position = 0.0, pan = 0.0, filtered = true,
 	table = "basic", fm_from = 0, fm_index = 0.0, sync_to = 0, ring_from = 0,
 	source = "sine", envelope = "hann", density = 20.0, grain_ms = 50.0, jitter = 0.0, spray = 0.0, pan_spread = 0.0, position_jitter = 0.0,
-	stack = 1, stack_cents = 0.0, fm_mode = "phase", color = "white", phase = 0.0, drift = 1.0, track = 1.0, start_s = 0.0,
-	stretch = 0.0, hardness = 1.0, rolloff = 1.0, normalize = true, excite_from = 0}
+	stack = 1, stack_cents = 0.0, fm_mode = "phase", color = "white", phase = 0.0, free = false, drift = 1.0, track = 1.0, start_s = 0.0,
+	stretch = 0.0, hardness = 1.0, rolloff = 1.0, normalize = true, excite_from = 0,
+	rise_s = 0.0, contact_ms = 0.0, contact_velocity = 1.0, vary_db = 0.0, bands = "cymbal", count = 200, spacing = 0.5, reverse_s = 0.0, blur = 0.0, delay_s = 0.0, spread_db = 0.0, group_hz = 90.0, decay_spread = 0.0}
 const FILTER_DEFAULTS := {type = "lowpass", cutoff_hz = 18000.0, q = 0.707, slope_db = 12.0, resonance = 0.3, drive = 1.0}
 const ENV_DEFAULTS := {attack_s = 0.0, decay_s = 0.2, sustain = 0.0, release_s = 0.15, curve = "linear"}
 const LFO_DEFAULTS := {shape = "sine", rate_hz = 1.0, delay_s = 0.0, width = 0.5, phase = 0.0, free = false, rate_sync = "",
@@ -121,13 +122,27 @@ const RANGES := {
 	osc_drift = [0.0, 2.0, {tip = "This oscillator's share of the patch's drift (0 holds it steady)"}],
 	slop_cents = [0.0, 50.0, {unit = " c"}], slop_cutoff = [0.0, 2.0, {unit = " oct"}], slop_env = [0.0, 0.9, {tip = "Envelope times x 1 ± this"}],
 	slop_level = [0.0, 6.0, {unit = " dB"}], key = [0.0, 127.0, {integer = true}], key_db = [-36.0, 24.0, {unit = " dB"}],
-	track = [0.0, 1.0, {tip = "1 follows the key against the sample's root; 0 plays it at its root on every key"}],
+	track = [0.0, 1.0, {tip = "1 follows the key (a sample against its root, a cluster against C4); 0 the same on every key"}],
 	start_s = [0.0, 5.0, {unit = " s", tip = "Seconds into the (trimmed) sound"}],
 	partials_n = [1.0, 32.0, {integer = true, tip = "The harmonic series 1..N"}], rolloff = [0.0, 3.0, {tip = "Levels 1/n^rolloff (1 a saw, 2 triangle-ish)"}],
 	partial_ratio = [0.1, 64.0, {log = true}], partial_level = [0.0, 1.5, {}], partial_decay = [0.001, 30.0, {log = true, unit = " s"}],
 	mode_decay = [0.0, 30.0, {unit = " s", tip = "The fundamental's decay time constant (0: partials sustain)"}],
 	mode_damping = [0.0, 3.0, {tip = "Higher partials decay faster: decay x ratio^-damping"}],
 	stretch = [0.0, 0.01, {tip = "Inharmonicity B: a stiff string's stretched partials (piano 0.0001-0.001)"}],
+	rise_s = [0.0, 2.0, {unit = " s", tip = "Every mode but the fundamental blooms this slowly after the strike"}],
+	contact_ms = [0.0, 10.0, {unit = " ms", tip = "How long the beater stays on it: a longer, softer one takes off the top"}],
+	contact_velocity = [0.0, 6.0, {unit = " oct", tip = "How much longer a soft hit stays"}],
+	vary_db = [0.0, 12.0, {unit = " dB", tip = "How far each mode's level lands from its own, new at every hit"}],
+	count = [1.0, 2048.0, {integer = true, log = true, tip = "Modes, spread over the bands (2048 a patch): a few hundred for a drum or a small bell, a thousand or more for a ringing cymbal"}],
+	spread_db = [0.0, 18.0, {unit = " dB", tip = "How unequal the modes are: a cymbal's scatter by about 9 dB, a few strong tones over many weak ones"}],
+	group_hz = [5.0, 1000.0, {log = true, unit = " Hz", tip = "How near each other the strong ones gather"}],
+	decay_spread = [0.0, 1.5, {tip = "How differently they ring: a cymbal about 0.8"}],
+	spacing = [0.0, 1.0, {tip = "0 evenly in Hz, as a plate's modes; 1 evenly in octaves"}],
+	grain_delay = [0.0, 10.0, {unit = " s", tip = "The first grain this long after the note (two steady clouds taking turns)"}],
+	blur = [0.0, 2.0, {tip = "0 rings as metal; 1 each mode wanders across its gap: noise of the bands' colour"}],
+	reverse_s = [0.0, 8.0, {unit = " s", tip = "Backwards: each mode grows as fast as it would die, for this long, then stops"}],
+	band_hz = [20.0, 20000.0, {log = true, unit = " Hz"}], band_db = [-60.0, 12.0, {unit = " dB", tip = "Level, an octave"}],
+	band_decay = [0.001, 20.0, {log = true, unit = " s", tip = "Decay time constant"}], band_rise = [0.0, 3.0, {unit = " s", tip = "How slowly it blooms after the strike"}],
 	hardness = [0.0, 1.0, {tip = "Lower takes the high modes down: a felt mallet against a hard one"}],
 	# Effects
 	depth_ms = [0.0, 20.0, {unit = " ms"}], delay_ms = [0.1, 50.0, {log = true, unit = " ms"}], voices = [1.0, 4.0, {integer = true}],
@@ -801,6 +816,8 @@ func _osc_panel(i: int) -> void:
 		_slider(box, p + "start_s", "start_s", RANGES, "Start")
 	if shape == "partials" or shape == "modal":
 		_partials_section(box, i, shape == "modal")
+	if shape == "cluster":
+		_cluster_section(box, i)
 	if shape == "table":
 		var tables: Array = AKWavetables.BUILTIN.duplicate()
 		var cur: Variant = get_param(p + "table")
@@ -825,6 +842,7 @@ func _osc_panel(i: int) -> void:
 		_slider(box, p + "grain_ms", "grain_ms")
 		_slider(box, p + "jitter", "jitter")
 		_slider(box, p + "spray", "spray")
+		_slider(box, p + "delay_s", "grain_delay", RANGES, "Starts after")
 		_slider(box, p + "pan_spread", "pan_spread")
 		if String(get_param(p + "source")) == "sample":
 			_sample_row(box, i)
@@ -849,6 +867,7 @@ func _osc_panel(i: int) -> void:
 		if int(get_param(p + "stack")) > 1:
 			_slider(box, p + "stack_cents", "stack_cents", RANGES, "Stack width")
 		_opt_slider(box, p + "phase", "phase", 0.0, RANGES, "Start phase")
+		_menu(box, p + "free", "Runs", [false, true], ["from each note's start", "free (random phase)"])
 	if not patch.drift.is_empty():
 		_slider(box, p + "drift", "osc_drift", RANGES, "Drift share")
 	var others := [0]
@@ -1108,7 +1127,72 @@ func _partials_section(box: VBoxContainer, i: int, modal: bool) -> void:
 	_slider(box, p + "damping", "mode_damping", RANGES, "Damping")
 	_slider(box, p + "stretch", "stretch")
 	_slider(box, p + "hardness", "hardness")
+	_slider(box, p + "rise_s", "rise_s", RANGES, "Bloom")
+	_strike_sliders(box, p)
 	_check(box, p + "normalize", "Normalize levels", "Scale the levels so their root-sum-square is 1")
+
+
+## What a strike does to a bank of modes: the beater's contact and each hit's own spot.
+func _strike_sliders(box: VBoxContainer, p: String) -> void:
+	_slider(box, p + "contact_ms", "contact_ms", RANGES, "Contact")
+	if float(get_param(p + "contact_ms")) > 0.0:
+		_slider(box, p + "contact_velocity", "contact_velocity", RANGES, "Softer, longer")
+	_slider(box, p + "vary_db", "vary_db", RANGES, "Vary by hit")
+
+
+## A cluster oscillator: a ready-made set of bands or a list of them (frequency, level, decay, rise each).
+func _cluster_section(box: VBoxContainer, i: int) -> void:
+	var p := "oscillators.%d." % i
+	var bv: Variant = get_param(p + "bands")
+	if bv is Array:
+		for k in (bv as Array).size():
+			var row := HBoxContainer.new()
+			box.add_child(row)
+			for f in mini(4, (bv[k] as Array).size()):
+				var s := _slider(row, p + "bands.%d.%d" % [k, f], ["band_hz", "band_db", "band_decay", "band_rise"][f], RANGES, ["Band %d" % (k + 1), "dB", "T", "R"][f])
+				s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var x := Button.new()
+			x.text = "x"
+			x.flat = true
+			x.tooltip_text = "Remove this band"
+			var kk := k
+			x.pressed.connect(func() -> void:
+				var a: Array = (get_param(p + "bands") as Array).duplicate(true)
+				a.remove_at(kk)
+				set_param(p + "bands", a))
+			row.add_child(x)
+		var brow := HBoxContainer.new()
+		box.add_child(brow)
+		var add := Button.new()
+		add.text = "+ band"
+		add.pressed.connect(func() -> void:
+			var a: Array = (get_param(p + "bands") as Array).duplicate(true)
+			var last: Array = a.back() if not a.is_empty() else [200.0, 0.0, 0.5, 0.0]
+			a.append([minf(20000.0, float(last[0]) * 2.0), float(last[1]), float(last[2]) if last.size() > 2 else 0.5, float(last[3]) if last.size() > 3 else 0.0])
+			set_param(p + "bands", a))
+		brow.add_child(add)
+		var back := Button.new()
+		back.text = "Use a ready-made set"
+		back.pressed.connect(func() -> void: set_param(p + "bands", "cymbal"))
+		brow.add_child(back)
+	else:
+		_menu(box, p + "bands", "Bands", AKPatch.CLUSTERS.keys())
+		var b := Button.new()
+		b.text = "Edit bands"
+		b.tooltip_text = "Write the bands out (frequency, level, decay, rise each) to edit them one by one"
+		b.pressed.connect(func() -> void: set_param(p + "bands", (AKPatch.CLUSTERS.get(String(bv), AKPatch.CLUSTERS.cymbal) as Array).duplicate(true)))
+		box.add_child(b)
+	_slider(box, p + "count", "count", RANGES, "Modes")
+	_slider(box, p + "spacing", "spacing", RANGES, "Spacing")
+	_slider(box, p + "blur", "blur", RANGES, "Blur")
+	_slider(box, p + "spread_db", "spread_db", RANGES, "Uneven")
+	if float(get_param(p + "spread_db")) > 0.0:
+		_slider(box, p + "group_hz", "group_hz", RANGES, "Grouped")
+	_slider(box, p + "decay_spread", "decay_spread", RANGES, "Uneven decay")
+	_slider(box, p + "track", "track", RANGES, "Key track")
+	_slider(box, p + "pan_spread", "pan_spread", RANGES, "Width")
+	_slider(box, p + "reverse_s", "reverse_s", RANGES, "Reverse")
+	_strike_sliders(box, p)
 
 
 ## The key holding an oscillator's partials list: `partials`, or `modes` when only that is set.

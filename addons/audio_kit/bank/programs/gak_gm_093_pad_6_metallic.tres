@@ -1,0 +1,197 @@
+[gd_resource type="Resource" script_class="AKPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_wt344"]
+
+[resource]
+resource_name = "gak_gm_093_pad_6_metallic"
+script = ExtResource("1_wt344")
+category = "pad"
+oscillators = Array[Dictionary]([{
+&"cents": 4.0,
+&"drift": 0.8,
+&"free": true,
+&"level": 0.36,
+&"level_env": 4,
+&"shape": "saw"
+}, {
+&"cents": -4.0,
+&"drift": 0.8,
+&"free": true,
+&"level": 0.3,
+&"level_env": 4,
+&"shape": "pulse",
+&"width": 0.35
+}, {
+&"cents": 4.0,
+&"drift": 1.5,
+&"filter": "none",
+&"free": true,
+&"level": 0.6,
+&"level_env": 5,
+&"normalize": false,
+&"pan": -0.6,
+&"partials": [{
+&"level": 0.5,
+&"ratio": 2.0
+}, {
+&"level": 0.55,
+&"ratio": 3.01
+}, {
+&"level": 0.45,
+&"ratio": 4.17
+}, {
+&"level": 0.4,
+&"ratio": 5.43
+}, {
+&"level": 0.25,
+&"ratio": 6.79
+}, {
+&"level": 0.2,
+&"ratio": 8.21
+}],
+&"phase_spread": 1.0,
+&"shape": "partials"
+}, {
+&"cents": -4.0,
+&"drift": 1.5,
+&"filter": "none",
+&"free": true,
+&"level": 0.6,
+&"level_env": 5,
+&"normalize": false,
+&"pan": 0.6,
+&"partials": [{
+&"level": 0.5,
+&"ratio": 2.0
+}, {
+&"level": 0.55,
+&"ratio": 3.01
+}, {
+&"level": 0.45,
+&"ratio": 4.17
+}, {
+&"level": 0.4,
+&"ratio": 5.43
+}, {
+&"level": 0.25,
+&"ratio": 6.79
+}, {
+&"level": 0.2,
+&"ratio": 8.21
+}],
+&"phase_spread": 1.0,
+&"shape": "partials"
+}, {
+&"color": "white",
+&"filter": "none",
+&"level": 0.05,
+&"level_env": 3,
+&"shape": "noise"
+}])
+filter = {
+&"cutoff_hz": 900.0,
+&"q": 0.6,
+&"slope_db": 24.0,
+&"type": "lowpass"
+}
+amp_env = {
+&"attack_s": 0.006,
+&"decay_s": 1.0,
+&"release_s": 1.1,
+&"sustain": 1.0
+}
+env3 = {
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.008
+}, {
+&"amount": -2.0,
+&"curve": "power",
+&"level": 0.0,
+&"time_s": 0.15
+}],
+&"start": 0.0,
+&"sustain": -1
+}
+envelopes = Array[Dictionary]([{
+&"release_s": 1.0,
+&"stages": [{
+&"level": 0.6,
+&"time_s": 0.12
+}, {
+&"level": 1.0,
+&"time_s": 0.8
+}],
+&"start": 0.0,
+&"sustain": 1
+}, {
+&"release_s": 1.1,
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.02
+}, {
+&"amount": -1.0,
+&"curve": "power",
+&"level": 0.3,
+&"time_s": 1.8
+}],
+&"start": 0.0,
+&"sustain": 1
+}])
+lfo2 = {
+&"rate_hz": 0.4,
+&"shape": "smooth"
+}
+slop = {
+&"cutoff_octaves": 0.05,
+&"env_time": 0.08,
+&"level_db": 0.5,
+&"pitch_cents": 2.0
+}
+drift = {
+&"cents": 2.5,
+&"rate_hz": 0.35
+}
+mods = Array[Dictionary]([{
+&"amount": 0.7,
+&"dest": "cutoff",
+&"source": "key"
+}, {
+&"amount": 0.5,
+&"dest": "cutoff",
+&"source": "velocity"
+}, {
+&"amount": 0.05,
+&"dest": "osc3.level",
+&"source": "lfo2"
+}, {
+&"amount": -0.05,
+&"dest": "osc4.level",
+&"source": "lfo2"
+}, {
+&"amount": 0.25,
+&"dest": "osc3.level",
+&"source": "mod_wheel"
+}, {
+&"amount": 0.25,
+&"dest": "osc4.level",
+&"source": "mod_wheel"
+}])
+polyphony = 16
+velocity_sens = 0.35
+key_levels = [[36, -0.3], [48, 0.2], [60, 0.0], [72, -1.2], [84, -1.7], [96, -2.6]]
+gain_db = -13.899999999999999
+seed = 93
+effects = Array[Dictionary]([{
+&"depth_ms": 3.0,
+&"mix": 0.3,
+&"rate_hz": 0.3,
+&"type": "chorus"
+}, {
+&"damp": 0.5,
+&"low_cut_hz": 120.0,
+&"mix": 0.34,
+&"predelay_ms": 25.0,
+&"room": 0.88,
+&"type": "reverb"
+}])
