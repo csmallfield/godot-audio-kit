@@ -625,6 +625,34 @@ Levels: a held chord at −16.3 LUFS, `FX_KEY_LEVELS` up the keyboard. Four old 
 
 Demos: `out/gm_v2/synthfx/` (and `synthfx_before/`).
 
+## 15. Ethnic instruments (104–111)
+
+Real instruments only, at the user's request: no synths, sampled keyboards or modelled tones. In `D:/12_library/gak/reference/ethnic/`, measured only:
+
+| Program | Recording | Licence |
+| --- | --- | --- |
+| Sitar | 26 notes, Dr Narayan Raikar (Discord SFZ GM Bank) | CC0 |
+| Banjo | "ganjo", a six-string guitar banjo, 60 notes (sfzinstruments) | CC0 |
+| Shamisen | an amateur's session (Freesound 365262) and a street player (721267) | CC0 |
+| Koto | an amateur's session (Freesound 365242); single notes of a kayageum (pack 1534) | CC0 |
+| Kalimba | VCSL's Kenyan one, 15 tines | CC0 |
+| Bagpipe | IowaSpaceWizard's Great Highland bagpipe, all nine chanter notes, drones, a demo (Freesound pack 29644) | CC0 |
+| Shehnai | a street player, alone (Wikimedia Commons, "Indian clarinet.ogv"); Bismillah Khan's SNA-20 recital for the high notes (archive.org) | CC BY-SA; CC BY-NC |
+
+What they show:
+
+- **Sitar:** the centroid rises after the pluck (C4: 1.0 to 1.9 kHz by 0.3 s) and the level holds for half a second. Two banks of the same harmonics, the upper one arriving late, and a boost sweeping down. The fundamental is 5–20 dB under the 2nd to 5th.
+- **Banjo:** 40–75 dB/s off every harmonic at every key, so the loop loses far more per pass on low notes; the low strings' fundamental is 30 dB under the 3rd.
+- **Shamisen:** a slap centred at 1–1.7 kHz lasting 30–50 ms; a low string's first three harmonics are 20–40 dB under the 4th to 8th.
+- **Koto:** B 0.0002–0.0005; h1 4–15 dB/s, h5–10 35–50; 350–500 Hz from 0.3 s on.
+- **Kalimba:** one partial, 16 dB down in 0.2 s and then slow; the 6.3x mode gone in 50 ms; neighbouring tines at −25 to −35 dB.
+- **Bagpipe (second try):** the first was measured on a small Belgian bagpipe (FreePats') and sounded wrong. The Highland chanter is strong from 0.5 to 3 kHz, hollow at 3.4 and strong again from 4 to 8 (the first try was 20 dB short there); each note has its own spectrum, so it is a key-zoned table (`_CHANTER`), within about 3 dB of the recording. Notes are parted by 25–30 ms flicks to high G, E or D (env5, aimed by a free step LFO). Two tenor drones at A3, 0.4 Hz apart, and the bass at A2, about 4 dB under the chanter; they ring on 0.2 s past a note.
+- **Shehnai (second try):** the first leaned on a band-limited recital whose drone hid the instrument: its fundamental was far too strong. The street player's is 15–25 dB under the 3rd and 4th harmonics: one band, 1.1–2.4 kHz, whatever the note, about 12 dB an octave either side (`_SHEHNAI`, a table per key; the low end 6 dB up for a phone-like recording). Slides of 20–40 ms between notes, a 40 ms scoop on blown ones, vibrato at 7 Hz that comes and goes (10–35 cents).
+
+Levels: the short phrase at −16.3 LUFS; `ETHNIC_KEY_LEVELS` evens each out to about 2 dB over C2–C7. The fiddle (110) was done with the strings.
+
+Demos: `out/gm_v2/ethnic/` (and `ethnic_before/`).
+
 ## Revisit: the string programs with stiffness
 
 - **Harpsichord (6): rebuilt** on the guitars' string model, measured on VCSL's French harpsichord ("Normal", 28 notes D1-C6, named an octave low; CC0, `D:/12_library/gak/reference/vcsl/harpsichord_french_normal`). The recording is bright (2-3.5 kHz at 50 ms against the old 0.7-1.3 kHz in the bass and middle) and its upper partials ring long (3-13 dB/s in the bass and middle; the old 10-55). `_HPSD`: a quill's narrow pluck of fixed length (1.1 ms: brighter in the bass, where it is a smaller share of the period), little loss a pass (fb 0.997), very light damping, B 0.0001, a high-pass for the weak low fundamentals, no pickups, the soundboard EQ, a wider chorus for the two 8' choirs, the key-up click; the top shortened by a key-timed envelope; a -3 dB limiter for long notes piling up (the demo phrase peaked past +6 dBFS without it). `_eguitar` gained `fx` (extra effects) and `coupler` (the mod wheel's 4' choir). To -20 dB 1.6-2.7 s in the bass and middle (recording 1.5-4.6; the old ran into the held key), 0.64-1.1 s at the top (0.4-0.9). Still a cleaner pulse than the recording's grainy two-choir texture. C4 at velocity 0.66 at -19.5 LUFS, as the keys family.

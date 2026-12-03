@@ -230,8 +230,8 @@ const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: 1.9, 5: -5.8, 6: -2
 	70: -1.8, 71: -14.1, 72: 4.2, 73: -0.5, 74: -4.4, 75: -6.9, 76: -4.1, 77: 1.6, 78: -4.4, 79: -5.5,
 	80: -2.7, 81: -4.5, 82: -3.6, 83: 0.3, 84: -0.5, 85: -8.5, 86: -5.9, 87: -5.5, 88: -2.7, 89: -1.8,
 	90: -1.6, 91: 0.4, 92: -7.5, 93: -9.2, 94: -3.6, 95: -7.3, 96: -5.3, 97: -7.5, 98: -1.5, 99: -5.7,
-	100: -5.4, 101: 2.8, 102: -7.5, 103: -6.8, 104: -3.4, 105: -1.5, 106: -2.8, 107: -2.2, 108: -3.6,
-	109: -5.6, 110: -2.3, 111: -2.2, 112: -9.4, 113: 7.7, 114: -4.8, 115: -7.0, 116: -11.4, 117: -7.9,
+	100: -5.4, 101: 2.8, 102: -7.5, 103: -6.8, 104: -6.2, 105: -1.6, 106: -4.7, 107: -1.4, 108: -8.7,
+	109: -2.6, 110: -2.3, 111: -2.1, 112: -9.4, 113: 7.7, 114: -4.8, 115: -7.0, 116: -11.4, 117: -7.9,
 	118: -1.5, 119: -2.1, 120: 3.5, 121: 6.3, 122: -4.4, 123: -9.5, 124: -9.4, 125: -11.8, 126: 10.5,
 	127: -10.1}
 
@@ -252,8 +252,8 @@ const BALANCE_DB := {0: -0.8, 2: 1.2, 3: 2.2, 4: 3.4, 5: -4.5, 6: -1.4, 7: 3.0, 
 	70: -2.3, 71: -0.1, 72: -0.2, 73: 1.7, 74: -7.5, 75: -5.6, 76: -3.7, 77: 0.2, 78: -4.4, 79: -5.3,
 	80: -7.5, 81: -0.4, 82: -5.9, 83: -3.9, 84: -3.2, 85: 1.5, 86: -0.3, 87: -3.3, 88: -8.4, 89: -8.4,
 	90: -7.2, 91: -6.5, 92: -8.2, 93: -4.7, 94: -6.5, 95: -6.5, 96: -3.8, 97: -7.4, 98: -7.7, 99: -2.8,
-	100: -4.4, 101: -6.1, 102: -2.2, 103: -7.5, 104: -0.7, 105: 3.0, 106: 1.1, 107: 0.9, 108: -7.4,
-	109: -0.9, 110: -7.7, 111: -2.9, 112: 0.3, 113: -1.7, 114: -3.7, 115: 5.1, 116: 1.4, 117: 0.6,
+	100: -4.4, 101: -6.1, 102: -2.2, 103: -7.5, 104: 1.3, 105: 3.7, 106: 3.9, 107: -1.0, 108: -0.7,
+	109: 1.3, 110: -7.7, 111: 1.9, 112: 0.3, 113: -1.7, 114: -3.7, 115: 5.1, 116: 1.4, 117: 0.6,
 	118: -4.7, 119: -3.9, 120: 5.0, 121: -3.7, 122: -3.2, 123: -9.9, 124: -7.2, 125: 0.6, 126: -3.7,
 	127: 1.6}
 
@@ -2776,49 +2776,6 @@ static func _solo_brass(program: int) -> AKPatch:
 	return null
 
 
-## An older, simpler reed (the bagpipe and the shehnai, 109 and 111): a reed's source (a pulse: narrow and nasal for double reeds, a
-## square's odd harmonics for the clarinet, a saw and pulse for saxes) through a key-tracked
-## low-pass breathed brighter by velocity and aftertouch, a body (three resonances: a double reed's
-## formants, a sax's bore), breath noise, a key click, a scoop and delayed vibrato. Saxes growl on
-## the mod wheel; the others take vibrato there (the clarinet plays straight until it's raised).
-static func _woodwind(o: Dictionary) -> AKPatch:
-	var oscs := []
-	match String(o.reed):
-		"sax":
-			oscs = [{shape = "saw", level = 0.4}, {shape = "pulse", width = 0.4, level = 0.3, cents = 2.0}]
-		"double":
-			oscs = [{shape = "pulse", width = float(o.get("width", 0.18)), level = 0.55}, {shape = "saw", level = 0.12}]
-		"clarinet":
-			oscs = [{shape = "square", level = 0.55}, {shape = "sine", semitones = 12.0, level = 0.06}]
-	oscs.append({shape = "noise", color = "pink", level = float(o.get("breath", 0.03))})
-	oscs.append(_layer(_rcp(&"click", {mode = "band", freq_hz = 2500.0, q = 2.0, decay_s = 0.004}), 0.02, 0.0))
-	var p := _new(oscs, {type = "lowpass", cutoff_hz = float(o.cutoff), q = 0.7},
-		{attack_s = float(o.get("attack", 0.035)), decay_s = 0.3, sustain = 0.9, release_s = float(o.get("release", 0.1))})
-	p.env2 = {attack_s = float(o.get("attack", 0.035)), decay_s = 0.3, sustain = 0.7, release_s = 0.1}
-	p.env3 = {attack_s = 0.0, decay_s = 0.06, sustain = 0.0, release_s = 0.05, curve = "exp"}
-	p.mods = [{source = "env2", dest = "cutoff", amount = 0.8}, {source = "velocity", dest = "cutoff", amount = 1.2},
-		{source = "key", dest = "cutoff", amount = 0.6}, {source = "aftertouch", dest = "cutoff", amount = 0.8},
-		{source = "env3", dest = "pitch", amount = float(o.get("scoop", -0.3))}]
-	var growl := String(o.reed) == "sax"
-	_vibrato(p, float(o.get("vib_hz", 5.3)), float(o.get("vib", 0.1)), float(o.get("vib_delay", 0.4)), 0.0 if growl else 0.3)
-	p.drift = {cents = 3.0, rate_hz = 0.5}
-	p.velocity_sens = 0.55
-	p.polyphony = 8
-	var b: Array = o.body
-	var fx: Array[Dictionary] = [{type = "resonator", freq1_hz = float(b[0]), freq2_hz = float(b[1]), freq3_hz = float(b[2]), q1 = 3.0, q2 = 3.0, q3 = 2.5,
-		gain2_db = -1.0, gain3_db = -3.0, mix = float(o.get("body_mix", 0.45))}]
-	if growl:
-		# The player humming into the horn: a rasp brought in by the mod wheel.
-		fx.append({type = "growl", rate_hz = 38.0, depth = 0.7, jitter = 0.5, mix = 0.0})
-		p.mods.append({source = "mod_wheel", dest = "fx2.mix", amount = 0.8})
-		fx.append({type = "saturate", drive_db = 4.0, tone_hz = 6000.0, mix = 0.3})
-	fx.append({type = "eq", low_db = -1.5, low_hz = 130.0, high_db = -2.0, high_hz = 7500.0})
-	fx.append(_rev(float(o.get("room", 0.16)), 0.7, 12.0))
-	p.effects = fx
-	p.category = "woodwind"
-	return p
-
-
 static func _reeds(program: int) -> AKPatch:
 	match program:
 		64: return _wind(_REED.merged({
@@ -2939,78 +2896,232 @@ static func _pipes(program: int) -> AKPatch:
 	return null
 
 
-## Ethnic family (104-111): plucked strings on the comb model with their own bridges and bodies,
-## a lamellophone, a bagpipe with drones, a fiddle on the bowed model, a shehnai on the woodwind one.
+## Banjo, measured on sfzinstruments' "ganjo" (a six-string guitar banjo, 60 notes; CC0, measured only), on the guitars'
+## string model: a head instead of a top takes the string's energy fast (40-75 dB/s at every key, so far more a pass
+## down the keyboard), and passes little under 250 Hz (the low strings' fundamental stands 30 dB under their third).
+const _BANJO := {stiffness = 0.00015, pick_width = 0.1, pick_noise = 0.06, click_hz = 2600.0, click = 0.12, click_key_db = 2.0, burst_s = 0.05, burst_oct = 0.6,
+	pickup_mult = 7.0, pickup_comb = 0.0, periods = 0.5, pluck_key = 0.4, lift = 0.02, pickup_hz = 5200.0, pickup_q = 0.6, pickup_key = 0.0, hp_hz = 260.0,
+	fb = 0.98, fb_key = 0.015, damp_hz = 7000.0, damp_track = 0.9, vel_damp = 0.8, t60 = 4.0, t60_key = 0.5, release = 0.07, amp_vs = 0.5, amp = "", room = 0.1,
+	fx = [{type = "resonator", freq1_hz = 430.0, freq2_hz = 860.0, freq3_hz = 2300.0, q1 = 3.0, q2 = 3.0, q3 = 2.0, gain3_db = -2.0, mix = 0.35}], limit_db = -1.0, kl = []}
+
+
+## Shamisen, measured on an amateur's session and a street player's (Freesound, CC0, measured only), on the same string:
+## the plectrum strikes string and skin together (a slap with its weight at 1-1.7 kHz, 20 dB down in 0.2 s), and the
+## small skin hardly passes a low string's first three harmonics (30-40 dB under the fourth to eighth).
+const _SHAMISEN := {stiffness = 0.0001, pick_width = 0.07, pick_noise = 0.12, click_hz = 2200.0, click = 0.3, click_key_db = 0.0, burst_s = 0.09, burst_oct = 1.2,
+	pickup_mult = 9.0, pickup_comb = 0.0, periods = 0.5, pluck_key = 0.3, lift = 0.02, pickup_hz = 5000.0, pickup_q = 0.6, pickup_key = 0.0, hp_hz = 680.0,
+	fb = 0.984, fb_key = 0.011, damp_hz = 5800.0, damp_track = 0.8, vel_damp = 0.8, t60 = 5.0, t60_key = 0.5, release = 0.07, amp_vs = 0.5, amp = "", room = 0.14,
+	fx = [{type = "resonator", freq1_hz = 620.0, freq2_hz = 1150.0, freq3_hz = 2100.0, q1 = 2.5, q2 = 3.0, q3 = 2.0, mix = 0.4}], limit_db = -1.0, kl = []}
+
+
+## Koto, measured on a real one played by an amateur (Freesound, CC0) and on single notes of its Korean cousin, the
+## kayageum (CC0; both measured only), on the same string: stiff silk (B 0.0003-0.0005), the fundamental ringing long
+## (4-15 dB/s) and the highs soon gone (45-60 dB/s past the fifth), a round tone (350-500 Hz from 0.3 s on) after a
+## bright pick, a long hollow board.
+const _KOTO := {stiffness = 0.00035, pick_width = 0.16, pick_noise = 0.05, click_hz = 2200.0, click = 0.07, click_key_db = 2.0, burst_s = 0.06, burst_oct = 0.8,
+	pickup_mult = 7.0, pickup_comb = 0.0, periods = 0.7, pluck_key = 0.4, lift = 0.0, pickup_hz = 6000.0, pickup_q = 0.6, pickup_key = 0.0, hp_hz = 110.0,
+	fb = 0.9972, fb_key = 0.0018, damp_hz = 3600.0, damp_track = 0.55, vel_damp = 1.0, t60 = 20.0, t60_key = 0.5, release = 0.5, amp_vs = 0.5, amp = "", room = 0.2,
+	fx = [{type = "body", low_hz = 110.0, high_hz = 5000.0, modes = 64, q = 9.0, spread_db = 5.0, seed = 107, width = 0.6, mix = 0.35}], limit_db = -3.0, kl = []}
+
+
+## Sitar, measured on 26 single notes (Dr Narayan Raikar's, in the Discord SFZ GM Bank; CC0, measured only). The string
+## grazes the wide, flat bridge (the jawari), which feeds its energy up into the high harmonics: the note grows
+## brighter for half a second (its centroid from 0.5-1 to 1.3-2 kHz), a band of them starting near 6 kHz and coming
+## down as it rings, the level holding before it falls. So two banks of the same harmonics, the second coming in late,
+## and a boost sweeping down through both. The sympathetic strings, on a C, ring faintly behind.
+static func _sitar() -> AKPatch:
+	var lv := [-8.0, -3.0, 0.0, -5.0, -7.0, -10.0, -8.0, -7.0, -8.0, -9.0, -14.0, -12.0, -12.0, -12.0, -14.0, -16.0, -17.0, -18.0, -19.0, -20.0, -21.0, -22.0, -23.0, -24.0, -25.0, -26.0, -27.0, -28.0]
+	var a := []
+	var b := []
+	for k in lv.size():
+		var h := k + 1
+		var rate := 14.0 if h == 1 else 10.0 if h < 5 else 8.0 if h < 11 else 15.0 if h < 17 else 26.0   # dB a second
+		a.append({ratio = float(h), level = db_to_linear(lv[k]), decay_s = 8.686 / rate})
+		if h > 4:
+			b.append({ratio = float(h), level = db_to_linear(lv[k] + 2.0), decay_s = 8.686 / rate})
+	var p := _new([{shape = "partials", partials = a, normalize = false, phase_spread = 0.35, level = 0.3, drift = 0.0, level_jitter_db = 3.0, decay_jitter = 0.3, tilt_keys = [[36, 1.0], [48, -0.5], [60, -3.0], [66, -5.5], [72, -6.5], [84, -8.0]], tilt_velocity = 3.0},
+		{shape = "partials", partials = b, normalize = false, phase_spread = 0.6, level = 0.3, cents = 1.5, drift = 0.0, level_env = 4, level_jitter_db = 4.0, decay_jitter = 0.3, tilt_keys = [[36, 1.0], [60, -1.0], [66, -2.5], [72, -6.5], [84, -11.0]], tilt_velocity = 2.0},
+		{shape = "noise", color = "white", level = 0.06, level_env = 3},
+		_layer(_rcp(&"click", {mode = "band", freq_hz = 3000.0, q = 1.2, decay_s = 0.003, body_hz = 320.0, body = 0.3}), 0.1, 0.2, {velocity_sens = 0.8})],
+		{type = "lowpass", cutoff_hz = 9000.0, q = 0.6}, {stages = [{time_s = 0.0, level = 1.0}, {time_s = 14.0, level = 0.001, curve = "power", amount = -5.0}], sustain = 1, release_s = 0.35, time_key = 0.8, time_key_center = 60, time_key_stages = [1]})
+	p.filter2 = {type = "bandshelf", cutoff_hz = 1300.0, q = 1.6, gain_db = 9.0}
+	p.env2 = {stages = [{time_s = 1.5, level = 0.0, curve = "power", amount = -1.5}], start = 1.0, sustain = 0, release_s = 0.3}
+	p.env3 = {attack_s = 0.0, decay_s = 0.02, sustain = 0.0, release_s = 0.02, curve = "exp"}
+	p.envelopes = [{stages = [{time_s = 0.35, level = 1.0, curve = "power", amount = 0.5}], start = 0.1, sustain = 0, release_s = 0.3},
+		{stages = [{time_s = 0.3, level = 0.0, curve = "power", amount = -1.0}], start = 1.0, sustain = 0, release_s = 0.1}]
+	# Plucked across the frets the string starts a little sharp; no two plucks graze the bridge alike.
+	p.mods = [{source = "env2", dest = "cutoff2", amount = 2.2}, {source = "key", dest = "cutoff2", amount = 0.3}, {source = "random", dest = "cutoff2", amount = 0.3}, {source = "velocity", dest = "cutoff2", amount = 0.4},
+		{source = "env5", dest = "pitch", amount = 0.1}, {source = "env5", via = "velocity", dest = "pitch", amount = 0.08}, {source = "random", dest = "osc2.level", amount = 0.06}]
+	_vibrato(p, 5.0, 0.0, 0.0, 0.5)
+	p.slop = {pitch_cents = 2.0, level_db = 0.6}
+	p.velocity_sens = 0.5
+	p.polyphony = 12
+	p.effects = [{type = "combulator", tune_hz = 130.8, offset2 = 7.0, offset3 = 12.0, resonance = 0.97, tone_hz = 4500.0, mix = 0.1},
+		{type = "eq", low_db = -3.0, low_hz = 140.0, mid_db = 1.5, mid_hz = 600.0, mid_q = 0.8}, _rev(0.14, 0.6, 12.0),
+		{type = "limiter", ceiling_db = -1.5, release_s = 0.05}]
+	p.category = "pluck"
+	return p
+
+
+## Kalimba, measured on VCSL's Kenyan one (15 tines; CC0, measured only): a thumbed steel tine is almost a pure tone
+## (16 dB down in 0.2 s, then ringing on: -26 at 0.5 s, -33 at 1 s), its next mode, 6.3 times up, a tick gone in 50 ms, the
+## box's knock under it, and the neighbouring tines on the same bridge humming 25-35 dB below.
+static func _kalimba() -> AKPatch:
+	var p := _new([{shape = "partials", partials = [{ratio = 1.0, level = 1.0, decay_s = 0.16}, {ratio = 1.0, level = 0.4, decay_s = 0.62}, {ratio = 2.0, level = 0.07, decay_s = 0.2}], normalize = false, level = 0.7, drift = 0.0},
+		{shape = "partials", partials = [{ratio = 6.27, level = 0.4, decay_s = 0.03}, {ratio = 6.7, level = 0.2, decay_s = 0.045}, {ratio = 10.4, level = 0.15, decay_s = 0.02}, {ratio = 17.5, level = 0.1, decay_s = 0.012}], normalize = false, phase_spread = 1.0, level = 0.65, velocity_sens = 0.8, drift = 0.0},
+		{shape = "partials", fixed_hz = 246.0, partials = [{ratio = 1.0, level = 1.0, decay_s = 0.35}, {ratio = 1.27, level = 0.8, decay_s = 0.45}, {ratio = 1.51, level = 0.7, decay_s = 0.4}, {ratio = 2.03, level = 0.6, decay_s = 0.4}, {ratio = 2.57, level = 0.35, decay_s = 0.3}], normalize = false, phase_spread = 1.0, level = 0.018, drift = 0.0},
+		_layer(_rcp(&"click", {mode = "band", freq_hz = 1900.0, q = 1.0, decay_s = 0.006, body_hz = 290.0, body = 0.6}), 0.14, 0.15, {velocity_sens = 0.8})],
+		{type = "lowpass", cutoff_hz = 7000.0, q = 0.6}, {attack_s = 0.0015, decay_s = 8.0, sustain = 1.0, release_s = 0.25, curve = "exp"})
+	p.mods = [{source = "velocity", dest = "cutoff", amount = 0.8}, {source = "random", dest = "osc2.level", amount = 0.08}, {source = "random", dest = "osc4.level", amount = 0.03}]
+	# The wheel: a thumb over the box's hole, a slow wah of level.
+	p.lfo2 = {shape = "sine", rate_hz = 5.0}
+	p.mods.append({source = "lfo2", via = "mod_wheel", dest = "amp", amount = 0.5})
+	p.slop = {pitch_cents = 4.0, level_db = 0.8}
+	p.velocity_sens = 0.7
+	p.polyphony = 16
+	p.effects = [{type = "eq", low_db = -2.0, low_hz = 160.0}, _rev(0.14, 0.5)]
+	p.category = "bell"
+	return p
+
+
+## A table oscillator's wave from measured harmonic levels in dB, one set per key: [[key, [h1, h2, ...]], ...].
+static func _measured(zones: Array) -> Dictionary:
+	var out := []
+	for z: Array in zones:
+		var h := []
+		for db: float in z[1]:
+			h.append(snappedf(db_to_linear(db), 0.0001))
+		out.append({key = float(z[0]), frames = [{harmonics = h}]})
+	return {zones = out, normalize = false}
+
+
+## The Highland chanter's nine notes (low G to high A), each with its own colour; past them, their average.
+const _CHANTER := [[48, [-20, -11, -15, -5, -4, -9, -5, -4, -5, -7, -12, 0, -6, 3, -2, -4, -8, -1, -8, -2, -10, -9, -16, -3, -12, -13, -9, -15, -9, -16, -10, -15]],
+	[55, [-11, -3, -5, -8, -6, -2, -4, 4, -7, -6, -4, -1, -5, -9, -10, -9, -5, -12, -9, -11, -8, -7, -14, -1, -8, -11, -13, -11, -10, -9, -11, -10]],
+	[61, [-6, -9, -3, 0, -3, 4, -7, -4, -2, -5, -8, -4, -4, -6, -5, -9, -13, -2, -13, -3, -11, -11, -13, -10, -16, -8, -14, -16, -20, -18, -20, -14]],
+	[67, [-5, -11, 7, -2, -4, -7, -6, -20, 2, -5, -10, -13, -15, -11, -7, -11, -17, -14, -14, -17, -21, -34, -37, -36, -29, -34, -31, -29, -28, -26, -26, -29]],
+	[69, [-8, -6, 0, -6, 7, -11, -9, -13, -11, -14, -7, 1, -11, -7, -7, -5, -8, -10, -6, -15, -15, -14, -23, -29, -22, -26, -28, -29, -22, -26]],
+	[71, [-4, 3, -4, 7, -3, -13, -5, -8, -8, -6, -24, -9, -12, -2, -19, -14, -23, -31, -23, -37, -27, -18, -23, -22, -24, -28, -34]],
+	[73, [4, -1, -5, 5, -6, -17, 2, -17, -1, -14, -5, -14, -19, -12, -17, -16, -26, -28, -25, -32, -19, -21, -22, -32]],
+	[74, [-4, -1, 0, 8, -17, -3, -17, -13, -20, -9, -12, -10, -11, -13, -16, -24, -26, -22, -19, -17, -28, -32]],
+	[76, [-11, 0, -1, 8, -28, -6, -12, -3, -7, -13, -15, -15, -14, -16, -21, -34, -22, -27, -33, -27]],
+	[78, [-3, -7, -3, -4, -3, 7, -4, -5, -4, -4, -4, -9, -21, -25, -20, -10, -22, -17]],
+	[79, [-3, 2, 6, -15, 4, -1, -4, -11, -11, -14, -19, -26, -25, -18, -14, -23, -27]],
+	[81, [0, -6, -3, 3, 6, -1, 1, -17, -8, -14, -18, -24, -14, -21, -24]],
+	[86, [7, 2, 3, -6, -7, -2, -12, -13, -14, -19, -19, -20]],
+	[92, [7, 4, 3, -3, -7, -16, -20, -22, -18]]]
+
+## One Highland tenor drone and the bass drone, harmonic by harmonic.
+const _TENOR := [-41, -37, -49, -43, -43, -59, -51, -49, -65, -67, -63, -69, -71, -68, -75, -84]
+const _BASS := [-36, -46, -40, -50, -45, -55, -46, -58, -45, -58, -64, -66, -43, -60, -54, -64, -62, -70, -57, -70, -60, -72, -74]
+
+
+## Great Highland bagpipe, measured on IowaSpaceWizard's (all nine chanter notes and the drones; CC0, measured only).
+## The chanter: every note its own spectrum, strong from 0.5 to 3 kHz and again past a hollow at 3.4 kHz, from 4 to 8
+## (the skirl), dead steady (1-2 cents). The bag never stops, so the player parts the notes with a flick of 25-30 ms to
+## high G, E or D. Two tenor drones an octave under low A, beating slowly, and the bass an octave below them, about 4 dB
+## under the chanter and always A; they carry on a moment when a note ends, so short gaps don't stop them.
+static func _bagpipe() -> AKPatch:
+	var p := _new([{shape = "table", table = _measured(_CHANTER), level = 0.6, level_env = 4, drift = 0.0, filter = "1"},
+		{shape = "table", table = _measured([[57, _TENOR.map(func(v: int) -> int: return v + 36)]]), fixed_hz = 220.22, level = 0.1, filter = "none", pan = -0.3},
+		{shape = "table", table = _measured([[57, _TENOR.map(func(v: int) -> int: return v + 36)]]), fixed_hz = 219.85, level = 0.1, filter = "none", pan = 0.3, phase = 0.37},
+		{shape = "table", table = _measured([[45, _BASS.map(func(v: int) -> int: return v + 32)]]), fixed_hz = 110.0, level = 0.095, filter = "none"}],
+		{type = "lowpass", cutoff_hz = 14000.0, q = 0.6}, {attack_s = 0.03, decay_s = 0.1, sustain = 1.0, release_s = 0.22, curve = "exp"})
+	p.envelopes = [{attack_s = 0.008, decay_s = 0.1, sustain = 1.0, release_s = 0.025, curve = "exp"},
+		{stages = [{time_s = 0.026, level = 1.0}, {time_s = 0.002, level = 0.0}], start = 1.0, sustain = 1, release_s = 0.01}]
+	# The flick: up to high G (79) whatever the note, sometimes to E or D.
+	p.lfo2 = {shape = "custom", points = [0.0, -0.6, 0.0, -1.0, 0.0, -0.6, -1.0], interp = "step", rate_hz = 0.61, free = true}
+	# The arm on the bag: the pressure drifts a little.
+	p.lfo1 = {shape = "smooth", rate_hz = 0.7, free = true}
+	p.mods = [{source = "env5", dest = "osc1.pitch", amount = 19.0}, {source = "env5", via = "key", dest = "osc1.pitch", amount = -12.0},
+		{source = "env5", via = "lfo2", dest = "osc1.pitch", amount = 5.0}, {source = "lfo1", dest = "pitch", amount = 0.02}, {source = "lfo1", dest = "osc1.level", amount = 0.02}]
+	p.drift = {cents = 1.2, rate_hz = 0.25}
+	p.mode = "mono"
+	p.polyphony = 1
+	p.velocity_sens = 0.1
+	p.effects = [{type = "chorus", rate_hz = 0.13, depth_ms = 4.0, delay_ms = 6.0, voices = 2, spread = 0.5, mix = 0.1}, _rev(0.16, 0.75, 15.0)]
+	p.category = "woodwind"
+	return p
+
+
+## The shehnai's spectrum, key by key; past the player's notes, their average.
+const _SHEHNAI := [[48, [-24, -19, -18, -15, -9, -6, -6, -3, -1, -4, 0, -2, 0, 1, 1, -2, -5, -6, -5, -9, -8, -8, -9, -14, -14, -14, -18, -23, -20, -21, -23, -22]],
+	[54, [-27, -9, -15, -5, -3, -3, 3, 0, 3, -4, 1, -1, -3, -4, -6, -7, -9, -16, -15, -20, -19, -20, -19, -21, -20, -23, -25, -22, -24, -25, -25, -30]],
+	[60, [-13, -8, -1, 1, -1, 4, 3, -3, -1, -3, -8, -11, -13, -15, -16, -20, -20, -20, -20, -23, -24, -24, -25, -27, -30, -30, -28, -28, -29, -33, -33, -35]],
+	[66, [-10, -1, 0, 7, 1, -2, -7, -5, -15, -18, -16, -16, -17, -20, -27, -33, -31, -27, -28, -31, -33, -31, -31, -32, -35, -36, -35, -38, -41, -45]],
+	[67, [-11, -3, 6, 2, 4, -1, -5, -11, -18, -20, -21, -19, -24, -28, -32, -31, -30, -33, -34, -34, -31, -33, -36, -37, -38, -39, -42, -45]],
+	[68, [-8, -3, 5, 3, 4, -2, -3, -11, -19, -18, -14, -18, -19, -24, -28, -26, -28, -32, -31, -30, -29, -30, -33, -34, -38, -41, -46]],
+	[69, [-8, -2, 5, 6, 0, -3, -3, -14, -15, -11, -15, -18, -22, -24, -24, -27, -28, -25, -24, -26, -28, -28, -34, -39]],
+	[70, [-8, -1, 5, 4, -1, 2, -5, -14, -17, -14, -16, -22, -28, -27, -28, -31, -29, -29, -30, -29, -30, -34, -39, -49]],
+	[71, [-5, -1, 5, 5, 0, 1, -7, -15, -12, -11, -17, -24, -21, -23, -27, -28, -25, -26, -28, -31, -33, -36]],
+	[73, [-13, -2, 8, 4, -2, -9, -16, -13, -17, -22, -28, -28, -31, -37, -36, -36, -37, -40, -45]],
+	[78, [5, 6, 3, -4, -13, -15, -19, -25, -26, -30, -29, -33, -36, -35, -40, -41, -45, -45, -46, -47]],
+	[83, [8, 5, -4, -12, -15, -26, -26, -26, -31, -34, -37, -42, -42, -41, -41]],
+	[90, [10, -4, -15, -24, -27, -33, -37, -40, -42, -47]]]
+
+## Shehnai, measured on a street player in India, alone (Wikimedia Commons, CC BY-SA), with Bismillah Khan's SNA-20
+## recital for the high notes and the phrasing (both measured only). The tone sits in one band, 1.1-2.4 kHz, whatever
+## the note, the fundamental 15-25 dB under it. A blown note scoops up most of a semitone in 40 ms; the next ones are
+## slid to in 20-40 ms. The vibrato is the breath's and lips', 7 a second and never even, growing into a long note.
+static func _shehnai() -> AKPatch:
+	var p := _wind({kl = [], cutoff = 5200.0, q = 0.6, slope = 12.0, vel_cut = 0.6, key_cut = 0.0, attack = 0.02, speak = 0.9, grow_s = 0.12, hp = 180.0, edge = 0.0,
+		top_hz = 12000.0, vib = 0.16, vib_hz = 6.8, vib_delay = 0.35, lips = 0.9, breath = 0.01, breath_move = 1.3, puff = 0.06, puff_s = 0.012, scoop = 0.7, scoop_s = 0.045, vary = 0.5, move = 0.16,
+		bell = 0.15, bell_db = 4.0, bloom = 0.5, bright_start = 0.4, bright_s = 0.03, release = 0.035, seed = 111, room = 0.16, category = "woodwind"})
+	p.oscillators[0] = {shape = "table", table = _measured(_SHEHNAI), level = 0.9, drift = 0.0}
+	p.glide_s = 0.012
+	# The pitch wanders under the vibrato, and the vibrato comes and goes.
+	p.mods.append_array([{source = "lfo3", dest = "pitch", amount = 0.2}, {source = "lfo1", via = "lfo3", dest = "pitch", amount = 0.25}, {source = "lfo1", via = "lfo2", dest = "pitch", amount = 0.13}])
+	p.lfos[0].rate_hz = 1.8
+	return p
+
+
+## Plucked, blown and bowed instruments from around the world (104-111), each measured on recordings of a real one.
 static func _ethnic(program: int) -> AKPatch:
+	var p := _ethnic_patch(program)
+	if ETHNIC_KEY_LEVELS.has(program):
+		p.key_levels = ETHNIC_KEY_LEVELS[program]
+	return p
+
+
+## Their levels up the keyboard, so a line keeps its loudness past the real instrument's range.
+const ETHNIC_KEY_LEVELS := {104: [[36, -2.6], [44, -2.0], [52, -1.1], [60, 0.0], [68, 5.6], [76, 8.4], [84, 9.0], [92, 8.9]],
+	105: [[36, 6.4], [44, 4.2], [52, 1.5], [60, 0.0], [68, -2.0], [76, -3.1], [84, -2.9], [92, -1.0]],
+	106: [[36, 9.0], [44, 6.6], [52, 3.2], [60, 0.0], [68, -1.4], [76, -2.0], [84, -2.3], [92, -2.9]],
+	107: [[36, 3.7], [44, 1.2], [52, 1.2], [60, 0.0], [68, 1.2], [76, -0.9], [84, -1.8], [92, -5.4]],
+	108: [[36, 3.3], [44, 1.7], [52, 0.7], [60, 0.0], [68, -1.1], [76, -0.9], [84, -1.6], [92, -3.5]],
+	109: [[36, 1.1], [44, 0.3], [52, -0.1], [60, 0.0], [68, 0.2], [76, -0.6], [84, -0.2], [92, -0.8]],
+	111: [[36, 0.4], [44, 0.2], [52, -0.5], [60, 0.0], [68, 0.2], [76, 0.0], [84, 0.9], [92, -0.5]]}
+
+
+static func _ethnic_patch(program: int) -> AKPatch:
 	match program:
-		104:  # sitar: steel strings ringing bright and long (the comb damped hardly at all, read by an
-			# allpass so its highs ring with the fundamental); the jawari
-			# bridge's buzz: a resonant bell boost on the string sweeping down through each note (filter 2
-			# in series) and a fold of its highs; the sympathetic strings (three combs tuned to a drone
-			# on C) shimmering behind
-			var p := _string({fb = 0.9993, damp = 24000.0, damp_track = 0.0, wave = "saw", periods = 0.7, noise = 0.06, pick = [3200.0, 0.12], fret = 0.03,
-				cutoff = 6500.0, decay = 7.0, release = 0.5, room = 0.0})
-			p.filter2 = {type = "bandshelf", cutoff_hz = 900.0, q = 2.2, gain_db = 12.0}
-			p.env2 = {attack_s = 0.0, decay_s = 0.8, sustain = 0.2, release_s = 0.3, curve = "exp"}
-			p.mods.append({source = "env2", dest = "cutoff2", amount = 2.5})
-			p.mods.append({source = "key", dest = "cutoff2", amount = 0.5})
-			p.mods.append({source = "velocity", dest = "cutoff2", amount = 0.5})
-			p.effects = [{type = "waveshaper", curve = "fold", drive_db = 10.0, pre_hp_hz = 1200.0, post_lp_hz = 5500.0, output_db = -4.0, mix = 0.3},
-				{type = "combulator", tune_hz = 130.8, offset2 = 7.0, offset3 = 12.0, resonance = 0.97, tone_hz = 5000.0, mix = 0.2},
-				{type = "eq", low_db = -2.0, low_hz = 150.0, mid_db = -2.0, mid_hz = 500.0, mid_q = 0.9}, _rev(0.18, 0.6, 15.0)]
-			p.key_levels = [[24, -1.5], [60, 0.0], [108, 5.0]]
+		104: return _sitar()
+		105:
+			var p := _eguitar(_BANJO)
+			# The head's own plunk as the string is let go.
+			p.oscillators.append(_layer(_rcp(&"click", {mode = "band", freq_hz = 750.0, q = 0.8, decay_s = 0.011}), 0.22, 0.15, {velocity_sens = 0.8}))
+			p.mods.append_array([{source = "random", dest = "comb.damp", amount = 0.25}, {source = "random", dest = "osc%d.level" % p.oscillators.size(), amount = 0.05}])
 			return p
-		105:  # banjo: a bright twang over a drum head: short, a high body ("plunk"), metal picks
-			var p := _string({fb = 0.996, damp = 7500.0, wave = "saw", periods = 0.6, noise = 0.08, pick = [4000.0, 0.15], fret = 0.02,
-				cutoff = 9000.0, decay = 1.1, release = 0.15, room = 0.0})
-			p.effects = [{type = "resonator", freq1_hz = 450.0, freq2_hz = 1100.0, freq3_hz = 2600.0, q1 = 4.0, q2 = 3.0, q3 = 2.0, gain2_db = 2.0, mix = 0.4},
-				{type = "eq", low_db = -4.0, low_hz = 180.0, high_db = 2.0, high_hz = 5000.0}, _rev(0.1, 0.45)]
+		106:
+			var p := _eguitar(_SHAMISEN)
+			# The plectrum's slap on the skin, 30 ms of it.
+			p.oscillators.append(_layer(_rcp(&"click", {mode = "band", freq_hz = 1500.0, q = 0.7, decay_s = 0.022, body_hz = 240.0, body = 0.25}), 0.45, 0.1, {velocity_sens = 0.9}))
+			# The sawari: the lowest string's buzz against the neck, a boost coming down through each note.
+			p.filter2 = {type = "bandshelf", cutoff_hz = 1100.0, q = 1.8, gain_db = 6.0}
+			p.env2 = {attack_s = 0.0, decay_s = 0.3, sustain = 0.2, release_s = 0.2, curve = "exp"}
+			p.mods = p.mods.filter(func(m: Dictionary) -> bool: return m.dest != "cutoff2")
+			p.mods.append_array([{source = "env2", dest = "cutoff2", amount = 1.2}, {source = "random", dest = "comb.damp", amount = 0.3}, {source = "random", dest = "osc%d.level" % p.oscillators.size(), amount = 0.12}])
 			return p
-		106:  # shamisen: a big plectrum slapping the skin with the string, the sawari's buzz (a bell boost
-			# sweeping down, a fold), a skin body
-			var p := _string({fb = 0.995, damp = 9000.0, wave = "pulse", width = 0.3, periods = 0.7, noise = 0.08, pick = [1500.0, 0.3], pick_body = 220.0, fret = 0.02,
-				cutoff = 6000.0, decay = 1.3, release = 0.15, room = 0.0})
-			p.filter2 = {type = "bandshelf", cutoff_hz = 1200.0, q = 2.0, gain_db = 8.0}
-			p.env2 = {attack_s = 0.0, decay_s = 0.35, sustain = 0.3, release_s = 0.2, curve = "exp"}
-			p.mods.append({source = "env2", dest = "cutoff2", amount = 1.8})
-			p.mods.append({source = "key", dest = "cutoff2", amount = 0.5})
-			p.effects = [{type = "waveshaper", curve = "fold", drive_db = 12.0, pre_hp_hz = 1500.0, post_lp_hz = 6000.0, output_db = -6.0, mix = 0.2},
-				{type = "resonator", freq1_hz = 280.0, freq2_hz = 800.0, freq3_hz = 2000.0, q1 = 4.0, q2 = 3.0, q3 = 2.0, mix = 0.35}, _rev(0.14, 0.5)]
+		107:
+			var p := _eguitar(_KOTO)
+			p.mods.append_array([{source = "random", dest = "comb.damp", amount = 0.25}, {source = "random", dest = "osc3.level", amount = 0.02}])
 			return p
-		107:  # koto: silk strings plucked with picks, ringing, a long wooden body
-			var p := _string({fb = 0.998, damp = 3800.0, wave = "triangle", periods = 0.8, noise = 0.05, pick = [2500.0, 0.12], fret = 0.0,
-				cutoff = 6000.0, decay = 5.0, release = 0.6, room = 0.0})
-			# Oshide: the left hand pressing the string behind the bridge, the pitch rising a little after
-			# the pluck and easing back.
-			p.env2 = {attack_s = 0.18, decay_s = 0.6, sustain = 0.0, release_s = 0.2}
-			p.mods.append({source = "env2", dest = "pitch", amount = 0.15})
-			p.effects = [{type = "resonator", freq1_hz = 160.0, freq2_hz = 420.0, freq3_hz = 1300.0, q1 = 3.0, q2 = 2.5, q3 = 2.0, mix = 0.3},
-				{type = "eq", mid_db = 2.0, mid_hz = 2000.0, mid_q = 0.9}, _rev(0.22, 0.7, 15.0)]
-			return p
-		108:  # kalimba: thumbed steel tines (a cantilever's modes), a box, a little rattle
-			var p := _new([{shape = "modal", modes = _modes([[1.0, 1.0], [6.267, 0.15], [17.55, 0.05]]), decay_s = 1.2, damping = 0.9, level = 0.75, drift = 0.0, hardness = 0.6},
-				{shape = "modal", modes = _modes([[6.267, 1.0], [17.55, 0.4]]), decay_s = 0.25, level = 0.2, velocity_sens = 1.0, drift = 0.0},
-				_layer(_rcp(&"click", {mode = "band", freq_hz = 2200.0, q = 1.5, decay_s = 0.003, body_hz = 300.0, body = 0.3}), 0.08, 0.3, {velocity_sens = 0.8})],
-				{type = "lowpass", cutoff_hz = 4000.0, q = 0.6}, {attack_s = 0.001, decay_s = 3.0, sustain = 0.0, release_s = 0.8, curve = "exp"})
-			p.mods = [{source = "velocity", dest = "cutoff", amount = 1.2}, {source = "key", dest = "cutoff", amount = 0.5}, {source = "mod_wheel", dest = "cutoff", amount = -1.5}]
-			p.velocity_sens = 0.7
-			p.polyphony = 12
-			p.effects = [{type = "resonator", freq1_hz = 350.0, freq2_hz = 900.0, freq3_hz = 2400.0, q1 = 3.0, q2 = 3.0, q3 = 2.0, mix = 0.3}, _rev(0.18, 0.55)]
-			p.category = "bell"
-			return p
-		109:  # bagpipe: a nasal chanter over two drones (A2 and A1, fixed), one voice played legato
-			var p := _woodwind({reed = "double", width = 0.14, cutoff = 3500.0, body = [1200.0, 2600.0, 4200.0], breath = 0.02, vib = 0.0, scoop = 0.0, body_mix = 0.5, release = 0.05})
-			p.oscillators.append({shape = "saw", fixed_hz = 110.0, level = 0.18, filter = "none", drift = 0.3})
-			p.oscillators.append({shape = "saw", fixed_hz = 55.0, level = 0.16, filter = "none", drift = 0.3})
-			p.mode = "legato"
-			p.polyphony = 1
-			return p
+		108: return _kalimba()
+		109: return _bagpipe()
 		110:  # fiddle: the violin played folk: quicker bow, scratchier, less vibrato, brighter
 			return _bowed({cutoff = 4800.0, hp = 190.0, attack = 0.035, vib = 0.07, vib_delay = 0.5, hair = 0.02, room = 0.14, seed = 5, wide_hz = 2000.0,
 				kl = [[55, 1.7], [61, -0.3], [67, -2.0], [71, -3.1], [72, -6.5], [73, -3.6], [79, -5.0], [83, -6.0], [84, -8.8], [85, -6.5], [88, -7.2]]})
-		111:  # shehnai: a small, very nasal double reed, a wide vibrato and bends into notes
-			return _woodwind({reed = "double", width = 0.1, cutoff = 3800.0, body = [1300.0, 2700.0, 4300.0], breath = 0.03, vib = 0.18, vib_hz = 5.8, vib_delay = 0.25,
-				scoop = -0.8, body_mix = 0.6})
+		111: return _shehnai()
 	return null
 
 
