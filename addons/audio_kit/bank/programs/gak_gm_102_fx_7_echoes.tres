@@ -7,79 +7,136 @@ resource_name = "gak_gm_102_fx_7_echoes"
 script = ExtResource("1_fc628")
 category = "fx"
 oscillators = Array[Dictionary]([{
-&"level": 0.35,
-&"shape": "saw",
-&"stack": 2,
-&"stack_cents": 10.0
+&"filter": "none",
+&"level": 0.55,
+&"normalize": false,
+&"partials": [{
+&"decay_s": 0.9,
+&"level": 1.0,
+&"ratio": 1.0
 }, {
-&"level": 0.12,
-&"semitones": 12.0,
+&"decay_s": 0.6,
+&"level": 0.42,
+&"ratio": 2.0
+}, {
+&"decay_s": 0.4,
+&"level": 0.2,
+&"ratio": 3.0
+}, {
+&"decay_s": 0.35,
+&"level": 0.2,
+&"ratio": 4.0
+}, {
+&"decay_s": 0.12,
+&"level": 0.07,
+&"ratio": 10.8
+}],
+&"shape": "partials",
+&"velocity_sens": 0.4
+}, {
+&"cents": 5.0,
+&"drift": 0.8,
+&"free": true,
+&"level": 0.2,
+&"level_env": 4,
+&"pan": -0.4,
+&"shape": "saw"
+}, {
+&"cents": -5.0,
+&"drift": 0.8,
+&"free": true,
+&"level": 0.16,
+&"level_env": 4,
+&"pan": 0.4,
 &"shape": "square"
 }])
-unison = 2
-detune_cents = 8.0
-spread = 0.7
 filter = {
-&"cutoff_hz": 900.0,
-&"drive": 1.2,
-&"resonance": 0.3,
-&"type": "ladder"
+&"cutoff_hz": 1200.0,
+&"q": 0.8,
+&"slope_db": 24.0,
+&"type": "lowpass"
 }
 amp_env = {
-&"attack_s": 0.02,
-&"decay_s": 0.8,
-&"release_s": 0.8,
-&"sustain": 0.6
+&"attack_s": 0.002,
+&"decay_s": 1.0,
+&"release_s": 0.6,
+&"sustain": 1.0
 }
-env2 = {
+env3 = {
 &"attack_s": 0.0,
 &"curve": "exp",
-&"decay_s": 0.4,
+&"decay_s": 0.035,
+&"release_s": 0.05,
+&"sustain": 0.0
+}
+envelopes = Array[Dictionary]([{
 &"release_s": 0.5,
-&"sustain": 0.25
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.02
+}, {
+&"amount": -1.0,
+&"curve": "power",
+&"level": 0.3,
+&"time_s": 0.9
+}],
+&"start": 0.0,
+&"sustain": 1
+}])
+slop = {
+&"cutoff_octaves": 0.05,
+&"env_time": 0.08,
+&"level_db": 0.5,
+&"pitch_cents": 2.0
 }
 drift = {
-&"cents": 3.0,
-&"rate_hz": 0.3
+&"cents": 2.5,
+&"rate_hz": 0.35
 }
 mods = Array[Dictionary]([{
-&"amount": 2.0,
-&"dest": "cutoff",
-&"source": "env2"
+&"amount": 1.2,
+&"dest": "pitch",
+&"source": "env3"
 }, {
 &"amount": 0.5,
+&"dest": "pitch",
+&"source": "env3",
+&"via": "random"
+}, {
+&"amount": 0.8,
+&"dest": "cutoff",
+&"source": "env4"
+}, {
+&"amount": 0.6,
 &"dest": "cutoff",
 &"source": "key"
 }, {
 &"amount": 0.6,
 &"dest": "cutoff",
 &"source": "velocity"
+}, {
+&"amount": 0.25,
+&"dest": "fx1.feedback",
+&"source": "mod_wheel"
 }])
 polyphony = 12
 velocity_sens = 0.4
-gain_db = -4.8
+key_levels = [[36, 2.1], [48, 1.0], [60, 0.0], [72, -0.3], [84, 0.2], [96, -2.0]]
+gain_db = -9.7
 seed = 102
 effects = Array[Dictionary]([{
-&"damp_hz": 2500.0,
+&"damp_hz": 3200.0,
 &"feedback": 0.55,
-&"mix": 0.38,
+&"mix": 0.5,
 &"mode": "pingpong",
 &"time_ms": 375.0,
-&"time_sync": "1/4",
-&"type": "delay"
-}, {
-&"damp_hz": 3000.0,
-&"feedback": 0.35,
-&"mix": 0.15,
-&"mode": "cross",
-&"time_ms": 375.0,
-&"time_sync": "1/8.",
+&"time_sync": "1/8",
 &"type": "delay"
 }, {
 &"damp": 0.5,
 &"low_cut_hz": 120.0,
-&"mix": 0.28,
+&"mix": 0.22,
 &"predelay_ms": 20.0,
-&"room": 0.85,
+&"room": 0.82,
 &"type": "reverb"
 }])

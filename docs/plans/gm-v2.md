@@ -609,6 +609,22 @@ The old pads live on in the creative library (`addons/audio_kit/patches/creative
 
 Demos: `out/gm_v2/pads/` (and `pads_before/`).
 
+## 14. Synth effects (96–103)
+
+Measured on eight recordings (synthmania.com; MT-32 Ice Rain, Soundtrack, Atmosphere, Warm Bell, Echo Bell, Echo Pan; D-50 Soundtrack, Nylon Atmosphere). What they show:
+
+- **Ice Rain** is a struck, dying tone under ticks at 7.7 a second, each a burst at 6–14 kHz and a glassy ping near 1.5–2 kHz. Each of our notes brings 2.6 a second, so a chord makes the shower; at 7.7 per note a chord became a steady hiss.
+- **Soundtrack** sounds a fifth on every key. It takes half a second to arrive, is brightest then, and settles within about a second.
+- **Atmosphere** is a nylon pluck about 5 dB over a pad that stays.
+- **Warm Bell** (the guide for crystal) is harmonics 1, 2, 3, 6, 12 and 24, the 3rd and 6th in detuned pairs.
+- **Echo Pan** answers on the other side 0.28 s later, nearly as loud.
+
+Brightness, goblins and sci-fi had no recording. A stepped random LFO on a resonant filter clicks at each jump, so sci-fi's steps are drawn with a short glide.
+
+Levels: a held chord at −16.3 LUFS, `FX_KEY_LEVELS` up the keyboard. Four old ones are in the creative library, the user's pick: Monsoon Window (96), Iron Horizon (97), Harp in the Mist (99), Bog Mumblers (101).
+
+Demos: `out/gm_v2/synthfx/` (and `synthfx_before/`).
+
 ## Revisit: the string programs with stiffness
 
 - **Harpsichord (6): rebuilt** on the guitars' string model, measured on VCSL's French harpsichord ("Normal", 28 notes D1-C6, named an octave low; CC0, `D:/12_library/gak/reference/vcsl/harpsichord_french_normal`). The recording is bright (2-3.5 kHz at 50 ms against the old 0.7-1.3 kHz in the bass and middle) and its upper partials ring long (3-13 dB/s in the bass and middle; the old 10-55). `_HPSD`: a quill's narrow pluck of fixed length (1.1 ms: brighter in the bass, where it is a smaller share of the period), little loss a pass (fb 0.997), very light damping, B 0.0001, a high-pass for the weak low fundamentals, no pickups, the soundboard EQ, a wider chorus for the two 8' choirs, the key-up click; the top shortened by a key-timed envelope; a -3 dB limiter for long notes piling up (the demo phrase peaked past +6 dBFS without it). `_eguitar` gained `fx` (extra effects) and `coupler` (the mod wheel's 4' choir). To -20 dB 1.6-2.7 s in the bass and middle (recording 1.5-4.6; the old ran into the held key), 0.64-1.1 s at the top (0.4-0.9). Still a cleaner pulse than the recording's grainy two-choir texture. C4 at velocity 0.66 at -19.5 LUFS, as the keys family.

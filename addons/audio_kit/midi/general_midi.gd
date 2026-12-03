@@ -229,8 +229,8 @@ const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: 1.9, 5: -5.8, 6: -2
 	60: -1.3, 61: -6.6, 62: -0.9, 63: -6.2, 64: -8.3, 65: -3.9, 66: -5.6, 67: -11.1, 68: -9.1, 69: -4.8,
 	70: -1.8, 71: -14.1, 72: 4.2, 73: -0.5, 74: -4.4, 75: -6.9, 76: -4.1, 77: 1.6, 78: -4.4, 79: -5.5,
 	80: -2.7, 81: -4.5, 82: -3.6, 83: 0.3, 84: -0.5, 85: -8.5, 86: -5.9, 87: -5.5, 88: -2.7, 89: -1.8,
-	90: -1.6, 91: 0.4, 92: -7.5, 93: -9.2, 94: -3.6, 95: -7.3, 96: -7.0, 97: -7.4, 98: -4.8, 99: 3.2,
-	100: -0.8, 101: 10.1, 102: 0.8, 103: -0.6, 104: -3.4, 105: -1.5, 106: -2.8, 107: -2.2, 108: -3.6,
+	90: -1.6, 91: 0.4, 92: -7.5, 93: -9.2, 94: -3.6, 95: -7.3, 96: -5.3, 97: -7.5, 98: -1.5, 99: -5.7,
+	100: -5.4, 101: 2.8, 102: -7.5, 103: -6.8, 104: -3.4, 105: -1.5, 106: -2.8, 107: -2.2, 108: -3.6,
 	109: -5.6, 110: -2.3, 111: -2.2, 112: -9.4, 113: 7.7, 114: -4.8, 115: -7.0, 116: -11.4, 117: -7.9,
 	118: -1.5, 119: -2.1, 120: 3.5, 121: 6.3, 122: -4.4, 123: -9.5, 124: -9.4, 125: -11.8, 126: 10.5,
 	127: -10.1}
@@ -251,8 +251,8 @@ const BALANCE_DB := {0: -0.8, 2: 1.2, 3: 2.2, 4: 3.4, 5: -4.5, 6: -1.4, 7: 3.0, 
 	60: -4.4, 61: -2.2, 62: -6.4, 63: -7.1, 64: -1.5, 65: -2.2, 66: 0.2, 67: 5.8, 68: 1.6, 69: -0.2,
 	70: -2.3, 71: -0.1, 72: -0.2, 73: 1.7, 74: -7.5, 75: -5.6, 76: -3.7, 77: 0.2, 78: -4.4, 79: -5.3,
 	80: -7.5, 81: -0.4, 82: -5.9, 83: -3.9, 84: -3.2, 85: 1.5, 86: -0.3, 87: -3.3, 88: -8.4, 89: -8.4,
-	90: -7.2, 91: -6.5, 92: -8.2, 93: -4.7, 94: -6.5, 95: -6.5, 96: -3.0, 97: -4.1, 98: -6.0, 99: -7.0,
-	100: -4.6, 101: -7.3, 102: -5.6, 103: -4.4, 104: -0.7, 105: 3.0, 106: 1.1, 107: 0.9, 108: -7.4,
+	90: -7.2, 91: -6.5, 92: -8.2, 93: -4.7, 94: -6.5, 95: -6.5, 96: -3.8, 97: -7.4, 98: -7.7, 99: -2.8,
+	100: -4.4, 101: -6.1, 102: -2.2, 103: -7.5, 104: -0.7, 105: 3.0, 106: 1.1, 107: 0.9, 108: -7.4,
 	109: -0.9, 110: -7.7, 111: -2.9, 112: 0.3, 113: -1.7, 114: -3.7, 115: 5.1, 116: 1.4, 117: 0.6,
 	118: -4.7, 119: -3.9, 120: 5.0, 121: -3.7, 122: -3.2, 123: -9.9, 124: -7.2, 125: 0.6, 126: -3.7,
 	127: 1.6}
@@ -1281,105 +1281,130 @@ static func _pad(program: int) -> AKPatch:
 	return p
 
 
-## Synth effects model: textures more than notes. Each program is a pad bed plus its event: rain's
-## droplets (a grain cloud of falling pings) and hiss, a soundtrack's dark swell, crystal's FM
-## sparkle and grains, atmosphere's plucked comb over air, brightness's excited shimmer, goblins'
-## wandering formants through a frequency shifter, echoes' tempo delays, sci-fi's FM sweeps, a
-## shifter with feedback and a stutter.
+## The effects' levels up the keyboard (96-103), so a chord stays even.
+const FX_KEY_LEVELS := [[[36, 2.4], [48, 0.7], [60, 0.0], [72, 1.8], [84, -0.4], [96, -2.0]],
+	[[36, 0.9], [48, 1.4], [60, 0.0], [72, 0.5], [84, -0.6], [96, -2.0]],
+	[[36, 3.6], [48, 1.7], [60, 0.0], [72, -0.9], [84, -1.9], [96, -2.7]],
+	[[36, -0.9], [48, 0.3], [60, 0.0], [72, 1.0], [84, 0.7], [96, -1.7]],
+	[[36, 3.1], [48, 1.7], [60, 0.0], [72, -0.7], [84, -2.1], [96, -3.7]],
+	[[36, 5.4], [48, 1.9], [60, 0.0], [72, -2.2], [84, 1.3], [96, -0.7]],
+	[[36, 2.1], [48, 1.0], [60, 0.0], [72, -0.3], [84, 0.2], [96, -2.0]],
+	[[36, -0.3], [48, -0.3], [60, 0.0], [72, -2.0], [84, -3.4], [96, -7.0]]]
+
+
+## Synth effects model: 96-103, textures as much as notes. Rain, soundtrack, atmosphere and echoes after the MT-32's and
+## D-50's sounds of those names ("Ice Rain", "Soundtrack", "Atmosphere", "Echo Bell" and "Echo Pan"), crystal guided by the
+## MT-32's "Warm Bell" (synthmania.com's recordings, measured only); brightness, goblins and sci-fi had none to go by.
 static func _fx(program: int) -> AKPatch:
 	var p: AKPatch
 	var fx: Array[Dictionary] = []
+	var dr := 0.8
 	match program:
-		96:   # rain: droplets (perc grains two octaves up, sprayed in pitch and space), a soft pad, a hiss
-			p = _new([{shape = "grains", source = "sine", density = 18.0, grain_ms = 30.0, jitter = 1.0, spray = 12.0, pan_spread = 0.9,
-					envelope = "perc", semitones = 24.0, level = 0.9, filter = "none"},
-				{shape = "triangle", level = 0.3}, {shape = "saw", level = 0.12, cents = 8.0}, {shape = "noise", color = "pink", level = 0.04}],
-				{type = "lowpass", cutoff_hz = 1500.0, q = 0.7}, {attack_s = 0.25, decay_s = 1.0, sustain = 0.8, release_s = 1.5})
-			p.mods = [{source = "key", dest = "cutoff", amount = 0.4}, {source = "mod_wheel", dest = "osc1.level", amount = 0.5}]
-			fx = [{type = "chorus", rate_hz = 0.3, depth_ms = 3.0, mix = 0.25}, _dly("1/8.", 0.3, 0.15), _rev(0.35, 0.85, 20.0)]
-		97:   # soundtrack: a dark cinematic swell: low saws and a digital table, a slow filter, long echoes
-			p = _new([{shape = "saw", level = 0.4, stack = 3, stack_cents = 18.0}, {shape = "table", table = "digital", position = 0.3, level = 0.25},
-				{shape = "sine", semitones = -12.0, level = 0.25, filter = "none", drift = 0.0}],
-				{type = "lowpass", cutoff_hz = 500.0, q = 1.0, slope_db = 24.0}, {attack_s = 1.0, decay_s = 2.0, sustain = 0.9, release_s = 2.0})
-			p.env2 = {attack_s = 2.5, decay_s = 3.0, sustain = 0.5, release_s = 2.0}
-			p.lfo2 = {shape = "smooth", rate_hz = 0.12, free = true}
-			p.mods = [{source = "env2", dest = "cutoff", amount = 1.5}, {source = "lfo2", dest = "osc2.position", amount = 0.4},
-				{source = "key", dest = "cutoff", amount = 0.4}, {source = "mod_wheel", dest = "cutoff", amount = 1.5}]
-			p.unison = 2
-			p.detune_cents = 10.0
-			p.spread = 0.9
-			fx = [_dly("1/4.", 0.45, 0.2, "pingpong", 2000.0), _rev(0.42, 0.93, 40.0)]
-		98:   # crystal: a high inharmonic FM bell, a sparkle of grains above it, ping-pong echoes
-			p = _new([{shape = "sine", level = 0.45, fm_from = 2, fm_index = 2.0}, {shape = "sine", level = 0.0, ratio = 3.0, level_env = 2, drift = 0.0},
-				{shape = "sine", level = 0.2, ratio = 2.0, cents = 5.0, fm_from = 4, fm_index = 1.5}, {shape = "sine", level = 0.0, ratio = 7.13, level_env = 3, drift = 0.0},
-				{shape = "grains", source = "triangle", density = 10.0, grain_ms = 40.0, jitter = 0.8, spray = 0.0, pan_spread = 1.0, envelope = "perc",
-					semitones = 24.0, level = 0.35, level_env = 3}],
-				{type = "off"}, {attack_s = 0.001, decay_s = 2.5, sustain = 0.15, release_s = 1.5, curve = "exp"})
-			p.env2 = {attack_s = 0.0, decay_s = 1.2, sustain = 0.15, release_s = 1.0, curve = "exp"}
-			p.env3 = {attack_s = 0.0, decay_s = 0.6, sustain = 0.0, release_s = 0.6, curve = "exp"}
-			p.mods = [{source = "velocity", dest = "osc1.fm", amount = 1.0}]
-			fx = [_dly("1/8", 0.4, 0.22), {type = "chorus", rate_hz = 0.4, depth_ms = 2.0, mix = 0.2}, _rev(0.32, 0.88, 20.0)]
-		99:   # atmosphere: a plucked string (noise burst into a long comb) over a breathy pad
-			p = _new([{shape = "noise", level = 0.6, level_env = 3, filter = "1"}, {shape = "saw", level = 0.12, filter = "1", level_env = 3},
-				{shape = "saw", level = 0.3, stack = 4, stack_cents = 16.0, filter = "2", level_env = 4}, {shape = "noise", color = "pink", level = 0.03, filter = "2"}],
-				{type = "lowpass", cutoff_hz = 6000.0, q = 0.6}, {attack_s = 0.001, decay_s = 1.0, sustain = 1.0, release_s = 1.5})
-			p.filter2 = {type = "lowpass", cutoff_hz = 1100.0, q = 0.7, slope_db = 24.0}
+		96:   # rain: the MT-32's "Ice Rain": a softly struck string over icy ticks falling about eight a second under a chord, each note with its
+			# own share of the shower, high and glassy
+			p = _new([{shape = "partials", partials = [{ratio = 1.0, level = 1.0, decay_s = 1.6}, {ratio = 2.0, level = 0.55, decay_s = 1.1}, {ratio = 3.0, level = 0.4, decay_s = 0.8}, {ratio = 4.0, level = 0.16, decay_s = 0.5}, {ratio = 5.0, level = 0.1, decay_s = 0.4}], normalize = false, level = 0.4, filter = "none", velocity_sens = 0.4},
+				{shape = "triangle", level = 0.26, cents = 5.0, drift = dr, free = true, filter = "1"}, {shape = "saw", level = 0.16, cents = -5.0, drift = dr, free = true, filter = "1"},
+				{shape = "grains", source = "noise", density = 2.6, grain_ms = 70.0, jitter = 0.35, pan_spread = 0.9, envelope = "perc", level = 0.34, filter = "2", level_env = 4},
+				{shape = "grains", source = "sine", fixed_hz = 1780.0, density = 2.6, grain_ms = 170.0, jitter = 0.35, spray = 3.5, pan_spread = 0.8, envelope = "perc", level = 0.16, filter = "none", level_env = 4},
+				{shape = "grains", source = "sine", fixed_hz = 9800.0, density = 1.8, grain_ms = 70.0, jitter = 0.6, spray = 4.0, pan_spread = 1.0, envelope = "perc", level = 0.07, filter = "none", level_env = 4}],
+				{type = "lowpass", cutoff_hz = 900.0, q = 0.6, slope_db = 24.0}, {attack_s = 0.004, decay_s = 1.0, sustain = 1.0, release_s = 1.2})
+			p.filter2 = {type = "bandpass", cutoff_hz = 9500.0, q = 1.2}
 			p.filter_routing = "parallel"
-			p.comb = {semitones = 0.0, feedback = 0.997, damp_hz = 3500.0, damp_track = 1.0}
-			p.env3 = {attack_s = 0.0, decay_s = 0.006, sustain = 0.0, release_s = 0.01, curve = "exp"}
-			p.envelopes = [{attack_s = 0.6, decay_s = 1.0, sustain = 1.0, release_s = 1.5}]
-			p.mods = [{source = "key", dest = "cutoff2", amount = 0.4}, {source = "mod_wheel", dest = "cutoff2", amount = 1.2}]
-			fx = [{type = "chorus", rate_hz = 0.4, depth_ms = 3.0, mix = 0.3}, _dly("1/4", 0.3, 0.12), _rev(0.32, 0.88, 25.0)]
-		100:  # brightness: a bright, airy stack, a high-pass, an exciter and a shimmer octave
-			p = _new([{shape = "saw", level = 0.4, stack = 3, stack_cents = 14.0}, {shape = "table", table = "bright", position = 0.6, semitones = 12.0, level = 0.25}],
-				{type = "lowpass", cutoff_hz = 5000.0, q = 0.9}, {attack_s = 0.3, decay_s = 1.0, sustain = 0.9, release_s = 1.4})
-			p.filter2 = {type = "highpass", cutoff_hz = 450.0, q = 0.7}
-			p.lfo2 = {shape = "sine", rate_hz = 0.2, free = true}
-			p.mods = [{source = "lfo2", dest = "cutoff", amount = 0.5}, {source = "lfo2", dest = "osc2.position", amount = 0.3}]
-			p.unison = 2
-			p.detune_cents = 12.0
-			p.spread = 1.0
-			fx = [{type = "exciter", freq_hz = 4000.0, drive = 0.5, mix = 0.4}, {type = "pitch", semitones = 12.0, window_ms = 80.0, mix = 0.15},
-				{type = "chorus", rate_hz = 0.35, depth_ms = 3.0, mix = 0.3}, _rev(0.38, 0.92, 30.0)]
-		101:  # goblins: an eerie swell: formants wandering at random, a pitch that sags and wobbles, a
-			# frequency shifter's inharmonic smear
-			p = _new([{shape = "saw", level = 0.4, stack = 2, stack_cents = 20.0}, {shape = "pulse", width = 0.2, semitones = -12.0, level = 0.25}],
-				{type = "formant", vowel = 0.5, formant_set = "bass", formant_shift = 0.0, formant_q = 1.3}, {attack_s = 1.2, decay_s = 1.0, sustain = 0.9, release_s = 1.5})
-			p.filter2 = {type = "lowpass", cutoff_hz = 3500.0, q = 0.7}
-			p.lfo2 = {shape = "smooth", rate_hz = 0.9}
-			p.lfos = [{shape = "smooth", rate_hz = 0.35}]
+			p.envelopes = [{stages = [{time_s = 0.25, level = 1.0}, {time_s = 5.0, level = 0.6}], start = 0.3, sustain = 1, release_s = 0.9}]
+			p.lfo2 = {shape = "smooth", rate_hz = 0.3}
+			p.mods = [{source = "key", dest = "cutoff", amount = 0.6}, {source = "lfo2", dest = "cutoff2", amount = 0.25}, {source = "lfo2", dest = "osc5.pitch", amount = 3.0}, {source = "velocity", dest = "cutoff", amount = 0.5},
+				{source = "mod_wheel", dest = "osc4.level", amount = 0.35}, {source = "mod_wheel", dest = "osc5.level", amount = 0.15}]
+			fx = [{type = "chorus", rate_hz = 0.3, depth_ms = 3.0, mix = 0.25}, _dly("1/8.", 0.25, 0.1), _rev(0.32, 0.85, 20.0)]
+		97:   # soundtrack: the D-50's: every key sounds its fifth too; brightest as it arrives after half a second, then settling
+			p = _new([{shape = "pulse", width = 0.4, level = 0.38, cents = 5.0, drift = dr, free = true, pan = -0.6}, {shape = "saw", level = 0.3, cents = -5.0, drift = dr, free = true, pan = 0.6},
+				{shape = "pulse", width = 0.35, semitones = 7.0, level = 0.34, cents = 3.0, drift = dr, free = true, pan = 0.4}, {shape = "saw", semitones = 7.0, level = 0.2, cents = -6.0, drift = dr, free = true, pan = -0.4}],
+				{type = "lowpass", cutoff_hz = 1700.0, q = 0.7, slope_db = 24.0}, {stages = [{time_s = 0.5, level = 1.0, curve = "power", amount = 0.5}, {time_s = 1.2, level = 0.85}], start = 0.0, sustain = 1, release_s = 1.0})
+			p.env2 = {stages = [{time_s = 0.5, level = 1.0}, {time_s = 1.4, level = 0.45, curve = "power", amount = -1.0}], start = 0.4, sustain = 1, release_s = 1.0}
+			p.lfo2 = {shape = "smooth", rate_hz = 0.4}
+			p.lfos = [{shape = "sine", rate_hz = 0.6}]
+			p.mods = [{source = "env2", dest = "cutoff", amount = 2.2}, {source = "key", dest = "cutoff", amount = 0.5}, {source = "velocity", dest = "cutoff", amount = 0.5}, {source = "lfo2", dest = "cutoff", amount = 0.2},
+				{source = "lfo3", dest = "osc1.width", amount = 0.08}, {source = "lfo3", dest = "osc3.width", amount = -0.08}, {source = "random", dest = "lfo3.rate", amount = 0.3}, {source = "mod_wheel", dest = "cutoff", amount = 1.3}]
+			fx = [{type = "chorus", rate_hz = 0.35, depth_ms = 3.0, mix = 0.3}, _dly("1/4.", 0.3, 0.1), _rev(0.36, 0.9, 30.0)]
+		98:   # crystal: struck glass: the note, its third, sixth and twelfth harmonics in pairs a few cents apart so they shimmer, a
+			# spark at the very top, and a faint glow left behind
+			p = _new([{shape = "partials", partials = [{ratio = 1.0, level = 1.0, decay_s = 1.8}, {ratio = 2.0, level = 0.3, decay_s = 1.2}, {ratio = 3.0, level = 0.5, decay_s = 1.1}, {ratio = 6.0, level = 0.24, decay_s = 0.8}, {ratio = 8.0, level = 0.12, decay_s = 0.4}, {ratio = 12.0, level = 0.12, decay_s = 0.45}, {ratio = 24.0, level = 0.12, decay_s = 0.18}], normalize = false, level = 0.4, cents = 4.0, pan = -0.6, velocity_sens = 0.3},
+				{shape = "partials", partials = [{ratio = 1.0, level = 0.7, decay_s = 1.5}, {ratio = 3.0, level = 0.5, decay_s = 1.3}, {ratio = 6.0, level = 0.24, decay_s = 0.9}, {ratio = 12.0, level = 0.12, decay_s = 0.4}, {ratio = 19.3, level = 0.08, decay_s = 0.12}], normalize = false, phase_spread = 1.0, level = 0.4, cents = -5.0, pan = 0.6, velocity_sens = 0.3},
+				{shape = "triangle", level = 0.1, cents = 3.0, drift = dr, free = true, level_env = 4}, {shape = "triangle", semitones = 12.0, level = 0.05, cents = -3.0, drift = dr, free = true, level_env = 4}],
+				{type = "lowpass", cutoff_hz = 9000.0, q = 0.5}, {attack_s = 0.001, decay_s = 1.0, sustain = 1.0, release_s = 1.0})
+			p.envelopes = [{stages = [{time_s = 0.4, level = 1.0}, {time_s = 6.0, level = 0.5}], start = 0.0, sustain = 1, release_s = 1.0}]
+			p.mods = [{source = "velocity", dest = "cutoff", amount = 0.8}, {source = "random", dest = "osc2.pitch", amount = 0.03}, {source = "mod_wheel", dest = "osc4.level", amount = 0.2}]
+			fx = [{type = "chorus", rate_hz = 0.4, depth_ms = 2.0, mix = 0.2}, _dly("1/8.", 0.35, 0.17), _rev(0.3, 0.87, 20.0)]
+		99:   # atmosphere: a nylon string plucked, and a soft pad that was there under it all along
+			p = _new([{shape = "partials", partials = 20, rolloff = 1.15, decay_s = 1.1, damping = 0.75, stretch = 0.00006, phase_spread = 0.3, level_jitter_db = 3.0, decay_jitter = 0.25, tilt_velocity = 3.0, normalize = false, level = 0.5, filter = "none", velocity_sens = 0.5},
+				{shape = "noise", color = "pink", level = 0.22, level_env = 3, filter = "1"},
+				{shape = "saw", level = 0.3, cents = 6.0, drift = dr, free = true, filter = "2", level_env = 4, pan = -0.7}, {shape = "saw", level = 0.3, cents = -6.0, drift = dr, free = true, filter = "2", level_env = 4, pan = 0.7}],
+				{type = "bandpass", cutoff_hz = 1600.0, q = 0.7}, {attack_s = 0.001, decay_s = 1.0, sustain = 1.0, release_s = 0.9})
+			p.filter2 = {type = "lowpass", cutoff_hz = 950.0, q = 0.6, slope_db = 24.0}
+			p.filter_routing = "parallel"
+			p.env3 = {attack_s = 0.001, decay_s = 0.012, sustain = 0.0, release_s = 0.02, curve = "exp"}
+			p.envelopes = [{stages = [{time_s = 0.25, level = 0.75}, {time_s = 1.5, level = 1.0}], start = 0.0, sustain = 1, release_s = 1.0}]
+			p.lfo2 = {shape = "smooth", rate_hz = 0.35}
+			p.mods = [{source = "key", dest = "cutoff2", amount = 0.6}, {source = "lfo2", dest = "cutoff2", amount = 0.25}, {source = "random", dest = "osc2.level", amount = 0.06}, {source = "mod_wheel", dest = "cutoff2", amount = 1.2}]
+			fx = [{type = "chorus", rate_hz = 0.4, depth_ms = 3.0, mix = 0.28}, _dly("1/4", 0.25, 0.08), _rev(0.3, 0.87, 25.0)]
+		100:  # brightness: light rather than weight: a bright pulse pair with the bottom taken off, a bell edge as each note
+			# lights up, the top slowly opening and closing
+			p = _new([{shape = "saw", level = 0.34, cents = 6.0, drift = dr, free = true, pan = -0.7}, {shape = "pulse", width = 0.3, level = 0.3, cents = -6.0, drift = dr, free = true, pan = 0.7},
+				{shape = "saw", semitones = 12.0, level = 0.2, cents = 4.0, drift = dr, free = true},
+				{shape = "partials", partials = [{ratio = 2.0, level = 0.5, decay_s = 0.9}, {ratio = 4.0, level = 0.5, decay_s = 0.7}, {ratio = 7.0, level = 0.3, decay_s = 0.45}, {ratio = 11.0, level = 0.2, decay_s = 0.25}], normalize = false, level = 0.2, filter = "none", velocity_sens = 0.6}],
+				{type = "lowpass", cutoff_hz = 2600.0, q = 0.8}, {stages = [{time_s = 0.05, level = 0.7}, {time_s = 0.6, level = 1.0}], start = 0.0, sustain = 1, release_s = 1.0})
+			p.filter2 = {type = "highpass", cutoff_hz = 260.0, q = 0.6}
+			p.lfo2 = {shape = "smooth", rate_hz = 0.25}
+			p.mods = [{source = "key", dest = "cutoff", amount = 0.4}, {source = "key", dest = "cutoff2", amount = 0.6}, {source = "lfo2", dest = "cutoff", amount = 0.5}, {source = "velocity", dest = "cutoff", amount = 0.7}, {source = "mod_wheel", dest = "cutoff", amount = 1.0}]
+			fx = [{type = "chorus", rate_hz = 0.4, depth_ms = 3.0, mix = 0.35}, _dly("1/8.", 0.25, 0.08), _rev(0.34, 0.9, 25.0)]
+		101:  # goblins: something muttering in the dark: a low voice whose mouth keeps moving, sagging as it swells, a whisper that
+			# comes and goes over it; no two of them together
+			p = _new([{shape = "saw", level = 0.4, cents = 9.0, drift = 1.5, free = true, filter = "1", pan = -0.6}, {shape = "pulse", width = 0.2, level = 0.3, cents = -9.0, drift = 1.5, free = true, filter = "1", pan = 0.6},
+				{shape = "triangle", semitones = -12.0, level = 0.17, drift = 1.0, free = true, filter = "none"}, {shape = "noise", color = "pink", level = 0.032, filter = "2", level_env = 4}],
+				{type = "formant", vowel = 0.5, formant_set = "bass", formant_shift = 2.0, formant_q = 1.2}, {stages = [{time_s = 0.5, level = 0.8}, {time_s = 1.0, level = 1.0}], start = 0.0, sustain = 1, release_s = 1.3})
+			p.filter2 = {type = "bandpass", cutoff_hz = 1400.0, q = 3.0}
+			p.filter_routing = "parallel"
 			p.env2 = {attack_s = 2.0, decay_s = 1.0, sustain = 1.0, release_s = 1.0}
-			p.mods = [{source = "lfo2", dest = "vowel", amount = 0.45}, {source = "lfo3", dest = "pitch", amount = 0.35},
-				{source = "env2", dest = "pitch", amount = -0.4}, {source = "mod_wheel", dest = "vowel", amount = 0.4}]
-			fx = [{type = "freqshift", shift_hz = -9.0, stereo = 0.6, echo_ms = 120.0, feedback = 0.35, mix = 0.45}, _rev(0.34, 0.85, 25.0)]
-		102:  # echoes: a soft, plucky saw and square with a sustain, drowned in tempo echoes
-			p = _new([{shape = "saw", level = 0.35, stack = 2, stack_cents = 10.0}, {shape = "square", semitones = 12.0, level = 0.12}],
-				{type = "ladder", cutoff_hz = 900.0, resonance = 0.3, drive = 1.2}, {attack_s = 0.02, decay_s = 0.8, sustain = 0.6, release_s = 0.8})
-			p.env2 = {attack_s = 0.0, decay_s = 0.4, sustain = 0.25, release_s = 0.5, curve = "exp"}
-			p.mods = [{source = "env2", dest = "cutoff", amount = 2.0}, {source = "key", dest = "cutoff", amount = 0.5},
-				{source = "velocity", dest = "cutoff", amount = 0.6}]
-			p.unison = 2
-			p.detune_cents = 8.0
-			p.spread = 0.7
-			fx = [_dly("1/4", 0.55, 0.38, "pingpong", 2500.0), _dly("1/8.", 0.35, 0.15, "cross", 3000.0), _rev(0.28, 0.85, 20.0)]
-		103:  # sci-fi: an FM voice whose index and filter jump at random, a frequency shifter swept with
-			# feedback, a stutter
-			p = _new([{shape = "sine", level = 0.45, fm_from = 2, fm_index = 3.0}, {shape = "sine", level = 0.0, ratio = 0.5, drift = 0.0},
-				{shape = "pulse", width = 0.2, level = 0.2, cents = 10.0}],
-				{type = "ladder", cutoff_hz = 1800.0, resonance = 0.65, drive = 1.4}, {attack_s = 0.05, decay_s = 1.0, sustain = 0.85, release_s = 1.0})
-			p.lfo2 = {shape = "random", rate_hz = 7.0}
-			p.lfos = [{shape = "sine", rate_hz = 0.15, free = true}]
-			p.mods = [{source = "lfo2", dest = "osc1.fm", amount = 2.0}, {source = "lfo2", dest = "cutoff", amount = 1.0},
-				{source = "lfo3", dest = "fx1.shift_hz", amount = 60.0}, {source = "mod_wheel", dest = "fx2.mix", amount = 0.6}]
-			fx = [{type = "freqshift", shift_hz = 0.0, stereo = 0.5, echo_ms = 90.0, feedback = 0.45, mix = 0.5},
-				{type = "stutter", rate_hz = 16.0, resample_hz = 1.5, softness = 0.3, pitch = 0.0, mix = 0.25}, _rev(0.3, 0.85, 20.0)]
-	if p.drift.is_empty():
-		p.drift = {cents = 3.0, rate_hz = 0.3}
+			p.envelopes = [{stages = [{time_s = 0.8, level = 1.0}, {time_s = 2.0, level = 0.5}], start = 0.0, sustain = 1, release_s = 0.8}]
+			p.lfo2 = {shape = "smooth", rate_hz = 1.4}
+			p.lfos = [{shape = "smooth", rate_hz = 0.4}, {shape = "smooth", rate_hz = 2.2}]
+			p.mods = [{source = "lfo2", dest = "vowel", amount = 0.5}, {source = "lfo3", dest = "pitch", amount = 0.3}, {source = "env2", dest = "pitch", amount = -0.3}, {source = "random", dest = "lfo2.rate", amount = 0.6},
+				{source = "lfo4", dest = "cutoff2", amount = 0.9}, {source = "lfo4", dest = "osc4.level", amount = 0.028}, {source = "lfo4", dest = "amp", amount = 0.2}, {source = "mod_wheel", dest = "lfo2.rate", amount = 1.5}]
+			fx = [{type = "freqshift", shift_hz = -6.0, stereo = 0.6, echo_ms = 140.0, feedback = 0.3, mix = 0.3}, _rev(0.34, 0.88, 25.0)]
+		102:  # echoes: the MT-32's "Echo Bell" and "Echo Pan": a drop of a note, its pitch falling into place, answered from the
+			# other side a quarter of a second later, and again
+			p = _new([{shape = "partials", partials = [{ratio = 1.0, level = 1.0, decay_s = 0.9}, {ratio = 2.0, level = 0.42, decay_s = 0.6}, {ratio = 3.0, level = 0.2, decay_s = 0.4}, {ratio = 4.0, level = 0.2, decay_s = 0.35}, {ratio = 10.8, level = 0.07, decay_s = 0.12}], normalize = false, level = 0.55, filter = "none", velocity_sens = 0.4},
+				{shape = "saw", level = 0.2, cents = 5.0, drift = dr, free = true, level_env = 4, pan = -0.4}, {shape = "square", level = 0.16, cents = -5.0, drift = dr, free = true, level_env = 4, pan = 0.4}],
+				{type = "lowpass", cutoff_hz = 1200.0, q = 0.8, slope_db = 24.0}, {attack_s = 0.002, decay_s = 1.0, sustain = 1.0, release_s = 0.6})
+			p.env3 = {attack_s = 0.0, decay_s = 0.035, sustain = 0.0, release_s = 0.05, curve = "exp"}
+			p.envelopes = [{stages = [{time_s = 0.02, level = 1.0}, {time_s = 0.9, level = 0.3, curve = "power", amount = -1.0}], start = 0.0, sustain = 1, release_s = 0.5}]
+			p.mods = [{source = "env3", dest = "pitch", amount = 1.2}, {source = "env3", via = "random", dest = "pitch", amount = 0.5}, {source = "env4", dest = "cutoff", amount = 0.8}, {source = "key", dest = "cutoff", amount = 0.6}, {source = "velocity", dest = "cutoff", amount = 0.6},
+				{source = "mod_wheel", dest = "fx1.feedback", amount = 0.25}]
+			fx = [_dly("1/8", 0.55, 0.5, "pingpong", 3200.0), _rev(0.22, 0.82, 20.0)]
+		103:  # sci-fi: a hollow, glassy drone with a light on it that steps at random, every note blinking at its own pace
+			p = _new([{shape = "square", level = 0.32, cents = 5.0, drift = dr, free = true, filter = "1", pan = -0.5}, {shape = "triangle", level = 0.4, cents = -5.0, drift = dr, free = true, filter = "1", pan = 0.5},
+				{shape = "saw", level = 0.5, drift = dr, free = true, filter = "2"},
+				{shape = "partials", partials = [{ratio = 2.0, level = 0.6, decay_s = 1.6}, {ratio = 5.4, level = 0.4, decay_s = 0.9}, {ratio = 8.9, level = 0.25, decay_s = 0.5}], normalize = false, level = 0.2, filter = "none", velocity_sens = 0.6}],
+				{type = "lowpass", cutoff_hz = 900.0, q = 0.6, slope_db = 24.0}, {stages = [{time_s = 0.04, level = 0.6}, {time_s = 0.8, level = 1.0}], start = 0.0, sustain = 1, release_s = 1.3})
+			p.filter2 = {type = "bandpass", cutoff_hz = 1500.0, q = 7.0}
+			p.filter_routing = "parallel"
+			# Sixteen steps, each glided to over a fifth of its time: a resonant filter clicks at a jump.
+			var pts := []
+			for v: float in [0.1, -0.7, 0.6, -0.2, 1.0, -0.5, 0.3, -1.0, 0.8, -0.1, 0.5, -0.8, 0.2, 0.9, -0.4, 0.0]:
+				pts.append_array([v, v, v, v, v])
+			p.lfo2 = {shape = "custom", points = pts, rate_hz = 0.36, free = true}
+			p.lfos = [{shape = "smooth", rate_hz = 0.3}]
+			p.mods = [{source = "lfo2", dest = "cutoff2", amount = 1.3}, {source = "lfo3", dest = "cutoff2", amount = 0.6}, {source = "random", dest = "lfo2.rate", amount = 0.35}, {source = "key", dest = "cutoff", amount = 0.6}, {source = "key", dest = "cutoff2", amount = 0.4},
+				{source = "velocity", dest = "cutoff", amount = 0.5}, {source = "mod_wheel", dest = "lfo2.rate", amount = 1.5}]
+			fx = [{type = "phaser", rate_hz = 0.12, stages = 6, feedback = 0.4, mix = 0.35}, _dly("1/8.", 0.35, 0.16, "pingpong", 3500.0), _rev(0.34, 0.9, 25.0)]
+	p.drift = {cents = 2.5, rate_hz = 0.35}
+	p.slop = {pitch_cents = 2.0, env_time = 0.08, level_db = 0.5, cutoff_octaves = 0.05}
 	p.velocity_sens = 0.4
 	p.polyphony = 12
 	p.effects = fx
+	p.key_levels = FX_KEY_LEVELS[program - 96]
 	p.category = "fx"
 	return p
+
 
 # ------------------------------------------------------------------ batch 2: the acoustic families
 

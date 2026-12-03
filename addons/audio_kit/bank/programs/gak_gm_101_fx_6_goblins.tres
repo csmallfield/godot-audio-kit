@@ -7,28 +7,54 @@ resource_name = "gak_gm_101_fx_6_goblins"
 script = ExtResource("1_b6x4g")
 category = "fx"
 oscillators = Array[Dictionary]([{
+&"cents": 9.0,
+&"drift": 1.5,
+&"filter": "1",
+&"free": true,
 &"level": 0.4,
-&"shape": "saw",
-&"stack": 2,
-&"stack_cents": 20.0
+&"pan": -0.6,
+&"shape": "saw"
 }, {
-&"level": 0.25,
-&"semitones": -12.0,
+&"cents": -9.0,
+&"drift": 1.5,
+&"filter": "1",
+&"free": true,
+&"level": 0.3,
+&"pan": 0.6,
 &"shape": "pulse",
 &"width": 0.2
+}, {
+&"drift": 1.0,
+&"filter": "none",
+&"free": true,
+&"level": 0.17,
+&"semitones": -12.0,
+&"shape": "triangle"
+}, {
+&"color": "pink",
+&"filter": "2",
+&"level": 0.032,
+&"level_env": 4,
+&"shape": "noise"
 }])
 filter = {
-&"formant_q": 1.3,
+&"formant_q": 1.2,
 &"formant_set": "bass",
-&"formant_shift": 0.0,
+&"formant_shift": 2.0,
 &"type": "formant",
 &"vowel": 0.5
 }
 amp_env = {
-&"attack_s": 1.2,
-&"decay_s": 1.0,
-&"release_s": 1.5,
-&"sustain": 0.9
+&"release_s": 1.3,
+&"stages": [{
+&"level": 0.8,
+&"time_s": 0.5
+}, {
+&"level": 1.0,
+&"time_s": 1.0
+}],
+&"start": 0.0,
+&"sustain": 1
 }
 env2 = {
 &"attack_s": 2.0,
@@ -36,49 +62,88 @@ env2 = {
 &"release_s": 1.0,
 &"sustain": 1.0
 }
+envelopes = Array[Dictionary]([{
+&"release_s": 0.8,
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.8
+}, {
+&"level": 0.5,
+&"time_s": 2.0
+}],
+&"start": 0.0,
+&"sustain": 1
+}])
 lfo2 = {
-&"rate_hz": 0.9,
+&"rate_hz": 1.4,
 &"shape": "smooth"
 }
 lfos = Array[Dictionary]([{
-&"rate_hz": 0.35,
+&"rate_hz": 0.4,
+&"shape": "smooth"
+}, {
+&"rate_hz": 2.2,
 &"shape": "smooth"
 }])
 filter2 = {
-&"cutoff_hz": 3500.0,
-&"q": 0.7,
-&"type": "lowpass"
+&"cutoff_hz": 1400.0,
+&"q": 3.0,
+&"type": "bandpass"
+}
+filter_routing = "parallel"
+slop = {
+&"cutoff_octaves": 0.05,
+&"env_time": 0.08,
+&"level_db": 0.5,
+&"pitch_cents": 2.0
 }
 drift = {
-&"cents": 3.0,
-&"rate_hz": 0.3
+&"cents": 2.5,
+&"rate_hz": 0.35
 }
 mods = Array[Dictionary]([{
-&"amount": 0.45,
+&"amount": 0.5,
 &"dest": "vowel",
 &"source": "lfo2"
 }, {
-&"amount": 0.35,
+&"amount": 0.3,
 &"dest": "pitch",
 &"source": "lfo3"
 }, {
-&"amount": -0.4,
+&"amount": -0.3,
 &"dest": "pitch",
 &"source": "env2"
 }, {
-&"amount": 0.4,
-&"dest": "vowel",
+&"amount": 0.6,
+&"dest": "lfo2.rate",
+&"source": "random"
+}, {
+&"amount": 0.9,
+&"dest": "cutoff2",
+&"source": "lfo4"
+}, {
+&"amount": 0.028,
+&"dest": "osc4.level",
+&"source": "lfo4"
+}, {
+&"amount": 0.2,
+&"dest": "amp",
+&"source": "lfo4"
+}, {
+&"amount": 1.5,
+&"dest": "lfo2.rate",
 &"source": "mod_wheel"
 }])
 polyphony = 12
 velocity_sens = 0.4
-gain_db = 2.8
+key_levels = [[36, 5.4], [48, 1.9], [60, 0.0], [72, -2.2], [84, 1.3], [96, -0.7]]
+gain_db = -3.3
 seed = 101
 effects = Array[Dictionary]([{
-&"echo_ms": 120.0,
-&"feedback": 0.35,
-&"mix": 0.45,
-&"shift_hz": -9.0,
+&"echo_ms": 140.0,
+&"feedback": 0.3,
+&"mix": 0.3,
+&"shift_hz": -6.0,
 &"stereo": 0.6,
 &"type": "freqshift"
 }, {
@@ -86,6 +151,6 @@ effects = Array[Dictionary]([{
 &"low_cut_hz": 120.0,
 &"mix": 0.34,
 &"predelay_ms": 25.0,
-&"room": 0.85,
+&"room": 0.88,
 &"type": "reverb"
 }])

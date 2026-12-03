@@ -114,7 +114,7 @@ The kit's library starts with eight made here:
 | Ghost Piano | Electric piano: Haunted, Drenched, Swirl, Wonky, a little Murky | keys | Haunted, Less Drenched |
 | Drowned Bell | Bell: Drenched, Haunted, Murky, a little Beefy | bell | Haunted, Murky |
 
-and eight pads that were the General MIDI bank's first synth pads (88–95), kept when those were rebuilt. They are ordinary patches without Flavor's knobs, so they open on the Synth page and aren't in this page's menu; the mod wheel moves each one:
+and twelve that were the General MIDI bank's first synth pads (88–95) and four of its first synth effects (rain, soundtrack, atmosphere, goblins), kept when those were rebuilt. They are ordinary patches without Flavor's knobs, so they open on the Synth page and aren't in this page's menu:
 
 | Sound | What it is |
 | --- | --- |
@@ -126,6 +126,10 @@ and eight pads that were the General MIDI bank's first synth pads (88–95), kep
 | Chrome Tide | Inharmonic FM beating left against right, phased |
 | Seraph Hall | A high, airy choir with a shimmer an octave up in a huge hall |
 | Lighthouse Sweep | A resonant filter turning slowly, phased |
+| Monsoon Window | Droplets scattered over a soft pad and a hiss |
+| Iron Horizon | A dark cinematic swell with long echoes |
+| Harp in the Mist | A plucked string over a breathy pad |
+| Bog Mumblers | Wandering mouths, sagging and smeared |
 
 ![Promote: a name and a category](tutorials/images/flavor_promote.png)
 
