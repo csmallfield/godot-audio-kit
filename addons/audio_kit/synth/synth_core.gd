@@ -29,6 +29,8 @@ const MAX_STACK := 16
 const MAX_SLOT := 64
 ## Grains per voice (the native SynthVoice::MAX_GRAINS).
 const MAX_GRAINS := 32
+## Middle C, where a cluster's frequencies are given.
+const C4_HZ := 261.6255653005986
 ## The highest phase increment an oscillator plays (cycles per sample, just under Nyquist):
 ## a pitch pushed past it holds there instead of folding back down as aliasing.
 const MAX_INC := 0.49
@@ -127,7 +129,7 @@ const DX7_EXP_SCALE: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 14, 16, 19,
 enum { D_PITCH, D_CUTOFF, D_Q, D_AMP, D_PAN, D_OPITCH, D_OLEVEL, D_OFM, D_OWIDTH, D_OPOS, D_LFO1R, D_LFO2R, D_LFO3R, D_LFO4R,
 	D_LFO5R, D_LFO6R, D_LFO7R, D_LFO8R, D_COMBFB, D_COMBP, D_CUT2, D_Q2, D_E1T, D_E2T, D_E3T, D_E4T, D_E5T, D_E6T, D_E7T, D_E8T,
 	D_FB, D_E1A, D_E1D = D_E1A + 8, D_E1R = D_E1D + 8, D_CDAMP = D_E1R + 8, D_VOW, D_VOW2, D_FX }
-enum { SH_SINE, SH_TRI, SH_SAW, SH_SQUARE, SH_PULSE, SH_NOISE, SH_MORPH, SH_TABLE, SH_PD, SH_SAMPLE, SH_PARTIALS, SH_MODAL, SH_GRAINS }  # modal compiles to partials
+enum { SH_SINE, SH_TRI, SH_SAW, SH_SQUARE, SH_PULSE, SH_NOISE, SH_MORPH, SH_TABLE, SH_PD, SH_SAMPLE, SH_PARTIALS, SH_MODAL, SH_GRAINS, SH_CLUSTER }  # modal compiles to partials
 ## 2^(32/12): the CZ chip's noise pitch jump.
 const PD_NOISE_UP := 6.3496042078727978
 enum { F_OFF, F_LOW, F_HIGH, F_BAND, F_NOTCH, F_LADDER, F_MIX, F_LSHELF, F_HSHELF, F_BSHELF, F_ALLPASS, F_COMB, F_FORMANT }
@@ -352,6 +354,14 @@ var _samples: Array = []
 var _sample_inc := PackedFloat64Array()
 ## Partials' modes (ratio, level, decay_s each), each one's decay per sample and resonating gain.
 var _modes := PackedFloat64Array()
+## Each blooming mode's rise per sample (0: at full from the strike), one per mode of `_modes`.
+var _mode_r := PackedFloat64Array()
+## Cluster modes (hz at C4, level, decay_s, rise_s, pan), and each one's decay and rise per sample and pan gains.
+var _cl := PackedFloat64Array()
+var _cl_d := PackedFloat64Array()
+var _cl_r := PackedFloat64Array()
+var _cl_l := PackedFloat64Array()
+var _cl_rt := PackedFloat64Array()
 var _mode_d := PackedFloat64Array()
 var _mode_g := PackedFloat64Array()
 var _kg := 0.0
@@ -504,7 +514,7 @@ func set_patch(c: Dictionary) -> void:
 	_opr.resize(oscs.size())
 	for j in oscs.size():
 		var op := float(oscs[j].get("pan", 0.0))
-		_stereo = _stereo or op != 0.0 or (int(oscs[j].shape) == SH_GRAINS and float(oscs[j].get("gpan", 0.0)) > 0.0)
+		_stereo = _stereo or op != 0.0 or (int(oscs[j].shape) == SH_GRAINS and float(oscs[j].get("gpan", 0.0)) > 0.0) or bool(oscs[j].get("cwide", false))
 		var ang := (op + 1.0) * PI * 0.25
 		_opl[j] = 1.0 if op == 0.0 else cos(ang) * sqrt(2.0)
 		_opr[j] = 1.0 if op == 0.0 else sin(ang) * sqrt(2.0)
@@ -518,6 +528,36 @@ func set_patch(c: Dictionary) -> void:
 		var dk := _modes[3 * k + 2]
 		_mode_d[k] = exp(-1.0 / (dk * sr)) if dk > 0.0 else 1.0
 		_mode_g[k] = 1.0 - _mode_d[k] if dk > 0.0 else 1e-3
+	_mode_r.resize(nm)
+	_mode_r.fill(0.0)
+	for o: Dictionary in oscs:
+		var pr: PackedFloat64Array = o.get("prise", PackedFloat64Array())
+		for k in pr.size():
+			_mode_r[int(o.pbase) + k] = exp(-1.0 / (pr[k] * sr)) if pr[k] > 0.0 else 0.0
+	_cl = c.get("cluster", PackedFloat64Array())
+	var ncl := _cl.size() / 5
+	_cl_d.resize(ncl)
+	_cl_r.resize(ncl)
+	_cl_l.resize(ncl)
+	_cl_rt.resize(ncl)
+	for k in ncl:
+		_cl_d[k] = exp(-1.0 / (_cl[5 * k + 2] * sr))
+		_cl_r[k] = exp(-1.0 / (_cl[5 * k + 3] * sr)) if _cl[5 * k + 3] > 0.0 else 0.0
+		var cang := (_cl[5 * k + 4] + 1.0) * PI * 0.25
+		_cl_l[k] = cos(cang) * sqrt(2.0)
+		_cl_rt[k] = sin(cang) * sqrt(2.0)
+	for o: Dictionary in oscs:
+		if float(o.get("crev", 0.0)) > 0.0:   # backwards: growing as fast as it would die
+			for k in range(int(o.cbase), int(o.cbase) + int(o.cn)):
+				_cl_d[k] = 1.0 / _cl_d[k]
+				if _cl_r[k] > 0.0:
+					_cl_r[k] = 1.0 / _cl_r[k]   # and its bloom fades out
+	for v in voices:
+		for j in v.clive.size():
+			v.clive[j] = mini(v.clive[j], int(oscs[j].get("cn", 0)) if j < oscs.size() else 0)
+		if ncl > 0 and v.last_semi.size() > 0:
+			v.last_semi.fill(-1e9)
+			v.cluster_note(c)
 	if nm > 0:
 		# Sounding partials pick up new modes at the next control step.
 		for v in voices:
@@ -2041,6 +2081,21 @@ class _Voice:
 	var grng := 1
 	# Partials: each mode's phasor, its rotation per sample (with its decay), its level now.
 	var mzr := PackedFloat64Array()
+	# Strikes: each mode's rise state and this hit's level; a cluster's phasors, rotations, levels (at the note,
+	# and now), rise states and this hit's levels; how many of each cluster's modes still ring and its age (samples).
+	var msr := PackedFloat64Array()
+	var mvr := PackedFloat64Array()
+	var kzr := PackedFloat64Array()
+	var kzi := PackedFloat64Array()
+	var kcr := PackedFloat64Array()
+	var kci := PackedFloat64Array()
+	var cgl := PackedFloat64Array()
+	var cgo := PackedFloat64Array()
+	var crs := PackedFloat64Array()
+	var cvr := PackedFloat64Array()
+	var clive := PackedInt64Array()
+	var cage := PackedInt64Array()
+	var srng := 1
 	var mzi := PackedFloat64Array()
 	var mcr := PackedFloat64Array()
 	var mci := PackedFloat64Array()
@@ -2139,6 +2194,12 @@ class _Voice:
 		vmr.resize(AKPatch.MAX_MODES)
 		vml.resize(AKPatch.MAX_MODES)
 		last_semi.resize(MAX_OSC)
+		clive.resize(MAX_OSC)
+		cage.resize(MAX_OSC)
+		msr.resize(AKPatch.MAX_MODES)
+		msr.fill(1.0)
+		mvr.resize(AKPatch.MAX_MODES)
+		mvr.fill(1.0)
 		dfrom.resize(MAX_OSC)
 		dto.resize(MAX_OSC)
 		dph.resize(MAX_OSC)
@@ -2155,6 +2216,63 @@ class _Voice:
 		o_dxnote.resize(MAX_OSC)
 		o_dxbase.resize(MAX_OSC)
 		o_inc.resize(MAX_OSC)
+
+	## The strike's own random stream (each hit's spot on the surface, a cluster's phases), so other noise
+	## keeps its sequence.
+	func strike_rand() -> float:
+		var r := srng
+		r ^= (r << 13) & 0xFFFFFFFF
+		r ^= r >> 17
+		r ^= (r << 5) & 0xFFFFFFFF
+		srng = r
+		return float(r) / 4294967295.0
+
+	## The pitch an oscillator starts a note at, before any modulation.
+	func _note_hz(o: Dictionary) -> float:
+		if float(o.get("fixed_hz", 0.0)) > 0.0:
+			return float(o.fixed_hz)
+		return 440.0 * pow(2.0, (target + float(o.semis) - 69.0) / 12.0) * float(o.get("ratio", 1.0))
+
+	## How much of a mode at `hz` a beater in contact for `t` seconds excites.
+	static func _contact(hz: float, t: float) -> float:
+		var x := hz * t / 0.6
+		return 1.0 / (1.0 + x * x)
+
+	## A cluster's modes at this note: their levels by velocity, contact and this hit's spot. Runs at a note,
+	## a mono retrigger and a patch edit.
+	func cluster_note(c: Dictionary) -> void:
+		var cl: PackedFloat64Array = c.get("cluster", PackedFloat64Array())
+		if cl.is_empty():
+			return
+		_cluster_size(cl.size() / 5)
+		for o: Dictionary in c.osc:
+			var cb := int(o.get("cbase", 0))
+			var cn := int(o.get("cn", 0))
+			if cn == 0:
+				continue
+			var tv := float(o.ctv) * (1.0 - vel) / 6.020599913279624
+			var sc := pow(_note_hz(o) / AKSynthCore.C4_HZ, float(o.ctrack))
+			var ct := float(o.pcontact) * pow(2.0, float(o.pcvel) * (1.0 - vel))
+			for k in range(cb, cb + cn):
+				var f := cl[5 * k]
+				var g := cl[5 * k + 1] * cvr[k]
+				if tv > 0.0:
+					g *= pow(f / float(o.clo), -tv)
+				if ct > 0.0:
+					g *= _contact(f * sc, ct)
+				cgl[k] = g
+
+	func _cluster_size(n: int) -> void:
+		if kzr.size() >= n:
+			return
+		kzr.resize(n)
+		kzi.resize(n)
+		kcr.resize(n)
+		kci.resize(n)
+		cgl.resize(n)
+		cgo.resize(n)
+		crs.resize(n)
+		cvr.resize(n)
 
 	## 32-bit xorshift, the same sequence as the native engine.
 	func white01() -> float:
@@ -2352,6 +2470,9 @@ class _Voice:
 			if grng == 0:
 				grng = 0x9E3779B9
 			g_own.fill(-1)
+		srng = rng ^ 0x5BD1E995
+		if srng == 0:
+			srng = 0x9E3779B9
 		phase.fill(0.0)
 		raw.fill(0.0)
 		sync_c.fill(0.0)
@@ -2475,7 +2596,7 @@ class _Voice:
 	## Sample layers start again from their start (a note, or a mono retrigger).
 	func sample_start(c: Dictionary) -> void:
 		if (c.get("samples", []) as Array).is_empty() and (c.get("modes", PackedFloat64Array()) as PackedFloat64Array).is_empty() \
-				and not bool(c.get("has_grains", false)):
+				and not bool(c.get("has_grains", false)) and not c.has("cluster"):
 			return
 		var oscs: Array = c.osc
 		for j in oscs.size():
@@ -2494,7 +2615,26 @@ class _Voice:
 				else:
 					mzr[k] = z0
 					mzi[k] = 0.0
+				msr[k] = 1.0
+				mvr[k] = 1.0
+			if bool(o.get("strike", false)) and float(o.pvary) > 0.0:
+				for k in range(pb, pb + int(o.pn)):
+					mvr[k] = pow(10.0, float(o.pvary) * (2.0 * strike_rand() - 1.0) / 20.0)
+			# A cluster's modes start anywhere in their cycles: together they are a burst of noise, new every hit.
+			var cb := int(o.get("cbase", 0))
+			var cn := int(o.get("cn", 0))
+			_cluster_size(cb + cn)
+			for k in range(cb, cb + cn):
+				var a := TAU * strike_rand()
+				var z := exp(-float(o.crev) / float(c.cluster[5 * k + 2]))
+				kzr[k] = z * cos(a)
+				kzi[k] = z * sin(a)
+				crs[k] = exp(-float(o.crev) / float(c.cluster[5 * k + 3])) if float(o.crev) > 0.0 and float(c.cluster[5 * k + 3]) > 0.0 else 1.0
+				cvr[k] = pow(10.0, float(o.pvary) * (2.0 * strike_rand() - 1.0) / 20.0)
+			clive[j] = cn
+			cage[j] = 0
 		partials_note(c)
+		cluster_note(c)
 
 	## Partials set per note: each mode's ratio stretched by B at this key (r sqrt(1 + B r^2)) and
 	## its level tilted by the slope at this key and velocity (r^(slope / 6.02): dB per octave,
@@ -2525,6 +2665,11 @@ class _Voice:
 					# Struck at beta of the string's length: partials with a node there are hardly excited.
 					# Only the notches: below the first antinode the slope (measured) already holds the rise.
 					vml[k] *= maxf(absf(sin(PI * r * beta)), 0.03)
+			if bool(o.get("strike", false)):
+				var nhz := _note_hz(o)
+				var ct := float(o.pcontact) * pow(2.0, float(o.pcvel) * (1.0 - vel))
+				for k in range(pb, pb + int(o.get("pn", 0))):
+					vml[k] *= mvr[k] * (_contact(nhz * vmr[k], ct) if ct > 0.0 else 1.0)
 			last_semi[j] = -1e9
 
 	## A sample layer's sound at frame position p (ak's sample_at): 4-point Catmull-Rom,
@@ -3119,6 +3264,21 @@ class _Voice:
 					mcr[k] = core._mode_d[k] * cos(w)
 					mci[k] = core._mode_d[k] * sin(w)
 					mlv[k] = (vml[k] if pnote else core._modes[3 * k + 1]) if w < 0.98 * PI else 0.0
+				if clive[j] > 0:
+					var sc := pow(freq[j] / AKSynthCore.C4_HZ, float(o.ctrack))
+					for k in range(int(o.cbase), int(o.cbase) + clive[j]):
+						var w := TAU * core._cl[5 * k] * sc / core.sr
+						kcr[k] = core._cl_d[k] * cos(w)
+						kci[k] = core._cl_d[k] * sin(w)
+						cgo[k] = cgl[k] if w < 0.98 * PI else 0.0
+			if clive[j] > 0:
+				# The longest-ringing come first: past 120 dB down, the last ones drop out.
+				if float(o.crev) > 0.0:
+					if float(cage[j]) >= float(o.crev) * core.sr:
+						clive[j] = 0
+				while clive[j] > 0 and float(o.crev) == 0.0 and float(cage[j]) > 13.8 * core._cl[5 * (int(o.cbase) + clive[j] - 1) + 2] * core.sr:
+					clive[j] -= 1
+				cage[j] += CONTROL
 			var pb2 := int(o.get("pbase", 0))
 			for k in range(pb2, pb2 + int(o.get("pn", 0))):
 				if absf(mzr[k]) + absf(mzi[k]) < 1e-20:
@@ -3314,10 +3474,16 @@ class _Voice:
 				var ex := int(o.get("excite", -1))
 				var xin := raw[ex * MAX_SLOT] if ex >= 0 else 0.0
 				var pb := int(o.get("pbase", 0))
+				var bloom := o.has("prise")
 				for k in range(pb, pb + int(o.get("pn", 0))):
 					var zr := mzr[k]
 					var zi := mzi[k]
-					acc += mlv[k] * zi
+					if bloom:
+						# A mode the strike reaches late: 1 - e^(-t / rise).
+						acc += mlv[k] * zi * (1.0 - msr[k] if core._mode_r[k] > 0.0 else 1.0)
+						msr[k] *= core._mode_r[k]
+					else:
+						acc += mlv[k] * zi
 					mzr[k] = mcr[k] * zr - mci[k] * zi + core._mode_g[k] * xin
 					mzi[k] = mci[k] * zr + mcr[k] * zi
 				var ple := int(o.get("level_env", -1))
@@ -3326,6 +3492,26 @@ class _Voice:
 				for k in n:
 					raw[sb + k] = acc
 				acc_r = acc
+			elif shape == SH_CLUSTER:
+				var cb := int(o.cbase)
+				var wide := bool(o.get("cwide", false)) and core._stereo
+				for k in range(cb, cb + clive[j]):
+					var zr := kzr[k]
+					var zi := kzi[k]
+					var x := cgo[k] * zi
+					if core._cl_r[k] > 0.0:
+						x *= 1.0 - crs[k]
+						crs[k] *= core._cl_r[k]
+					acc += x * core._cl_l[k] if wide else x
+					acc_r += x * core._cl_rt[k] if wide else x
+					kzr[k] = kcr[k] * zr - kci[k] * zi
+					kzi[k] = kci[k] * zr + kcr[k] * zi
+				var cle := int(o.get("level_env", -1))
+				if cle >= 0:
+					acc *= level[cle]
+					acc_r *= level[cle]
+				for k in n:
+					raw[sb + k] = acc
 			elif shape == SH_GRAINS:
 				var gr := _grains_tick(core, o, j)
 				acc = gr.x

@@ -449,7 +449,7 @@ func test_new_features_have_controls() -> String:
 	_tree().root.add_child(ed)
 	var p := AKPatch.new()
 	p.oscillators = [{shape = "saw", level = 0.5}, {shape = "sample", level = 0.5}, {shape = "partials", level = 0.3},
-		{shape = "modal", level = 0.3}, {shape = "grains", source = "sample", level = 0.3}]
+		{shape = "modal", level = 0.3}, {shape = "grains", source = "sample", level = 0.3}, {shape = "cluster", level = 0.3}]
 	p.env3 = {stages = [{time_s = 0.01, level = 1.0}, {time_s = 0.2, level = 0.0}]}
 	p.effects = [{type = "chorus"}]
 	ed.edit(p)
@@ -461,7 +461,7 @@ func test_new_features_have_controls() -> String:
 	var c := ed.controls()
 	for path in ["oscillators.1.sample", "oscillators.1.track", "oscillators.1.start_s", "oscillators.2.partials", "oscillators.2.stretch",
 			"oscillators.3.material", "oscillators.3.excite_from", "oscillators.3.hardness", "oscillators.4.sample", "oscillators.4.density",
-			"oscillators.4.envelope", "oscillators.4.position_jitter", "env2.trigger", "env3.trigger"]:
+			"oscillators.4.envelope", "oscillators.4.position_jitter", "oscillators.3.contact_ms", "oscillators.3.rise_s", "oscillators.5.bands", "oscillators.5.count", "oscillators.5.reverse_s", "env2.trigger", "env3.trigger"]:
 		if not c.has(path):
 			ed.queue_free()
 			return "no control for %s" % path
@@ -492,6 +492,9 @@ func test_new_features_have_controls() -> String:
 		return "undo should clear the picked sound"
 	ed.redo_last()
 	var steps := [
+		["oscillators", func() -> String: return _pick(ed, "oscillators.5.bands", "gong"), func() -> String: return _ok(p.oscillators[5].bands == "gong", "cluster set")],
+		["oscillators", func() -> String: ed.set_param("oscillators.5.bands", [[200.0, 0.0, 1.0, 0.0], [900.0, -6.0, 0.4, 0.1]], "band list"); ed.rebuild(); return "", func() -> String: return _ok(p.oscillators[5].bands.size() == 2, "band list")],
+		["oscillators", func() -> String: return _drag(ed, "oscillators.5.bands.1.2", 0.2), func() -> String: return _ok(absf(float(p.oscillators[5].bands[1][2]) - 0.2) < 1e-3, "band decay")],
 		["drift", func() -> String: return _drag(ed, "drift.cents", 6.0), func() -> String: return _ok(_text(p.drift) == _text({cents = 6.0}), "drift: %s" % [p.drift])],
 		["drift", func() -> String: return _drag(ed, "drift.rate_hz", 0.3), func() -> String: return _ok(absf(float(p.drift.rate_hz) - 0.3) < 1e-3, "drift rate")],
 		["oscillators", func() -> String: return _drag(ed, "oscillators.0.drift", 0.0), func() -> String: return _ok(float(p.oscillators[0].drift) == 0.0, "osc drift")],

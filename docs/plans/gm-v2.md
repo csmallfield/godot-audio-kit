@@ -653,6 +653,26 @@ Levels: the short phrase at −16.3 LUFS; `ETHNIC_KEY_LEVELS` evens each out to 
 
 Demos: `out/gm_v2/ethnic/` (and `ethnic_before/`).
 
+## 16. Percussive (112–119), and what struck sounds needed from the engine
+
+In `D:/12_library/gak/reference/perc/`, measured only: VCSL's agogo, woodblock, toms, suspended cymbal and Nepalese hand bells (CC0), VSCO 1's giant drum (CC0), SASS-E's tenor steel pans (120 of its 13,313 strikes; CC BY-NC), a nagado taiko (Freesound 95624, CC BY), Simmons drums (Freesound pack 26582, CC0).
+
+What the recordings do that a bank of decaying modes can't:
+
+- **Bloom.** A steel pan's octave peaks about 30 ms after the strike and its 4th harmonic 30–100 ms, 20 dB stronger hard than soft; a suspended cymbal's 4 kHz band peaks after half a second. → `rise_s`.
+- **Density.** A third of a drum's energy is in neither its modes nor noise: a slap gone in 2–25 ms and a shell and body at 0.05–0.25 s, each band at its own rate. A cymbal is all of that. → the `cluster` oscillator, 512 modes.
+- **The beater.** A soft hit loses the top at a fixed frequency, not a multiple of the note. → `contact_ms`, longer when softer.
+- **No two hits alike.** → `vary_db`, and clusters start anywhere in their cycles.
+- **Backwards.** A reversed cymbal's bands swell at their own rates. → `reverse_s`.
+
+All in both engines, in the Synth page's editor, and tested (`test_strikes`, `test_cluster`). `tools/gm_ref/strike_fit.py` solves a recording for its pitch drop, modes (by least squares, together) and the two clusters. The programs' octave bands are within 2–6 dB of the recordings through the first half second. The taiko stays two octaves down, as before; the agogo is an octave up (a real one's range).
+
+After the first listen: the steel drums' stick brought up (the first 7 ms were 3-6 dB short) and their ring shortened; the woodblock's bright tick and long upper modes taken out, its knock building over 4 ms and dropping at once (the ring was what sounded metallic); the taiko and tom given 2-5 dB more in the first 20 ms, their first 2 ms darker, and set 1.3-1.5 dB over the family; the reverse cymbal 15 dB darker at 9 kHz, its bloom reversed too, so the shimmer melts away before the end (its grain already matched the recording's: the modulation of each band's envelope is the same).
+
+Next users: the drum kit (`bank/drums`, still the `kick`, `snare` and `hat` recipes), an impact voice for the SFX page, drum sample kits.
+
+Demos: `out/gm_v2/perc/`.
+
 ## Revisit: the string programs with stiffness
 
 - **Harpsichord (6): rebuilt** on the guitars' string model, measured on VCSL's French harpsichord ("Normal", 28 notes D1-C6, named an octave low; CC0, `D:/12_library/gak/reference/vcsl/harpsichord_french_normal`). The recording is bright (2-3.5 kHz at 50 ms against the old 0.7-1.3 kHz in the bass and middle) and its upper partials ring long (3-13 dB/s in the bass and middle; the old 10-55). `_HPSD`: a quill's narrow pluck of fixed length (1.1 ms: brighter in the bass, where it is a smaller share of the period), little loss a pass (fb 0.997), very light damping, B 0.0001, a high-pass for the weak low fundamentals, no pickups, the soundboard EQ, a wider chorus for the two 8' choirs, the key-up click; the top shortened by a key-timed envelope; a -3 dB limiter for long notes piling up (the demo phrase peaked past +6 dBFS without it). `_eguitar` gained `fx` (extra effects) and `coupler` (the mod wheel's 4' choir). To -20 dB 1.6-2.7 s in the bass and middle (recording 1.5-4.6; the old ran into the held key), 0.64-1.1 s at the top (0.4-0.9). Still a cleaner pulse than the recording's grainy two-choir texture. C4 at velocity 0.66 at -19.5 LUFS, as the keys family.

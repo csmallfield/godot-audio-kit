@@ -22,7 +22,8 @@
 ## `pd_wave`, `pd_amount`), sample (a sound played per note: `sample` = an
 ## AKSample, AKRecipe or path, `track`, `start_s`), partials (sine partials:
 ## `partials`, `decay_s`, `damping`, `stretch` ...) or modal (a struck mode bank:
-## `material`, `hardness`, `excite_from`) or grains (a cloud of short grains: `source`, `density`,
+## `material`, `hardness`, `excite_from`), cluster (hundreds of modes by band, as a cymbal or a slapped
+## skin: `bands`, `count`) or grains (a cloud of short grains: `source`, `density`,
 ## `grain_ms`, `jitter`, `spray`, `pan_spread`, `envelope`, `position_jitter`). `fm_from` (1-based, 0 = none) phase-modulates this oscillator by
 ## another one's output, `fm_index` radians deep; `sync_to` restarts its
 ## cycle whenever that oscillator's does (hard sync); `ring_from` multiplies
@@ -88,7 +89,7 @@
 class_name AKPatch
 extends Resource
 
-const SHAPES := ["sine", "triangle", "saw", "square", "pulse", "noise", "morph", "table", "pd", "sample", "partials", "modal", "grains"]
+const SHAPES := ["sine", "triangle", "saw", "square", "pulse", "noise", "morph", "table", "pd", "sample", "partials", "modal", "grains", "cluster"]
 ## A `grains` oscillator's sources (the engine shape each reads) and grain windows.
 const GRAIN_SOURCES := {"sine": 0, "triangle": 1, "saw": 2, "square": 3, "noise": 5, "sample": 9}
 const GRAIN_ENVS := ["hann", "tri", "perc"]
@@ -111,6 +112,8 @@ const MATERIALS := {
 ## Partials per oscillator, and in a patch.
 const MAX_PARTIALS := 32
 const MAX_MODES := 64
+## Modes in a patch's `cluster` oscillators together.
+const MAX_CLUSTER := 512
 ## The note-tuned comb's and the comb filter type's feedback limit (both engines): long enough for a
 ## plucked string to ring for seconds, and below 1 so the loop always decays.
 const COMB_FB_MAX := 0.9999
@@ -511,12 +514,14 @@ static func _compile_partials(o: Dictionary, c: Dictionary, modes: PackedFloat64
 	var spread := clampf(float(o.get("phase_spread", 0.0)), 0.0, 1.0)
 	var hardness := clampf(float(o.get("hardness", 1.0)), 0.0, 1.0)
 	c.excite = clampi(int(o.get("excite_from", 0)), 0, MAX_OSC) - 1 if modal else -1
-	var list := []   # [ratio, level, decay_s or -1 (from dec)]
+	_compile_strike(o, c)
+	var list := []   # [ratio, level, decay_s or -1 (from dec), rise_s or -1 (the bank's)]
+	var rise := maxf(0.0, float(o.get("rise_s", 0.0)))
 	var pv: Variant = o.get("partials", o.get("modes", null))
 	if pv is Array:
 		for e: Variant in pv:
 			if e is Dictionary:
-				list.append([float(e.get("ratio", 1.0)), float(e.get("level", 1.0)), float(e.get("decay_s", -1.0))])
+				list.append([float(e.get("ratio", 1.0)), float(e.get("level", 1.0)), float(e.get("decay_s", -1.0)), float(e.get("rise_s", -1.0))])
 			elif e is float or e is int:
 				list.append([float(e), 1.0, -1.0])
 	elif pv is float or pv is int:
@@ -551,6 +556,12 @@ static func _compile_partials(o: Dictionary, c: Dictionary, modes: PackedFloat64
 	var g := 1.0 / sqrt(norm) if bool(o.get("normalize", true)) and norm > 0.0 else 1.0
 	c.pbase = have
 	c.pn = list.size()
+	# Modes that bloom after the strike (rise_s: their own, or the bank's on all but the fundamental).
+	var rises := PackedFloat64Array()
+	for e: Array in list:
+		rises.append(e[3] if e.size() > 3 and e[3] >= 0.0 else (rise if e[0] > 1.01 else 0.0))
+	if rises.count(0.0) < rises.size():   # only when set, as above
+		c.prise = rises
 	if spread > 0.0 and int(c.excite) < 0:
 		# Start phases scattered (a fixed hash of each partial's number, the same in every bank): the
 		# partials don't all peak together at the strike, so the peak falls and the sound stays.
@@ -575,6 +586,112 @@ static func _compile_partials(o: Dictionary, c: Dictionary, modes: PackedFloat64
 ## A fixed number in [0, 1) for partial `k` (1-based) and a salt: start phases, jitter.
 static func _phash(k: int, salt: float) -> float:
 	return fposmod(sin(float(k) * 12.9898 + salt) * 43758.5453, 1.0)
+
+
+## What a strike does to a bank of modes (modal, partials): `contact_ms`, how long the beater stays on it
+## (a soft one longer, taking off everything above about 0.6 / contact), `contact_velocity`, how many octaves
+## longer at velocity 0, and `vary_db`, how far each mode's level lands from its own at every hit (the beater
+## never meets the same spot twice). Only when set, so compiled patches stay as they were.
+static func _compile_strike(o: Dictionary, c: Dictionary) -> void:
+	var contact := maxf(0.0, float(o.get("contact_ms", 0.0))) / 1000.0
+	var vary := maxf(0.0, float(o.get("vary_db", 0.0)))
+	if contact > 0.0 or vary > 0.0:
+		c.pnote = true
+		c.strike = true
+		c.pcontact = contact
+		c.pcvel = float(o.get("contact_velocity", 1.0))
+		c.pvary = vary
+
+
+## Ready-made `cluster` bands: [[hz, dB an octave, decay time constant (s), rise time constant (s)], ...].
+const CLUSTERS := {
+	"cymbal": [[300.0, -6.0, 1.2, 0.0], [700.0, 0.0, 1.5, 0.0], [1400.0, -6.0, 1.6, 0.03], [3000.0, -2.0, 1.1, 0.12], [6000.0, -3.0, 0.7, 0.1], [12000.0, -12.0, 0.35, 0.06]],
+	"gong": [[80.0, 0.0, 5.0, 0.0], [250.0, -3.0, 4.0, 0.15], [800.0, -8.0, 2.5, 0.5], [2500.0, -14.0, 1.5, 0.8], [7000.0, -26.0, 0.8, 0.9]],
+	"hat": [[400.0, -18.0, 0.05, 0.0], [3000.0, -6.0, 0.06, 0.0], [8000.0, 0.0, 0.06, 0.0], [15000.0, -4.0, 0.04, 0.0]],
+	"slap": [[150.0, -6.0, 0.03, 0.0], [600.0, 0.0, 0.015, 0.0], [2500.0, -8.0, 0.008, 0.0], [10000.0, -22.0, 0.004, 0.0]],
+	"shell": [[200.0, -3.0, 0.05, 0.0], [700.0, 0.0, 0.035, 0.0], [2500.0, -9.0, 0.02, 0.0], [8000.0, -24.0, 0.012, 0.0]],
+}
+
+
+## A `cluster` oscillator: hundreds of modes between the first and last of its `bands`, as a cymbal, a gong, a
+## shell or a slapped skin rings: too many to hear one by one. `reverse_s` plays it backwards: each mode grows,
+## as fast as it would die, for that long, its bloom fading out again, then stops. Each band's level (dB an octave, so more modes
+## don't make it louder), decay and rise; `spacing` 0 evenly in Hz, as a plate's modes, 1 evenly in octaves.
+## Modes go into `cl` as hz (at C4), level, decay, rise, pan; the longest-ringing first, so dead ones drop off the end.
+static func _compile_cluster(o: Dictionary, c: Dictionary, cl: PackedFloat64Array) -> void:
+	c.cbase = cl.size() / 5
+	c.cn = 0
+	var bv: Variant = o.get("bands", "cymbal")
+	if bv is String or bv is StringName:
+		if not CLUSTERS.has(String(bv)):
+			push_warning("AKPatch: unknown cluster '%s'" % bv)
+			bv = "cymbal"
+		bv = CLUSTERS[String(bv)]
+	var bands := []
+	for b: Variant in (bv as Array):
+		if b is Array and (b as Array).size() >= 2:
+			bands.append([maxf(10.0, float(b[0])), float(b[1]), maxf(0.0005, float(b[2]) if b.size() > 2 else 0.5), maxf(0.0, float(b[3]) if b.size() > 3 else 0.0)])
+	if bands.is_empty():
+		push_warning("AKPatch: a cluster without bands plays silence")
+		return
+	bands.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var lo: float = bands[0][0]
+	var hi := maxf(lo * 1.01, bands[-1][0])
+	var n := clampi(int(o.get("count", 200)), 1, MAX_CLUSTER)
+	if int(c.cbase) + n > MAX_CLUSTER:
+		push_warning("AKPatch: more than %d cluster modes in a patch; the rest are ignored" % MAX_CLUSTER)
+		n = maxi(0, MAX_CLUSTER - int(c.cbase))
+	var p := 1.0 - clampf(float(o.get("spacing", 0.5)), 0.0, 1.0)
+	var wide := clampf(float(o.get("pan_spread", 0.0)), 0.0, 1.0)
+	var rough := maxf(0.0, float(o.get("level_jitter_db", 4.0)))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(o.get("seed", 1)) * 7919 + 17
+	var list := []
+	var norm := 0.0
+	for i in n:
+		# One mode at random in each of n even steps: never two gaps alike, never a hole.
+		var u := (float(i) + rng.randf()) / float(n)
+		var f := 0.0
+		var per_oct := 0.0   # modes an octave here
+		if p > 0.02:
+			var a := pow(lo, p)
+			var d := pow(hi, p) - a
+			f = pow(a + d * u, 1.0 / p)
+			per_oct = n * log(2.0) * p * pow(f, p) / d
+		else:
+			f = lo * pow(hi / lo, u)
+			per_oct = n * log(2.0) / log(hi / lo)
+		var b := _band_at(bands, f)
+		var lv := db_to_linear(float(b[1]) + rough * rng.randf_range(-1.0, 1.0)) / sqrt(maxf(per_oct, 1e-6))
+		norm += lv * lv
+		list.append([f, lv, float(b[2]) * rng.randf_range(0.8, 1.25), float(b[3]), wide * rng.randf_range(-1.0, 1.0)])
+	list.sort_custom(func(a: Array, b: Array) -> bool: return a[2] > b[2] if a[2] != b[2] else a[0] < b[0])
+	c.cn = n
+	c.ctrack = clampf(float(o.get("track", 1.0)), 0.0, 1.0)
+	c.cwide = wide > 0.0
+	c.crise = list.any(func(e: Array) -> bool: return e[3] > 0.0)
+	c.ctv = maxf(0.0, float(o.get("tilt_velocity", 0.0)))
+	c.clo = lo
+	c.crev = maxf(0.0, float(o.get("reverse_s", 0.0)))
+	c.pcontact = maxf(0.0, float(o.get("contact_ms", 0.0))) / 1000.0
+	c.pcvel = float(o.get("contact_velocity", 1.0))
+	c.pvary = maxf(0.0, float(o.get("vary_db", 0.0)))
+	var g := 1.0 / sqrt(norm) if norm > 0.0 else 1.0
+	for e: Array in list:
+		cl.append_array(PackedFloat64Array([e[0], e[1] * g, e[2], e[3], e[4]]))
+
+
+## A cluster's level, decay and rise at `f`: straight lines over octaves between its bands (the decays in octaves too).
+static func _band_at(bands: Array, f: float) -> Array:
+	if f <= bands[0][0]:
+		return bands[0]
+	for i in range(1, bands.size()):
+		if f < bands[i][0]:
+			var a: Array = bands[i - 1]
+			var b: Array = bands[i]
+			var t := log(f / a[0]) / log(b[0] / a[0])
+			return [f, lerpf(a[1], b[1], t), a[2] * pow(b[2] / a[2], t), lerpf(a[3], b[3], t)]
+	return bands[-1]
 
 
 ## A `grains` oscillator: its source (`gsrc`, an engine shape; a sample source compiles its sound
@@ -698,6 +815,7 @@ func compile() -> Dictionary:
 	var samples := []
 	var sample_keys := []
 	var modes := PackedFloat64Array()
+	var cl := PackedFloat64Array()
 	for i in mini(MAX_OSC, oscillators.size()):
 		var o: Dictionary = oscillators[i]
 		var shape := SHAPES.find(String(o.get("shape", "sine")))
@@ -737,6 +855,8 @@ func compile() -> Dictionary:
 			_compile_partials(o, osc.back(), modes, modal)
 		if shape == SHAPES.find("grains"):
 			_compile_grains(o, osc.back(), samples, sample_keys)
+		if shape == SHAPES.find("cluster"):
+			_compile_cluster(o, osc.back(), cl)
 	var ft := FILTERS.find(String(filter.get("type", "lowpass")))
 	if ft < 0:
 		push_warning("AKPatch: unknown filter '%s'" % filter.get("type"))
@@ -834,6 +954,8 @@ func compile() -> Dictionary:
 	if not tune_keys.is_empty():
 		out.tune_kv = _points(tune_keys, false)
 	_compile_voice_extras(out)
+	if not cl.is_empty():   # only when set: Flavor fingerprints the compiled patch
+		out.cluster = cl
 	return out
 
 

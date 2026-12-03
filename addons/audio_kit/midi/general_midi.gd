@@ -231,8 +231,8 @@ const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: 1.9, 5: -5.8, 6: -2
 	80: -2.7, 81: -4.5, 82: -3.6, 83: 0.3, 84: -0.5, 85: -8.5, 86: -5.9, 87: -5.5, 88: -2.7, 89: -1.8,
 	90: -1.6, 91: 0.4, 92: -7.5, 93: -9.2, 94: -3.6, 95: -7.3, 96: -5.3, 97: -7.5, 98: -1.5, 99: -5.7,
 	100: -5.4, 101: 2.8, 102: -7.5, 103: -6.8, 104: -6.2, 105: -1.6, 106: -4.7, 107: -1.4, 108: -8.7,
-	109: -2.6, 110: -2.3, 111: -2.1, 112: -9.4, 113: 7.7, 114: -4.8, 115: -7.0, 116: -11.4, 117: -7.9,
-	118: -1.5, 119: -2.1, 120: 3.5, 121: 6.3, 122: -4.4, 123: -9.5, 124: -9.4, 125: -11.8, 126: 10.5,
+	109: -2.6, 110: -2.3, 111: -2.1, 112: -4.3, 113: -6.6, 114: -11.2, 115: -3.3, 116: -13.1, 117: -10.4,
+	118: -7.9, 119: -5.7, 120: 3.5, 121: 6.3, 122: -4.4, 123: -9.5, 124: -9.4, 125: -11.8, 126: 10.5,
 	127: -10.1}
 
 ## The balance pass, on top of the -6 dBFS peak convention. Programs 0-7 (rebuilt in GM v2,
@@ -253,8 +253,8 @@ const BALANCE_DB := {0: -0.8, 2: 1.2, 3: 2.2, 4: 3.4, 5: -4.5, 6: -1.4, 7: 3.0, 
 	80: -7.5, 81: -0.4, 82: -5.9, 83: -3.9, 84: -3.2, 85: 1.5, 86: -0.3, 87: -3.3, 88: -8.4, 89: -8.4,
 	90: -7.2, 91: -6.5, 92: -8.2, 93: -4.7, 94: -6.5, 95: -6.5, 96: -3.8, 97: -7.4, 98: -7.7, 99: -2.8,
 	100: -4.4, 101: -6.1, 102: -2.2, 103: -7.5, 104: 1.3, 105: 3.7, 106: 3.9, 107: -1.0, 108: -0.7,
-	109: 1.3, 110: -7.7, 111: 1.9, 112: 0.3, 113: -1.7, 114: -3.7, 115: 5.1, 116: 1.4, 117: 0.6,
-	118: -4.7, 119: -3.9, 120: 5.0, 121: -3.7, 122: -3.2, 123: -9.9, 124: -7.2, 125: 0.6, 126: -3.7,
+	109: 1.3, 110: -7.7, 111: 1.9, 112: -0.9, 113: 4.9, 114: 0.4, 115: 5.7, 116: 3.4, 117: 5.8,
+	118: -2.3, 119: -0.9, 120: 5.0, 121: -3.7, 122: -3.2, 123: -9.9, 124: -7.2, 125: 0.6, 126: -3.7,
 	127: 1.6}
 
 
@@ -3125,78 +3125,103 @@ static func _ethnic_patch(program: int) -> AKPatch:
 	return null
 
 
-## Percussive family (112-119): pitched percussion from modal banks, strike layers and pitch drops;
-## a reverse cymbal from a swelling noise cluster.
+## Modes from a recording: [[ratio, dB, decay time constant (s), rise time constant (s)], ...].
+static func _struck(rows: Array) -> Array:
+	var out := []
+	for r: Array in rows:
+		var m := {ratio = float(r[0]), level = snappedf(db_to_linear(float(r[1])), 0.0001), decay_s = float(r[2])}
+		if r.size() > 3:
+			m.rise_s = float(r[3])
+		out.append(m)
+	return out
+
+
+## Percussive family (112-119), each measured on recordings of real ones (VCSL, SASS-E's steel pans, Freesound; measured
+## only). What they share: a bank of the instrument's own modes, levels and decays; a `cluster` of hundreds more too
+## close to hear apart (the shell, the slap, the cymbal); the beater's contact, which takes off the top by how hard and
+## how soft it is; and no two hits alike (`vary_db`).
 static func _percussive(program: int) -> AKPatch:
 	var p: AKPatch
 	match program:
-		112:  # tinkle bell: small bells, two banks a little apart (a few bells shaken), bright, short-ish
-			p = _new([{shape = "modal", material = "bell", decay_s = 1.4, damping = 0.5, semitones = 12.0, level = 0.5, drift = 0.0},
-				{shape = "modal", material = "bell", decay_s = 1.0, damping = 0.5, semitones = 12.0, cents = 23.0, level = 0.35, drift = 0.0},
-				_layer(_rcp(&"click", {mode = "band", freq_hz = 7000.0, q = 2.0, decay_s = 0.002}), 0.1, 0.4)],
-				{type = "highpass", cutoff_hz = 400.0, q = 0.6}, {attack_s = 0.001, decay_s = 3.0, sustain = 0.0, release_s = 1.0, curve = "exp"})
-			# The mod wheel shakes them: a jingle of fast random tremolo.
+		112:  # tinkle bell: a small brass hand bell, its clapper falling back for a second, fainter strike
+			var bell := _struck([[1.0, -18, 0.42], [2.697, -15, 0.24], [3.837, -19, 0.17], [3.86, -24, 0.17], [4.034, -19, 0.08], [4.869, -10, 0.1], [4.908, -16, 0.085], [5.852, -18, 0.08], [7.437, -22, 0.05], [7.684, -24, 0.045], [8.665, -25, 0.035], [10.6, -31, 0.028]])
+			p = _new([{shape = "modal", modes = bell, normalize = false, semitones = 12.0, level = 1.0, phase_spread = 1.0, contact_ms = 0.012, contact_velocity = 3.0, vary_db = 3.0, drift = 0.0},
+				{shape = "modal", modes = bell, semitones = 12.0, cents = 4.0, normalize = false, level = 0.4, phase_spread = 1.0, contact_ms = 0.03, vary_db = 5.0, level_env = 4, drift = 0.0},
+				{shape = "cluster", bands = [[683.0, -14.0, 0.005], [1366.0, -2.0, 0.003], [2731.0, 0.0, 0.005], [5365.0, -8.0, 0.009]], count = 90, track = 0.5, level = 0.28, semitones = 12.0, contact_ms = 0.008, contact_velocity = 3.0, velocity_sens = 0.4, drift = 0.0}],
+				{type = "highpass", cutoff_hz = 400.0, q = 0.6}, {attack_s = 0.0003, decay_s = 6.0, sustain = 1.0, release_s = 0.35, curve = "exp"})
+			p.envelopes = [{stages = [{time_s = 0.085, level = 0.0, curve = "hold"}, {time_s = 0.0006, level = 1.0}], start = 0.0, sustain = 1, release_s = 0.35}]
+			# The mod wheel shakes it: a jingle of fast random tremolo.
 			p.lfo2 = {shape = "smooth", rate_hz = 16.0}
-			p.mods = [{source = "lfo2", via = "mod_wheel", dest = "amp", amount = 0.6}, {source = "velocity", dest = "cutoff", amount = -0.8}]
-			p.effects = [{type = "chorus", rate_hz = 1.2, depth_ms = 1.0, delay_ms = 4.0, mix = 0.2}, _rev(0.25, 0.7, 12.0)]
-		113:  # agogo: a struck cone bell: metal modes, a hard stick
-			p = _new([{shape = "modal", modes = _modes([[1.0, 1.0], [1.52, 0.5], [2.71, 0.35], [3.87, 0.2], [5.2, 0.1]]), decay_s = 0.6, damping = 0.6, level = 0.7, drift = 0.0},
-				_layer(_rcp(&"click", {mode = "band", freq_hz = 4500.0, q = 2.0, decay_s = 0.002, body_hz = 600.0, body = 0.2}), 0.15, 0.4)],
-				{type = "bandpass", cutoff_hz = 1500.0, q = 0.5}, {attack_s = 0.001, decay_s = 1.5, sustain = 0.0, release_s = 0.4, curve = "exp"})
-			p.mods = [{source = "key", dest = "cutoff", amount = 0.8}, {source = "velocity", dest = "cutoff", amount = 0.6}, {source = "mod_wheel", dest = "cutoff", amount = -1.2}]
-			p.effects = [_rev(0.14, 0.5)]
-		114:  # steel drums: a pan's note tuned with its octave and twelfth, a soft rubber stick, the pitch
-			# settling at the strike, several pans (chorus)
-			p = _new([{shape = "modal", modes = _modes([[1.0, 1.0], [2.0, 0.6], [3.0, 0.3], [4.02, 0.12], [5.1, 0.06]]), decay_s = 1.1, damping = 0.7, level = 0.7, drift = 0.0},
-				{shape = "modal", modes = _modes([[2.0, 1.0], [3.0, 0.8], [4.02, 0.4]]), decay_s = 0.2, level = 0.25, velocity_sens = 1.0, drift = 0.0},
-				_layer(_rcp(&"click", {mode = "low", freq_hz = 1500.0, q = 0.7, decay_s = 0.004}), 0.06, 0.4)],
-				{type = "lowpass", cutoff_hz = 4500.0, q = 0.6}, {attack_s = 0.001, decay_s = 3.0, sustain = 0.0, release_s = 0.8, curve = "exp"})
-			p.env2 = {attack_s = 0.0, decay_s = 0.04, sustain = 0.0, release_s = 0.05, curve = "exp"}
-			p.mods = [{source = "env2", dest = "pitch", amount = 0.3}, {source = "velocity", dest = "cutoff", amount = 1.0}, {source = "mod_wheel", dest = "cutoff", amount = -1.5}]
-			p.effects = [{type = "chorus", rate_hz = 0.6, depth_ms = 2.0, delay_ms = 8.0, mix = 0.3}, _rev(0.16, 0.6)]
-		115:  # woodblock: a hollow block: a short wood mode bank, a hard stick
-			p = _new([{shape = "modal", modes = _modes([[1.0, 1.0], [2.42, 0.5], [3.9, 0.25]]), decay_s = 0.06, damping = 0.5, level = 0.8, drift = 0.0},
-				_layer(_rcp(&"click", {mode = "band", freq_hz = 3000.0, q = 1.5, decay_s = 0.0015}), 0.2, 0.4)],
-				{type = "lowpass", cutoff_hz = 7000.0, q = 0.6}, {attack_s = 0.0005, decay_s = 0.4, sustain = 0.0, release_s = 0.1, curve = "exp"})
-			# Velocity hits harder (brighter); the mod wheel muffles it (a hand on the block).
-			p.mods = [{source = "velocity", dest = "cutoff", amount = 0.8}, {source = "mod_wheel", dest = "cutoff", amount = -2.2}]
-			p.effects = [_rev(0.1, 0.4)]
-		116:  # taiko: a huge drum two octaves down: a membrane's modes, a heavy strike, the pitch falling,
-			# a hall
-			p = _new([{shape = "modal", material = "skin", decay_s = 0.9, damping = 0.8, semitones = -24.0, level = 0.7, drift = 0.0},
-				{shape = "noise", color = "red", level = 0.5, level_env = 3},
-				_layer(_rcp(&"click", {mode = "low", freq_hz = 700.0, q = 0.7, decay_s = 0.015, body_hz = 55.0, body = 0.8}), 0.35, 0.2, {velocity_sens = 0.8})],
-				{type = "lowpass", cutoff_hz = 1200.0, q = 0.6}, {attack_s = 0.001, decay_s = 3.0, sustain = 0.0, release_s = 1.2, curve = "exp"})
-			p.env2 = {attack_s = 0.0, decay_s = 0.12, sustain = 0.0, release_s = 0.1, curve = "exp"}
-			p.env3 = {attack_s = 0.0, decay_s = 0.05, sustain = 0.0, release_s = 0.05, curve = "exp"}
-			# The mod wheel strikes nearer the rim: brighter, the upper modes out.
-			p.mods = [{source = "env2", dest = "pitch", amount = 2.0}, {source = "velocity", dest = "cutoff", amount = 1.0}, {source = "mod_wheel", dest = "cutoff", amount = 1.8}]
-			p.effects = [{type = "eq", low_db = 3.0, low_hz = 80.0}, _rev(0.3, 0.88, 20.0)]
-		117:  # melodic tom: a tom an octave down, the pitch dropping after the hit
-			p = _new([{shape = "modal", material = "skin", decay_s = 0.45, damping = 0.9, semitones = -12.0, level = 0.7, drift = 0.0},
-				_layer(_rcp(&"click", {mode = "low", freq_hz = 3000.0, q = 0.7, decay_s = 0.006}), 0.15, 0.3)],
-				{type = "lowpass", cutoff_hz = 2500.0, q = 0.6}, {attack_s = 0.001, decay_s = 1.5, sustain = 0.0, release_s = 0.5, curve = "exp"})
-			p.env2 = {attack_s = 0.0, decay_s = 0.15, sustain = 0.0, release_s = 0.1, curve = "exp"}
+			p.mods = [{source = "lfo2", via = "mod_wheel", dest = "amp", amount = 0.6}]
+			p.effects = [_rev(0.16, 0.6, 10.0)]
+		113:  # agogo: a hand-hammered iron cone, its mouth's modes close together, struck by a wooden stick
+			p = _new([{shape = "modal", modes = _struck([[0.475, -29, 0.03], [0.83, -27, 0.06], [0.866, -23, 0.05], [0.866, -32, 0.1], [0.889, -24, 0.07], [0.938, -18, 0.04], [0.938, -28, 0.12], [1.0, -12, 0.1], [1.018, -19, 0.085], [2.21, -30, 0.1], [3.225, -28, 0.065], [4.02, -26, 0.06], [4.58, -22, 0.045], [4.6, -18, 0.05], [4.6, -29, 0.1], [5.23, -26, 0.075], [7.15, -21, 0.032], [7.42, -26, 0.03], [7.57, -24, 0.015]]),
+				normalize = false, semitones = 12.0, level = 1.4, phase_spread = 1.0, contact_ms = 0.012, contact_velocity = 3.0, vary_db = 2.5, drift = 0.0},
+				{shape = "cluster", bands = [[175.0, -17.0, 0.01], [349.0, -9.0, 0.025], [698.0, -11.0, 0.02], [1396.0, -4.0, 0.02], [2743.0, 0.0, 0.007]], count = 90, track = 0.8, level = 0.22, semitones = 12.0, contact_ms = 0.008, contact_velocity = 3.0, vary_db = 3.0, velocity_sens = 0.3, drift = 0.0},
+				{shape = "cluster", bands = [[349.0, -12.0, 0.12], [698.0, -17.0, 0.1], [1396.0, -2.0, 0.07], [2743.0, 0.0, 0.035]], count = 110, track = 0.8, level = 0.09, semitones = 12.0, contact_ms = 0.008, contact_velocity = 3.0, velocity_sens = 0.3, seed = 2, drift = 0.0}],
+				{type = "lowpass", cutoff_hz = 15000.0, q = 0.6}, {attack_s = 0.0002, decay_s = 5.0, sustain = 1.0, release_s = 0.12, curve = "exp"})
+			# The mod wheel is a hand on the bell.
+			p.mods = [{source = "mod_wheel", dest = "cutoff", amount = -3.0}]
+			p.effects = [_rev(0.1, 0.45), {type = "limiter", ceiling_db = -1.5, release_s = 0.05}]
+		114:  # steel drums: the octave, twelfth and double octave hammered into the note take up the fundamental's energy
+			# over 15-30 ms, the harder the hit the more; the neighbouring notes hum; rubber-tipped sticks
+			p = _new([{shape = "modal", modes = _struck([[1.0, 0.0, 0.17], [1.997, -2.0, 0.14, 0.012], [2.004, -9.0, 0.2, 0.008], [2.0, -14.0, 0.03], [3.006, -16.0, 0.1, 0.01], [3.994, 1.0, 0.075, 0.03], [4.012, -9.0, 0.1, 0.03], [4.0, -13.0, 0.02], [5.0, -13.0, 0.06, 0.018], [5.99, -11.0, 0.055, 0.025], [6.0, -16.0, 0.015], [7.02, -21.0, 0.05, 0.022], [8.0, -18.0, 0.045, 0.03], [8.0, -20.0, 0.01], [10.0, -30.0, 0.035, 0.024]]),
+				level = 0.85, normalize = false, phase_spread = 1.0, tilt_velocity = 6.0, vary_db = 2.5, decay_jitter = 0.1, drift = 0.0},
+				{shape = "cluster", bands = [[260.0, -2.0, 0.11], [700.0, 0.0, 0.1], [1800.0, -8.0, 0.06], [5000.0, -18.0, 0.03]], count = 90, spacing = 0.7, track = 0.25, pan_spread = 0.5, level = 0.07, tilt_velocity = 3.0, velocity_sens = 0.5, drift = 0.0},
+				{shape = "cluster", bands = [[250.0, -5.0, 0.007], [800.0, 0.0, 0.0045], [2500.0, -4.0, 0.003], [6000.0, -14.0, 0.0025], [13000.0, -27.0, 0.0015]], count = 140, track = 0.25, level = 0.55, contact_ms = 0.02, contact_velocity = 3.0, velocity_sens = 0.5, seed = 4, drift = 0.0}],
+				{type = "lowpass", cutoff_hz = 12000.0, q = 0.6}, {attack_s = 0.0005, decay_s = 3.0, sustain = 0.2, release_s = 0.3, curve = "exp", time_key = 0.3})
+			p.env2 = {attack_s = 0.0, decay_s = 0.05, sustain = 0.0, release_s = 0.05, curve = "exp"}
+			# The skin is stretched at the strike: a hard hit starts a few cents sharp. The mod wheel rolls.
+			p.lfo2 = {shape = "sine", rate_hz = 13.0}
+			p.mods = [{source = "env2", via = "velocity", dest = "pitch", amount = 0.12}, {source = "lfo2", via = "mod_wheel", dest = "amp", amount = 0.5}]
+			p.effects = [_rev(0.14, 0.55, 10.0)]
+		115:  # woodblock: a slotted block, a ring of modes round the cavity's note and a crack of a few milliseconds
+			p = _new([{shape = "modal", modes = _struck([[0.93, -25, 0.03], [0.964, -11, 0.016, 0.003], [1.0, 0, 0.009, 0.0035], [1.0, -17, 0.055], [1.018, -11, 0.018, 0.003], [1.05, -22, 0.035], [1.075, -16, 0.016, 0.003], [1.6, -24, 0.012], [2.256, -20, 0.009, 0.002], [2.35, -24, 0.008]]),
+				normalize = false, semitones = 12.0, level = 1.0, phase_spread = 1.0, contact_ms = 0.06, contact_velocity = 2.5, vary_db = 2.5, drift = 0.0},
+				{shape = "cluster", bands = [[174.0, -10.0, 0.006, 0.002], [348.0, 0.0, 0.0055, 0.003], [615.0, -6.0, 0.0045, 0.0025], [1123.0, -14.0, 0.0035, 0.002], [2407.0, -30.0, 0.002]], count = 130, spacing = 0.7, track = 0.8, semitones = 12.0, level = 0.9, contact_ms = 0.03, contact_velocity = 3.0, vary_db = 2.0, velocity_sens = 0.3, drift = 0.0}],
+				{type = "lowpass", cutoff_hz = 12000.0, q = 0.6}, {attack_s = 0.0002, decay_s = 3.0, sustain = 1.0, release_s = 0.1, curve = "exp"})
+			# The mod wheel muffles it (a hand on the block).
+			p.mods = [{source = "mod_wheel", dest = "cutoff", amount = -3.0}]
+			p.effects = [_rev(0.1, 0.4), {type = "limiter", ceiling_db = -0.3, release_s = 0.03}]
+		116:  # taiko: a big nagado: a thick skin a semitone sharp at the strike, a heavy stick that stays on it for a
+			# millisecond or two, the wooden body, a hall
+			p = _new([{shape = "modal", modes = _struck([[1.0, 0, 0.15], [1.0, -5, 0.4], [1.5, -26, 0.3], [2.15, -6, 0.18], [2.6, -25, 0.2], [3.0, -15, 0.06], [3.02, -17, 0.19], [3.6, -25, 0.2], [4.26, -17, 0.05], [5.03, -15, 0.07], [5.9, -22, 0.09], [6.87, -22, 0.07], [8.5, -19, 0.05], [8.8, -25, 0.09]]),
+				normalize = false, semitones = -24.0, level = 0.7, contact_ms = 0.1, contact_velocity = 3.5, vary_db = 3.0, drift = 0.0},
+				{shape = "cluster", bands = [[126.0, -5.0, 0.018, 0.002], [252.0, -1.0, 0.014, 0.002], [490.0, 0.0, 0.01, 0.002], [980.0, -4.0, 0.008, 0.002], [1960.0, -8.0, 0.012, 0.0015], [3921.0, -13.0, 0.01, 0.0015], [7841.0, -19.0, 0.005, 0.0015], [15402.0, -28.0, 0.003, 0.0015]], count = 130, track = 0.35, level = 0.75, contact_ms = 0.03, contact_velocity = 4.5, vary_db = 3.0, pan_spread = 0.3, velocity_sens = 0.3, drift = 0.0},
+				{shape = "cluster", bands = [[126.0, -9.0, 0.25], [252.0, -2.0, 0.22], [490.0, -2.0, 0.18], [980.0, -6.0, 0.15], [1960.0, -11.0, 0.14], [3921.0, -18.0, 0.13], [7841.0, -26.0, 0.12], [15402.0, -37.0, 0.1]], count = 170, track = 0.35, level = 0.2, contact_ms = 0.03, contact_velocity = 4.5, pan_spread = 0.5, velocity_sens = 0.3, seed = 2, drift = 0.0}],
+				{type = "lowpass", cutoff_hz = 9000.0, q = 0.6}, {attack_s = 0.0005, decay_s = 5.0, sustain = 1.0, release_s = 0.5, curve = "exp"})
+			p.env2 = {attack_s = 0.0, decay_s = 0.09, sustain = 0.0, release_s = 0.1, curve = "exp"}
+			# The mod wheel strikes nearer the rim: less of the boom, more of the rest.
+			p.mods = [{source = "env2", via = "velocity", dest = "osc1.pitch", amount = 1.6}, {source = "mod_wheel", dest = "osc1.level", amount = -0.6}, {source = "mod_wheel", dest = "osc2.level", amount = 0.4}]
+			p.effects = [{type = "eq", low_db = 2.0, low_hz = 80.0}, _rev(0.26, 0.85, 18.0)]
+		117:  # melodic tom: a concert tom, its two skins a couple of semitones sharp at the strike and settling in 50 ms
+			p = _new([{shape = "modal", modes = _struck([[1.0, -5, 0.12], [1.0, -12, 0.28], [1.33, -27, 0.16], [1.69, -5, 0.04], [2.1, -5, 0.035], [2.24, -15, 0.08], [2.52, -6, 0.032], [2.52, -30, 0.14], [2.75, -22, 0.09], [2.95, -17, 0.11], [3.3, -11, 0.055], [3.3, -23, 0.13], [5.38, -22, 0.04], [5.6, -20, 0.045], [6.0, -22, 0.045]]),
+				normalize = false, semitones = -12.0, level = 0.7, contact_ms = 0.08, contact_velocity = 3.0, vary_db = 3.0, drift = 0.0},
+				{shape = "cluster", bands = [[176.0, -4.0, 0.018, 0.003], [339.0, 0.0, 0.015, 0.003], [677.0, -1.0, 0.012, 0.002], [1354.0, -6.0, 0.009, 0.0015], [2709.0, -11.0, 0.012, 0.0015], [5417.0, -15.0, 0.011, 0.0012], [10834.0, -20.0, 0.008, 0.001], [18960.0, -30.0, 0.004, 0.001]], count = 140, track = 0.35, level = 1.15, contact_ms = 0.015, contact_velocity = 4.5, vary_db = 3.0, pan_spread = 0.25, velocity_sens = 0.3, drift = 0.0},
+				{shape = "cluster", bands = [[122.0, -14.0, 0.2], [244.0, -3.0, 0.055], [474.0, -6.0, 0.13], [948.0, -10.0, 0.12], [1896.0, -13.0, 0.09], [3792.0, -18.0, 0.08], [7584.0, -28.0, 0.08], [14897.0, -34.0, 0.05]], count = 170, track = 0.35, level = 0.13, contact_ms = 0.015, contact_velocity = 4.5, pan_spread = 0.4, velocity_sens = 0.3, seed = 2, drift = 0.0}],
+				{type = "lowpass", cutoff_hz = 14000.0, q = 0.6}, {attack_s = 0.0004, decay_s = 5.0, sustain = 1.0, release_s = 0.35, curve = "exp"})
+			p.env2 = {attack_s = 0.0, decay_s = 0.045, sustain = 0.0, release_s = 0.1, curve = "exp"}
 			# The mod wheel deepens the drop (a slacker head).
-			p.mods = [{source = "env2", dest = "pitch", amount = 4.0}, {source = "env2", via = "mod_wheel", dest = "pitch", amount = 6.0},
-				{source = "velocity", dest = "cutoff", amount = 1.0}]
-			p.effects = [_rev(0.16, 0.6)]
-		118:  # synth drum: the hexagonal pads' sweep: a triangle diving an octave and a half, noise
-			p = _new([{shape = "triangle", semitones = -12.0, level = 0.7}, {shape = "noise", level = 0.25, level_env = 3}],
-				{type = "lowpass", cutoff_hz = 3000.0, q = 1.0}, {attack_s = 0.001, decay_s = 0.6, sustain = 0.0, release_s = 0.3, curve = "exp"})
-			p.env2 = {attack_s = 0.0, decay_s = 0.25, sustain = 0.0, release_s = 0.2, curve = "exp"}
-			p.env3 = {attack_s = 0.0, decay_s = 0.06, sustain = 0.0, release_s = 0.05, curve = "exp"}
-			p.mods = [{source = "env2", dest = "pitch", amount = 18.0}, {source = "env2", dest = "cutoff", amount = 1.5}, {source = "mod_wheel", dest = "q", amount = 1.5}]
-			p.effects = [{type = "phaser", rate_hz = 0.5, stages = 4, mix = 0.2}, _rev(0.15, 0.55)]
-		119:  # reverse cymbal: a metallic noise cluster swelling up over 1.5 s and stopping dead
-			p = _new([{shape = "noise", level = 0.4}, {shape = "square", ratio = 1.0, fixed_hz = 2810.0, level = 0.08},
-				{shape = "square", fixed_hz = 3770.0, level = 0.08}, {shape = "square", fixed_hz = 5230.0, level = 0.07}, {shape = "square", fixed_hz = 6510.0, level = 0.06}],
-				{type = "highpass", cutoff_hz = 3000.0, q = 0.7},
-				{stages = [{time_s = 1.5, level = 1.0, curve = "power", amount = 3.0}, {time_s = 0.02, level = 0.0}], start = 0.0, sustain = -1})
-			p.env2 = {stages = [{time_s = 1.5, level = 1.0, curve = "power", amount = 2.0}], start = 0.0, sustain = -1}
-			p.mods = [{source = "env2", dest = "cutoff", amount = 1.2}, {source = "key", dest = "cutoff", amount = 0.5}, {source = "mod_wheel", dest = "cutoff", amount = -1.5}]
-			p.effects = [_rev(0.2, 0.7)]
-	p.velocity_sens = 0.7
+			p.mods = [{source = "env2", via = "velocity", dest = "osc1.pitch", amount = 3.0}, {source = "env2", via = "mod_wheel", dest = "osc1.pitch", amount = 6.0}]
+			p.effects = [_rev(0.14, 0.6, 10.0), {type = "limiter", ceiling_db = -0.3, release_s = 0.03}]
+		118:  # synth drum: the hexagonal pads' voice: a click, a breath of noise and a triangle diving an octave
+			p = _new([{shape = "triangle", semitones = -12.0, level = 0.8, phase = 0.25, drift = 0.0}, {shape = "noise", level = 0.3, level_env = 3, velocity_sens = 0.7},
+				{shape = "cluster", bands = [[1500.0, 0.0, 0.002], [5000.0, 0.0, 0.0015], [12000.0, -10.0, 0.001]], count = 60, track = 0.0, level = 0.3, velocity_sens = 0.8, drift = 0.0}],
+				{type = "lowpass", cutoff_hz = 2600.0, q = 1.1}, {attack_s = 0.0005, decay_s = 0.32, sustain = 0.0, release_s = 0.25, curve = "exp"})
+			p.env2 = {attack_s = 0.0, decay_s = 0.13, sustain = 0.0, release_s = 0.2, curve = "exp"}
+			p.env3 = {attack_s = 0.0, decay_s = 0.07, sustain = 0.0, release_s = 0.05, curve = "exp"}
+			# The mod wheel is the bend knob.
+			p.mods = [{source = "env2", dest = "osc1.pitch", amount = 12.0}, {source = "env2", via = "mod_wheel", dest = "osc1.pitch", amount = 14.0}, {source = "env2", dest = "cutoff", amount = 1.8}, {source = "velocity", dest = "cutoff", amount = 0.8}]
+			p.effects = [{type = "saturate", drive_db = 4.0, mix = 0.5}, _rev(0.12, 0.5)]
+		119:  # reverse cymbal: a suspended cymbal hit played backwards: each band swells as fast as it would have died, the
+			# shimmer highest a third of a second before the end and melting away, then the strike's low tone and a stop
+			p = _new([{shape = "cluster", bands = [[260.0, -12.0, 0.5], [430.0, -3.0, 0.5], [650.0, -2.0, 0.45], [1000.0, -9.0, 0.5, 0.05], [2000.0, -8.0, 0.5, 0.12], [3300.0, -3.0, 0.45, 0.2], [5000.0, -8.0, 0.4, 0.2], [8000.0, -22.0, 0.32, 0.17], [12000.0, -40.0, 0.25, 0.15]],
+				count = 420, spacing = 0.4, level_jitter_db = 7.0, track = 0.5, pan_spread = 0.8, level = 0.6, reverse_s = 1.7, vary_db = 3.0, tilt_velocity = 4.0, drift = 0.0}],
+				{type = "highpass", cutoff_hz = 220.0, q = 0.6}, {stages = [{time_s = 0.4, level = 1.0}, {time_s = 1.27, level = 1.0}, {time_s = 0.028, level = 0.0}], start = 0.0, sustain = -1})
+			# Softer is darker, as a softer hit was; the mod wheel takes the lows away.
+			p.mods = [{source = "mod_wheel", dest = "cutoff", amount = 3.0}]
+			p.effects = [_rev(0.16, 0.7)]
+	p.velocity_sens = 0.75
 	p.polyphony = 12
 	p.category = "perc"
 	return p

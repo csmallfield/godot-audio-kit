@@ -43,6 +43,14 @@ struct SynthPatch {
 		double track = 1.0;    // how far the sample follows the key (0: at its root on every key)
 		double s_start = 0.0;  // where it starts, in frames of the sound
 		int pbase = 0, pn = 0;  // partials / modal: its modes in the patch's `modes` and the voice's bank
+		// What a strike does (AKPatch._compile_strike): the beater's contact (s), how many octaves longer at
+		// velocity 0, each mode's level spread from hit to hit (dB); whether some modes bloom (mode_rise).
+		bool strike = false, bloom = false;
+		double pcontact = 0.0, pcvel = 1.0, pvary = 0.0;
+		// cluster: its modes in the patch's `cluster`, key tracking, stereo, any rises, velocity tilt from `clo`.
+		int cbase = 0, cn = 0;
+		bool cwide = false, crise = false;
+		double ctrack = 1.0, ctv = 0.0, clo = 100.0, crev = 0.0;
 		int excite = -1;        // modal: the oscillator it resonates (-1: struck once at note-on)
 		// grains: the source (a shape: sine, triangle, saw, square, noise or sample), grains per
 		// second, grain length (s), timing jitter, pitch spray (semitones), pan spread, position
@@ -91,6 +99,10 @@ struct SynthPatch {
 	// pitch, level and decay time (0: none), MAX_MODES in all.
 	static constexpr int MAX_MODES = 64;
 	int n_modes = 0;
+	double mode_rise[MAX_MODES] = {};
+	// Cluster modes (AKPatch._compile_cluster): hz at C4, level, decay and rise (s), pan.
+	static constexpr int MAX_CLUSTER = 512;
+	std::vector<double> cl_hz, cl_lev, cl_dec, cl_rise, cl_pan;
 	double mode_ratio[MAX_MODES] = {}, mode_level[MAX_MODES] = {}, mode_decay[MAX_MODES] = {};
 	// Derived when parsed: which oscillators others read (fm or ring) and
 	// which are sync masters, so the rest can skip that bookkeeping.
@@ -499,6 +511,24 @@ struct SynthVoice {
 	int g_age[MAX_GRAINS] = {}, g_len[MAX_GRAINS] = {};
 	double g_next[MAX_OSC] = {};
 	uint32_t grng = 1;
+	// Strikes: each mode's rise state and this hit's level. A cluster's bank is in the engine's cl_pool:
+	// CL_F fields of MAX_CLUSTER (phasor, rotation, level at the note and now, rise state, this hit's level).
+	double msr[SynthPatch::MAX_MODES] = {}, mvr[SynthPatch::MAX_MODES] = {};
+	enum { CZR, CZI, CCR, CCI, CGL, CGO, CRS, CVR, CL_F };
+	double *cl = nullptr;
+	inline double *clf(int f) const { return cl + f * SynthPatch::MAX_CLUSTER; }
+	int clive[MAX_OSC] = {};
+	int64_t cage[MAX_OSC] = {};
+	uint32_t srng = 1;
+	inline double strike_rand() {
+		srng ^= srng << 13;
+		srng ^= srng >> 17;
+		srng ^= srng << 5;
+		return srng / 4294967295.0;
+	}
+	double note_hz(const SynthPatch &c, int j) const;
+	void cluster_note(const SynthPatch &c);
+	double cluster_tick(const SynthEngine &e, int j, double &r);
 	// Each envelope's attack, decay and release time factors (envN.attack, .decay, .release): [k * 3 + part].
 	double ets[3 * SynthPatch::MAX_ENV] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
 	// Filter feedback: this voice's amount and the filter block's last outputs.
@@ -608,6 +638,9 @@ public:
 	int64_t lfo_unit = 0, lfo_ratio = 0, penv_unit = 0;
 	// Each mode's decay per sample at this rate and its input gain (1 - decay) when it resonates.
 	double mode_d[SynthPatch::MAX_MODES] = {}, mode_g[SynthPatch::MAX_MODES] = {};
+	// Each blooming mode's rise per sample (0: at full from the strike); the cluster modes' decay, rise and pan.
+	double mode_r[SynthPatch::MAX_MODES] = {};
+	std::vector<double> cl_d, cl_r, cl_l, cl_rt;
 	int64_t freqlut(int64_t logfreq) const;
 	bool lfo_dx7[SynthPatch::MAX_LFO] = {};
 	int dx7_lfo = -1;  // the first DX7 LFO (drives dx7 envelopes' amp modulation)
@@ -634,6 +667,7 @@ public:
 	double pre_lp = 0.0, pre_hp = 0.0;
 	// The comb's lines, two per voice (allocated by set_patch, never on the audio thread).
 	std::vector<double> comb_pool;
+	std::vector<double> cl_pool;  // clusters' banks, per voice
 	std::vector<double> fcomb_pool;  // comb-type filters' lines: per voice, filter 1 and 2, left and right
 	// Any oscillator around the filter.
 	bool bypass = false;

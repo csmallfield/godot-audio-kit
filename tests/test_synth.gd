@@ -2845,6 +2845,114 @@ func test_grains() -> String:
 	return _parity(p, notes, 0.7, "grains, poly")
 
 
+## Struck banks: `rise_s` makes a mode bloom after the strike, `contact_ms` is the beater (soft and slow
+## takes off the top, whatever the note), `vary_db` makes each hit its own.
+func test_strikes() -> String:
+	var p := AKPatch.new()
+	p.oscillators = [{shape = "modal", modes = [{ratio = 1.0, level = 1.0}, {ratio = 4.0, level = 1.0, rise_s = 0.05}], decay_s = 1.0, damping = 0.0, normalize = false, level = 0.4}]
+	p.filter = {type = "off"}
+	p.amp_env = {attack_s = 0.0, decay_s = 4.0, sustain = 1.0, release_s = 0.1}
+	var b := _held(p, 57, 0.5)
+	var early := _mag(b.l, 0, roundi(0.01 * SR), 880.0)
+	var late := _mag(b.l, roundi(0.15 * SR), roundi(0.2 * SR), 880.0)
+	if late < 4.0 * early or _mag(b.l, 0, roundi(0.01 * SR), 220.0) < 0.3:
+		return "a mode with rise_s should come in after the strike (%.3f then %.3f), the others at once" % [early, late]
+	# A 1 ms contact passes 220 Hz and takes most of 2200 off; softer is longer, so darker still.
+	p.oscillators = [{shape = "modal", modes = [1.0, 10.0], decay_s = 1.0, damping = 0.0, normalize = false, level = 0.4, contact_ms = 1.0}]
+	var bal := []
+	for v: float in [1.0, 0.2]:
+		b = AKSynth.render_note(p, 57, v, 0.3)
+		bal.append(_mag(b.l, 4800, 9600, 2200.0) / _mag(b.l, 4800, 9600, 220.0))
+	if absf(bal[0] / (1.0 / (1.0 + pow(2.2 / 0.6, 2.0)) * (1.0 + pow(0.22 / 0.6, 2.0))) - 1.0) > 0.05 or bal[1] > 0.5 * bal[0]:
+		return "contact_ms should darken by frequency, more when softly hit (%s)" % [bal]
+	# The same key hit twice differs with vary_db and is the same without it.
+	for vary: float in [0.0, 6.0]:
+		p.oscillators = [{shape = "modal", modes = [1.0, 2.0, 3.0, 5.0], decay_s = 0.1, damping = 0.0, vary_db = vary, level = 0.4}]
+		b = AKSynth.render_notes(p, [{time_s = 0.0, note = 57, length_s = 0.4}, {time_s = 1.0, note = 57, length_s = 0.4}], 1.5)
+		var d := 0.0
+		for i in 4800:
+			d = maxf(d, absf(b.l[i] - b.l[SR + i]))
+		if (vary == 0.0 and d > 0.001) or (vary > 0.0 and d < 0.02):
+			return "vary_db %.0f: two hits differ by %.4f" % [vary, d]
+	p.oscillators = [{shape = "modal", material = "skin", rise_s = 0.02, contact_ms = 0.8, vary_db = 3.0, level = 0.5},
+		{shape = "partials", partials = 6, decay_s = 0.4, contact_ms = 0.3, level = 0.2, fixed_hz = 300.0}]
+	p.mods = [{source = "env2", dest = "pitch", amount = 2.0}]
+	p.env2 = {attack_s = 0.0, decay_s = 0.1, sustain = 0.0}
+	return _parity(p, [{time_s = 0.0, note = 45, length_s = 0.3, velocity = 0.9}, {time_s = 0.2, note = 52, length_s = 0.3, velocity = 0.4}], 0.7, "strikes")
+
+
+## Clusters: hundreds of modes between their bands, each band with its level, decay and rise.
+func test_cluster() -> String:
+	var p := AKPatch.new()
+	p.filter = {type = "off"}
+	p.amp_env = {attack_s = 0.0, decay_s = 8.0, sustain = 1.0, release_s = 0.1}
+	# The lows ring, the highs die: 500 Hz keeps its level over 0.3 s, 8 kHz is gone.
+	p.oscillators = [{shape = "cluster", bands = [[300.0, 0.0, 1.0], [1000.0, 0.0, 0.6], [8000.0, 0.0, 0.03], [12000.0, 0.0, 0.02]], count = 300, level = 0.4}]
+	var b := _held(p, 60, 0.6)
+	var lo := []
+	var hi := []
+	for t: float in [0.0, 0.3]:
+		var seg := b.l.slice(roundi(t * SR), roundi((t + 0.04) * SR))
+		var l := 0.0
+		var h := 0.0
+		for i in range(1, seg.size()):
+			h += pow(seg[i] - seg[i - 1], 2.0)   # a difference: the highs
+			l += pow(seg[i] + seg[i - 1], 2.0)
+		lo.append(l)
+		hi.append(h)
+	if lo[1] < 0.1 * lo[0] or hi[1] > 0.05 * hi[0]:
+		return "a cluster's highs should die first (lows %s, highs %s)" % [lo, hi]
+	# Its level is a sine's, whatever the count; it is the same patch every render, and stereo when wide.
+	var r := []
+	for n: int in [50, 400]:
+		p.oscillators[0].count = n
+		p.oscillators[0].bands = [[300.0, 0.0, 5.0], [9000.0, 0.0, 5.0]]
+		r.append(_rms_db(_held(p, 60, 0.3), 0.0, 0.3))
+	if absf(r[0] - r[1]) > 2.5 or absf(r[1] + 11.0) > 2.5:
+		return "a cluster should keep its level whatever the count (%s dB)" % [r]
+	if _diff_lr(_held(p, 60, 0.1)) > 0.0:
+		return "a cluster without pan_spread should be centred"
+	p.oscillators[0].pan_spread = 1.0
+	if _diff_lr(_held(p, 60, 0.1)) < 0.01:
+		return "pan_spread 1 should spread the modes across the field"
+	# The key moves it (unless track is 0): a narrow cluster around 1 kHz at C4, an octave up at C5.
+	p.oscillators = [{shape = "cluster", bands = [[990.0, 0.0, 1.0], [1010.0, 0.0, 1.0]], count = 12, level = 0.4}]
+	for tr: float in [1.0, 0.0]:
+		p.oscillators[0].track = tr
+		b = _held(p, 72, 0.3)
+		var up := _rms_at(b.l, 2000.0) > _rms_at(b.l, 1000.0)
+		if up != (tr == 1.0):
+			return "track %.0f: wrong pitch at C5" % tr
+	# Backwards: it grows to reverse_s and stops.
+	p.oscillators = [{shape = "cluster", bands = [[300.0, 0.0, 0.1], [9000.0, 0.0, 0.1]], count = 100, level = 0.4, reverse_s = 0.4}]
+	b = _held(p, 60, 0.6)
+	if _rms_db(b, 0.35, 0.4) < _rms_db(b, 0.1, 0.15) + 15.0 or _rms_db(b, 0.42, 0.6) > -90.0:
+		return "reverse_s should swell and stop (%.1f, %.1f, %.1f dB)" % [_rms_db(b, 0.1, 0.15), _rms_db(b, 0.35, 0.4), _rms_db(b, 0.42, 0.6)]
+	p.oscillators[0].bands = [[300.0, 0.0, 0.3, 0.1], [9000.0, 0.0, 0.3, 0.1]]
+	b = _held(p, 60, 0.6)
+	if _rms_db(b, 0.385, 0.395) > _rms_db(b, 0.25, 0.3) - 8.0:
+		return "backwards, a bloom should fade out (%.1f then %.1f dB)" % [_rms_db(b, 0.25, 0.3), _rms_db(b, 0.385, 0.395)]
+	p.oscillators = [{shape = "cluster", bands = "cymbal", count = 60, pan_spread = 0.8, vary_db = 3.0, contact_ms = 0.2, tilt_velocity = 4.0, level = 0.4},
+		{shape = "cluster", bands = "slap", count = 41, level_env = 2, level = 0.4, seed = 3},
+		{shape = "cluster", bands = [[200.0, 0.0, 0.1, 0.02], [4000.0, 0.0, 0.1, 0.0]], count = 20, level = 0.2, reverse_s = 0.1}]
+	p.env2 = {attack_s = 0.0, decay_s = 0.1, sustain = 0.3}
+	p.mods = [{source = "lfo1", dest = "pitch", amount = 0.3}]
+	var notes := [{time_s = 0.0, note = 57, length_s = 0.2, velocity = 0.9}, {time_s = 0.15, note = 64, length_s = 0.2, velocity = 0.4}]
+	var err := _parity(p, notes, 0.4, "clusters, poly")
+	if err != "":
+		return err
+	p.mode = "mono"
+	return _parity(p, notes, 0.4, "clusters, mono")
+
+
+## The strongest of a few bins around `hz`.
+func _rms_at(x: PackedFloat32Array, hz: float) -> float:
+	var m := 0.0
+	for k in range(-5, 6):
+		m = maxf(m, _mag(x, 0, roundi(0.25 * SR), hz * (1.0 + 0.004 * k)))
+	return m
+
+
 func _diff_lr(b: AKBuffer) -> float:
 	if b.r.is_empty():
 		return 0.0

@@ -79,6 +79,23 @@ ak::SynthPatch godot::synth_patch_from(const Dictionary &d) {
 		x.pbase = std::clamp((int)num(o, "pbase", 0), 0, ak::SynthPatch::MAX_MODES);
 		x.pn = std::clamp((int)num(o, "pn", 0), 0, ak::SynthPatch::MAX_MODES - x.pbase);
 		x.excite = (int)num(o, "excite", -1);
+		x.strike = (bool)o.get("strike", false);
+		x.pcontact = std::max(0.0, num(o, "pcontact", 0.0));
+		x.pcvel = num(o, "pcvel", 1.0);
+		x.pvary = std::max(0.0, num(o, "pvary", 0.0));
+		x.cbase = std::clamp((int)num(o, "cbase", 0), 0, ak::SynthPatch::MAX_CLUSTER);
+		x.cn = std::clamp((int)num(o, "cn", 0), 0, ak::SynthPatch::MAX_CLUSTER - x.cbase);
+		x.cwide = (bool)o.get("cwide", false);
+		x.crise = (bool)o.get("crise", false);
+		x.ctrack = std::clamp(num(o, "ctrack", 1.0), 0.0, 1.0);
+		x.ctv = std::max(0.0, num(o, "ctv", 0.0));
+		x.crev = std::max(0.0, num(o, "crev", 0.0));
+		x.clo = std::max(1.0, num(o, "clo", 100.0));
+		PackedFloat64Array pr = o.get("prise", PackedFloat64Array());
+		x.bloom = pr.size() > 0;
+		for (int m = 0; m < x.pn; m++) {
+			p.mode_rise[x.pbase + m] = m < pr.size() ? std::max(0.0, pr[m]) : 0.0;
+		}
 		PackedFloat64Array ps = o.get("pstr", PackedFloat64Array());
 		PackedFloat64Array pt = o.get("ptilt", PackedFloat64Array());
 		p.pstr[i].assign(ps.ptr(), ps.ptr() + ps.size());
@@ -174,6 +191,20 @@ ak::SynthPatch godot::synth_patch_from(const Dictionary &d) {
 		p.mode_ratio[k] = md[3 * k];
 		p.mode_level[k] = md[3 * k + 1];
 		p.mode_decay[k] = md[3 * k + 2];
+	}
+	PackedFloat64Array cv = d.get("cluster", PackedFloat64Array());
+	const int ncl = std::min((int)cv.size() / 5, ak::SynthPatch::MAX_CLUSTER);
+	for (int k = 0; k < ncl; k++) {
+		p.cl_hz.push_back(cv[5 * k]);
+		p.cl_lev.push_back(cv[5 * k + 1]);
+		p.cl_dec.push_back(std::max(1e-4, cv[5 * k + 2]));
+		p.cl_rise.push_back(std::max(0.0, cv[5 * k + 3]));
+		p.cl_pan.push_back(cv[5 * k + 4]);
+	}
+	for (int i = 0; i < p.n_osc; i++) {
+		if (p.osc[i].cbase + p.osc[i].cn > ncl) {
+			p.osc[i].cn = std::max(0, ncl - p.osc[i].cbase);
+		}
 	}
 	Array smps = d.get("samples", Array());
 	for (int i = 0; i < smps.size(); i++) {

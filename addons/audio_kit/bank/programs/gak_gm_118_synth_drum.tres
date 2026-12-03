@@ -7,67 +7,82 @@ resource_name = "gak_gm_118_synth_drum"
 script = ExtResource("1_3nqxv")
 category = "perc"
 oscillators = Array[Dictionary]([{
-&"level": 0.7,
+&"drift": 0.0,
+&"level": 0.8,
+&"phase": 0.25,
 &"semitones": -12.0,
 &"shape": "triangle"
 }, {
-&"level": 0.25,
+&"level": 0.3,
 &"level_env": 3,
-&"shape": "noise"
+&"shape": "noise",
+&"velocity_sens": 0.7
+}, {
+&"bands": [[1500.0, 0.0, 0.002], [5000.0, 0.0, 0.0015], [12000.0, -10.0, 0.001]],
+&"count": 60,
+&"drift": 0.0,
+&"level": 0.3,
+&"shape": "cluster",
+&"track": 0.0,
+&"velocity_sens": 0.8
 }])
 filter = {
-&"cutoff_hz": 3000.0,
-&"q": 1.0,
+&"cutoff_hz": 2600.0,
+&"q": 1.1,
 &"type": "lowpass"
 }
 amp_env = {
-&"attack_s": 0.001,
+&"attack_s": 0.0005,
 &"curve": "exp",
-&"decay_s": 0.6,
-&"release_s": 0.3,
+&"decay_s": 0.32,
+&"release_s": 0.25,
 &"sustain": 0.0
 }
 env2 = {
 &"attack_s": 0.0,
 &"curve": "exp",
-&"decay_s": 0.25,
+&"decay_s": 0.13,
 &"release_s": 0.2,
 &"sustain": 0.0
 }
 env3 = {
 &"attack_s": 0.0,
 &"curve": "exp",
-&"decay_s": 0.06,
+&"decay_s": 0.07,
 &"release_s": 0.05,
 &"sustain": 0.0
 }
 mods = Array[Dictionary]([{
-&"amount": 18.0,
-&"dest": "pitch",
+&"amount": 12.0,
+&"dest": "osc1.pitch",
 &"source": "env2"
 }, {
-&"amount": 1.5,
+&"amount": 14.0,
+&"dest": "osc1.pitch",
+&"source": "env2",
+&"via": "mod_wheel"
+}, {
+&"amount": 1.8,
 &"dest": "cutoff",
 &"source": "env2"
 }, {
-&"amount": 1.5,
-&"dest": "q",
-&"source": "mod_wheel"
+&"amount": 0.8,
+&"dest": "cutoff",
+&"source": "velocity"
 }])
 polyphony = 12
-velocity_sens = 0.7
-gain_db = -6.2
+velocity_sens = 0.75
+gain_db = -10.2
 seed = 118
 effects = Array[Dictionary]([{
-&"mix": 0.2,
-&"rate_hz": 0.5,
-&"stages": 4,
-&"type": "phaser"
+&"drive_db": 4.0,
+&"mix": 0.5,
+&"type": "saturate"
 }, {
 &"damp": 0.5,
 &"low_cut_hz": 120.0,
-&"mix": 0.15,
+&"mix": 0.12,
 &"predelay_ms": 15.0,
-&"room": 0.55,
+&"room": 0.5,
 &"type": "reverb"
 }])

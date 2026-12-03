@@ -28,7 +28,7 @@ var r := AKRecipe.make(&"patch", {patch = "res://addons/audio_kit/patches/pluck.
 
 A quick tour; each part has its section below. Tutorial 10 (`docs/tutorials/index.md`, "The synth's toolbox") builds a pad with most of it.
 
-- **Oscillators** (up to 16): sine, triangle, saw, square, pulse with width, white, pink or red noise, a morph from sine to square, wavetables (six built in, your own frames, or key-zoned tables taken from a recording), and Casio CZ phase distortion. Each has a level, tuning, pan, start phase and filter routing. Saw, square, pulse and tables are band-limited, with an optional windowed-sinc BLEP.
+- **Oscillators** (up to 16): sine, triangle, saw, square, pulse with width, white, pink or red noise, a morph from sine to square, wavetables (six built in, your own frames, or key-zoned tables taken from a recording), and Casio CZ phase distortion, additive partials, struck modes, clusters of hundreds of modes, samples and grains. Each has a level, tuning, pan, start phase and filter routing. Saw, square, pulse and tables are band-limited, with an optional windowed-sinc BLEP.
 - **Between oscillators**: FM (phase, pitch or through-zero linear; several modulators per oscillator; feedback; DX7-style operators with their own envelopes, ratios, fixed frequencies, velocity and key scaling, and the DX7's 32 algorithms), hard sync (optionally band-limited) and ring modulation.
 - **Thickness**: unison up to 16 voices per oscillator with detune, stereo spread, side-voice level and an interval on every other voice; per-oscillator stacks of up to 16 detuned copies.
 - **Filters**: two, in series or parallel, each oscillator choosing its path. State-variable low-pass, high-pass, band-pass and notch (12 or 24 dB), a four-pole ladder (resonance to self-oscillation, drive, 1–4 poles or any pole mix, such as the Xpander's modes), a diode mode, a `mix` type morphing low-pass, notch and high-pass, shelves and a bell, allpass and comb. Around them: a feedback loop, soft saturation, a one-pole pre-filter, and a comb tuned to the note.
@@ -56,7 +56,7 @@ Up to sixteen, in `oscillators`:
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `shape` | sine | `sine`, `triangle`, `saw`, `square`, `pulse`, `noise`, `morph`, `table` (a wavetable), `pd` (phase distortion, as the Casio CZ: see Phase distortion), `sample` (a recorded or rendered sound: see Sample layers), `partials` (additive sine partials), `modal` (a struck or resonating mode bank: see Partials and modes) or `grains` (a granular cloud: see Grains); saw, square, pulse and tables are band-limited |
+| `shape` | sine | `sine`, `triangle`, `saw`, `square`, `pulse`, `noise`, `morph`, `table` (a wavetable), `pd` (phase distortion, as the Casio CZ: see Phase distortion), `sample` (a recorded or rendered sound: see Sample layers), `partials` (additive sine partials), `modal` (a struck or resonating mode bank: see Partials and modes), `cluster` (hundreds of modes by band, as a cymbal: see Clusters) or `grains` (a granular cloud: see Grains); saw, square, pulse and tables are band-limited |
 | `level` | 1.0 | Its level in the mix; 0 makes a pure modulator |
 | `semitones`, `cents` | 0 | Offset from the note |
 | `width` | 0.5 | Pulse width (`pulse` only), 0.01–0.99 |
@@ -154,9 +154,33 @@ A `partials` oscillator sums sine partials, each at its own `ratio` to the oscil
 | `decay_jitter` | 0 | Fixed irregularity in the partials' decays, up to ± this fraction (0–0.9), the same way |
 | `hardness` | 1 | Softer (lower) takes the high modes down (level × ratio^−2(1 − hardness)): a felt mallet against a hard one |
 | `normalize` | true | Scale the levels so their root-sum-square is 1 (a sine-level oscillator whatever the count) |
+| `rise_s` | 0 | Every mode but the fundamental (or a mode's own `rise_s` in the list) blooms after the strike, as 1 − e^(−t / rise): a steel pan's octave takes up the fundamental's energy over 15–40 ms, a gong's shimmer over a second |
+| `contact_ms` | 0 | How long the beater stays on it: modes above about 0.6 / contact are hardly excited, whatever the note (a soft mallet 1–3 ms, a stick 0.05–0.3) |
+| `contact_velocity` | 1 | How many octaves longer that is at velocity 0: a soft hit is a dark one |
+| `vary_db` | 0 | Each mode's level up to this many dB either way, new at every hit: the beater never meets the same spot twice |
 | `excite_from` | 0 | modal only: resonate this oscillator (1-based; often a noise or a short burst at level 0) instead of striking at note-on. Each mode is a resonator of unity gain at its frequency; modes need a decay (1 s if none) |
 
 Each mode is a phasor turned and shrunk by its decay each sample (no per-sample sine), recomputed when the pitch moves (bend, glide, pitch rows, drift). Partials above Nyquist are silent, so nothing aliases. The bank restarts (is struck again) at each note and mono retrigger; `level_env`, `level`, `pan` and the filters apply as to any oscillator; one bank per voice (unison and `stack` don't copy it). Cost, native, per voice: 32 partials about 0.4% of a core (0.55% with the pitch moving every control step), a material's 6–12 modes about 0.2%, against 0.16% for a saw.
+
+### Clusters
+
+A `cluster` oscillator is hundreds of modes at once, too many to hear one by one: a cymbal, a gong, a hi-hat, a slapped skin, a drum's shell. Unlike filtered noise, each band decays (and blooms) at its own rate. Beside a `modal` bank for the few modes that carry the pitch, one quick cluster is the slap and one slower one the body.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `bands` | cymbal | `[[hz, dB, decay_s, rise_s], ...]`: the level (an octave, so more modes don't make it louder), decay and rise (default 0) at each frequency (at C4), joined by lines between them; modes fill the span from the first to the last. Or a ready-made set: `cymbal`, `gong`, `hat`, `slap`, `shell` |
+| `count` | 200 | Modes, up to 512 a patch |
+| `spacing` | 0.5 | 0 evenly in Hz, as a plate's modes; 1 evenly in octaves |
+| `track` | 1 | How far it follows the key (0: the same on every key) |
+| `pan_spread` | 0 | Each mode at its own place across this share of the stereo field |
+| `reverse_s` | 0 | Backwards: each mode grows as fast as it would die, for this long, and a band with a rise fades out again as it once bloomed, then it stops dead (a reverse cymbal, a riser) |
+| `level_jitter_db` | 4 | Fixed irregularity in the modes' levels, up to ± this many dB |
+| `tilt_velocity` | 0 | How much darker a softer hit is, dB per octave at velocity 0 |
+| `seed` | 1 | Which modes |
+
+`contact_ms`, `contact_velocity` and `vary_db` work as on a modal bank. Every hit starts its modes anywhere in their cycles, so no two are alike. The oscillator's level is a sine's, whatever the count. Cost, native, per voice: 100 modes about 0.8% of a core, 256 about 2.2%, 512 about 4%, falling as the highs die (a mode 120 dB down costs nothing); more while the pitch moves.
+
+`tools/gm_ref/strike_fit.py` measures a recording of a struck sound and prints all this: its modes, pitch drop and the two clusters.
 
 ### Grains
 

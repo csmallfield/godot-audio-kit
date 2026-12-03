@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // See synth.h. Every function here follows its namesake in synth_core.gd.
+#if defined(_M_X64) || defined(__SSE2__)
+#include <emmintrin.h>
+#define AK_SSE2 1
+#else
+#define AK_SSE2 0
+#endif
 #include "synth.h"
 #include "flush.h"
 
@@ -50,7 +56,7 @@ enum { D_PITCH, D_CUTOFF, D_Q, D_AMP, D_PAN, D_OPITCH, D_OLEVEL, D_OFM, D_OWIDTH
 	D_LFO5R, D_LFO6R, D_LFO7R, D_LFO8R, D_COMBFB, D_COMBP, D_CUT2, D_Q2, D_E1T, D_E2T, D_E3T, D_E4T, D_E5T, D_E6T, D_E7T, D_E8T,
 	D_FB, D_E1A, D_E1D = D_E1A + 8, D_E1R = D_E1D + 8, D_CDAMP = D_E1R + 8, D_VOW, D_VOW2, D_FX, D_LAST = D_FX };
 static_assert(D_LAST + 1 == N_DST && SRC_ONE == N_SRC, "matrix enums and sizes disagree");
-enum { SH_SINE, SH_TRI, SH_SAW, SH_SQUARE, SH_PULSE, SH_NOISE, SH_MORPH, SH_TABLE, SH_PD, SH_SAMPLE, SH_PARTIALS, SH_MODAL, SH_GRAINS };  // modal compiles to partials
+enum { SH_SINE, SH_TRI, SH_SAW, SH_SQUARE, SH_PULSE, SH_NOISE, SH_MORPH, SH_TABLE, SH_PD, SH_SAMPLE, SH_PARTIALS, SH_MODAL, SH_GRAINS, SH_CLUSTER };  // modal compiles to partials
 constexpr double PD_NOISE_UP = 6.3496042078727978;  // 2^(32/12): the chip's noise jump
 enum { F_OFF, F_LOW, F_HIGH, F_BAND, F_NOTCH, F_LADDER, F_MIX, F_LSHELF, F_HSHELF, F_BSHELF, F_ALLPASS, F_COMB, F_FORMANT };
 // The formant filter's vowel tables (AKSynthCore.FORMANTS), after the Csound manual's formant table: for each
@@ -210,6 +216,27 @@ void SynthEngine::set_patch(const SynthPatch &patch) {
 	for (int k = 0; k < p.n_modes; k++) {
 		mode_d[k] = p.mode_decay[k] > 0.0 ? std::exp(-1.0 / (p.mode_decay[k] * sr)) : 1.0;
 		mode_g[k] = p.mode_decay[k] > 0.0 ? 1.0 - mode_d[k] : 1e-3;
+		mode_r[k] = p.mode_rise[k] > 0.0 ? std::exp(-1.0 / (p.mode_rise[k] * sr)) : 0.0;
+	}
+	{
+		const size_t ncl = p.cl_hz.size();
+		cl_d.resize(ncl);
+		cl_r.resize(ncl);
+		cl_l.resize(ncl);
+		cl_rt.resize(ncl);
+		for (size_t k = 0; k < ncl; k++) {
+			cl_d[k] = std::exp(-1.0 / (p.cl_dec[k] * sr));
+			cl_r[k] = p.cl_rise[k] > 0.0 ? std::exp(-1.0 / (p.cl_rise[k] * sr)) : 0.0;
+			const double ang = (p.cl_pan[k] + 1.0) * PI * 0.25;
+			cl_l[k] = std::cos(ang) * SQRT2;
+			cl_rt[k] = std::sin(ang) * SQRT2;
+		}
+		for (int j = 0; j < p.n_osc; j++) {
+			for (int k = p.osc[j].cbase; p.osc[j].crev > 0.0 && k < p.osc[j].cbase + p.osc[j].cn; k++) {
+				cl_d[k] = 1.0 / cl_d[k];  // backwards: growing as fast as it would die, and its bloom fades out
+				cl_r[k] = cl_r[k] > 0.0 ? 1.0 / cl_r[k] : 0.0;
+			}
+		}
 	}
 	dx7_lfo = -1;
 	for (int k = 0; k < 2; k++) {
@@ -366,7 +393,7 @@ void SynthEngine::set_patch(const SynthPatch &patch) {
 	}
 	for (int j = 0; j < SynthPatch::MAX_OSC; j++) {
 		const double op = j < p.n_osc ? p.osc[j].pan : 0.0;
-		stereo = stereo || op != 0.0 || (j < p.n_osc && p.osc[j].shape == SH_GRAINS && p.osc[j].gpan > 0.0);
+		stereo = stereo || op != 0.0 || (j < p.n_osc && ((p.osc[j].shape == SH_GRAINS && p.osc[j].gpan > 0.0) || p.osc[j].cwide));
 		const double ang = (op + 1.0) * PI * 0.25;
 		opl[j] = op == 0.0 ? 1.0 : std::cos(ang) * SQRT2;
 		opr[j] = op == 0.0 ? 1.0 : std::sin(ang) * SQRT2;
@@ -395,6 +422,21 @@ void SynthEngine::set_patch(const SynthPatch &patch) {
 				v.fs[0].cb = v.fs[1].cb = nullptr;
 			}
 		}
+	}
+	if (!p.cl_hz.empty() && cl_pool.empty()) {
+		cl_pool.assign((size_t)64 * SynthVoice::CL_F * SynthPatch::MAX_CLUSTER, 0.0);
+		for (SynthVoice &v : voices) {
+			v.cl = nullptr;
+		}
+	}
+	for (SynthVoice &v : voices) {
+		for (int j = 0; j < SynthPatch::MAX_OSC; j++) {
+			v.clive[j] = std::min(v.clive[j], j < p.n_osc ? p.osc[j].cn : 0);
+			if (!p.cl_hz.empty()) {
+				v.last_semi[j] = -1e9;
+			}
+		}
+		v.cluster_note(p);
 	}
 	if (p.n_modes > 0) {
 		// Sounding partials pick up new modes at the next control step.
@@ -888,6 +930,14 @@ void SynthVoice::start(SynthEngine &e, double p_note, double p_vel, double from_
 			g_own[k] = -1;
 		}
 	}
+	srng = rng ^ 0x5BD1E995u;
+	if (srng == 0) {
+		srng = 0x9E3779B9u;
+	}
+	if (!c.cl_hz.empty() && !e.cl_pool.empty()) {
+		const size_t idx = (size_t)(this - e.voices.data());
+		cl = idx < 64 ? const_cast<double *>(e.cl_pool.data()) + idx * CL_F * SynthPatch::MAX_CLUSTER : nullptr;
+	}
 	for (int i = 0; i < MAX_OSC * MAX_SLOT; i++) {
 		phase[i] = 0.0;
 		raw[i] = 0.0;
@@ -1073,7 +1123,7 @@ void SynthVoice::start_slot(const SynthEngine &e) {
 
 // Sample layers start again from their start (a note, or a mono retrigger).
 void SynthVoice::sample_start(const SynthPatch &c) {
-	if (c.samples.empty() && c.n_modes == 0 && !c.has_grains) {
+	if (c.samples.empty() && c.n_modes == 0 && !c.has_grains && c.cl_hz.empty()) {
 		return;
 	}
 	for (int j = 0; j < c.n_osc; j++) {
@@ -1092,9 +1142,134 @@ void SynthVoice::sample_start(const SynthPatch &c) {
 				mzr[k] = z0;
 				mzi[k] = 0.0;
 			}
+			msr[k] = 1.0;
+			mvr[k] = 1.0;
+		}
+		if (c.osc[j].strike && c.osc[j].pvary > 0.0) {
+			for (int k = c.osc[j].pbase; k < c.osc[j].pbase + c.osc[j].pn; k++) {
+				mvr[k] = std::pow(10.0, c.osc[j].pvary * (2.0 * strike_rand() - 1.0) / 20.0);
+			}
+		}
+		// A cluster's modes start anywhere in their cycles: together they are a burst of noise, new every hit.
+		clive[j] = 0;
+		cage[j] = 0;
+		if (cl && c.osc[j].cn > 0) {
+			for (int k = c.osc[j].cbase; k < c.osc[j].cbase + c.osc[j].cn; k++) {
+				const double a = TAU * strike_rand();
+				const double z = std::exp(-c.osc[j].crev / c.cl_dec[k]);
+				clf(CZR)[k] = z * std::cos(a);
+				clf(CZI)[k] = z * std::sin(a);
+				clf(CRS)[k] = c.osc[j].crev > 0.0 && c.cl_rise[k] > 0.0 ? std::exp(-c.osc[j].crev / c.cl_rise[k]) : 1.0;
+				clf(CVR)[k] = std::pow(10.0, c.osc[j].pvary * (2.0 * strike_rand() - 1.0) / 20.0);
+			}
+			clive[j] = c.osc[j].cn;
 		}
 	}
 	partials_note(c);
+	cluster_note(c);
+}
+
+static constexpr double C4_HZ = 261.6255653005986;
+
+// The pitch an oscillator starts a note at, before any modulation.
+double SynthVoice::note_hz(const SynthPatch &c, int j) const {
+	if (c.op[j].fixed_hz > 0.0) {
+		return c.op[j].fixed_hz;
+	}
+	return 440.0 * std::pow(2.0, (target + c.osc[j].semis - 69.0) / 12.0) * c.op[j].ratio;
+}
+
+// How much of a mode at hz a beater in contact for t seconds excites.
+static inline double contact_gain(double hz, double t) {
+	const double x = hz * t / 0.6;
+	return 1.0 / (1.0 + x * x);
+}
+
+// A cluster's modes at this note (as _Voice.cluster_note): their levels by velocity, contact and this hit's spot.
+void SynthVoice::cluster_note(const SynthPatch &c) {
+	if (c.cl_hz.empty() || !cl) {
+		return;
+	}
+	for (int j = 0; j < c.n_osc; j++) {
+		const SynthPatch::Osc &o = c.osc[j];
+		if (o.cn == 0) {
+			continue;
+		}
+		const double tv = o.ctv * (1.0 - vel) / 6.020599913279624;
+		const double sc = std::pow(note_hz(c, j) / C4_HZ, o.ctrack);
+		const double ct = o.pcontact * std::pow(2.0, o.pcvel * (1.0 - vel));
+		for (int k = o.cbase; k < o.cbase + o.cn; k++) {
+			double g = c.cl_lev[k] * clf(CVR)[k];
+			if (tv > 0.0) {
+				g *= std::pow(c.cl_hz[k] / o.clo, -tv);
+			}
+			if (ct > 0.0) {
+				g *= contact_gain(c.cl_hz[k] * sc, ct);
+			}
+			clf(CGL)[k] = g;
+		}
+	}
+}
+
+// A cluster's sample: its ringing modes, two at a time where the machine can. Left in the return, right in r.
+double SynthVoice::cluster_tick(const SynthEngine &e, int j, double &r) {
+	const SynthPatch::Osc &o = e.p.osc[j];
+	const int n = clive[j];
+	double acc = 0.0, acc_r = 0.0;
+	if (!cl || n == 0) {
+		r = 0.0;
+		return 0.0;
+	}
+	double *zr = clf(CZR) + o.cbase, *zi = clf(CZI) + o.cbase, *rs = clf(CRS) + o.cbase;
+	const double *cr = clf(CCR) + o.cbase, *ci = clf(CCI) + o.cbase, *g = clf(CGO) + o.cbase;
+	const double *rd = e.cl_r.data() + o.cbase, *gl = e.cl_l.data() + o.cbase, *gr = e.cl_rt.data() + o.cbase;
+	const bool wide = o.cwide && e.stereo;
+	int k = 0;
+#if AK_SSE2
+	__m128d al = _mm_setzero_pd(), ar = _mm_setzero_pd();
+	const __m128d one = _mm_set1_pd(1.0), zero = _mm_setzero_pd();
+	for (; k + 1 < n; k += 2) {
+		const __m128d a = _mm_loadu_pd(zr + k), b = _mm_loadu_pd(zi + k), c = _mm_loadu_pd(cr + k), s = _mm_loadu_pd(ci + k);
+		__m128d x = _mm_mul_pd(_mm_loadu_pd(g + k), b);
+		if (o.crise) {
+			// A mode at full from the strike (rise 0) reads its state as 0.
+			const __m128d q = _mm_loadu_pd(rd + k), st = _mm_loadu_pd(rs + k);
+			x = _mm_mul_pd(x, _mm_sub_pd(one, _mm_and_pd(_mm_cmpgt_pd(q, zero), st)));
+			_mm_storeu_pd(rs + k, _mm_mul_pd(st, q));
+		}
+		if (wide) {
+			al = _mm_add_pd(al, _mm_mul_pd(x, _mm_loadu_pd(gl + k)));
+			ar = _mm_add_pd(ar, _mm_mul_pd(x, _mm_loadu_pd(gr + k)));
+		} else {
+			al = _mm_add_pd(al, x);
+		}
+		_mm_storeu_pd(zr + k, _mm_sub_pd(_mm_mul_pd(c, a), _mm_mul_pd(s, b)));
+		_mm_storeu_pd(zi + k, _mm_add_pd(_mm_mul_pd(s, a), _mm_mul_pd(c, b)));
+	}
+	double t[2];
+	_mm_storeu_pd(t, al);
+	acc = t[0] + t[1];
+	_mm_storeu_pd(t, ar);
+	acc_r = t[0] + t[1];
+#endif
+	for (; k < n; k++) {
+		const double a = zr[k], b = zi[k];
+		double x = g[k] * b;
+		if (rd[k] > 0.0) {
+			x *= 1.0 - rs[k];
+			rs[k] *= rd[k];
+		}
+		if (wide) {
+			acc += x * gl[k];
+			acc_r += x * gr[k];
+		} else {
+			acc += x;
+		}
+		zr[k] = cr[k] * a - ci[k] * b;
+		zi[k] = ci[k] * a + cr[k] * b;
+	}
+	r = wide ? acc_r : acc;
+	return acc;
 }
 
 // A value by key: key, value ... joined by straight lines, held flat past the ends
@@ -1133,6 +1308,13 @@ void SynthVoice::partials_note(const SynthPatch &c) {
 			vml[k] = c.mode_level[k] * (tilt != 0.0 ? std::pow(std::max(r, 1e-3), tilt / 6.020599913279624) : 1.0);
 			if (beta > 0.0 && r * beta > 0.5) {
 				vml[k] *= std::max(std::fabs(std::sin(PI * r * beta)), 0.03);
+			}
+		}
+		if (c.osc[j].strike) {
+			const double nhz = note_hz(c, j);
+			const double ct = c.osc[j].pcontact * std::pow(2.0, c.osc[j].pcvel * (1.0 - vel));
+			for (int k = c.osc[j].pbase; k < c.osc[j].pbase + c.osc[j].pn; k++) {
+				vml[k] *= mvr[k] * (ct > 0.0 ? contact_gain(nhz * vmr[k], ct) : 1.0);
 			}
 		}
 		last_semi[j] = -1e9;
@@ -2684,6 +2866,25 @@ void SynthVoice::control(SynthEngine &e, double e0, double e1, double e2) {
 				mci[k] = e.mode_d[k] * std::sin(w);
 				mlv[k] = w < 0.98 * PI ? (pnote ? vml[k] : c.mode_level[k]) : 0.0;
 			}
+			if (clive[j] > 0 && cl) {
+				const double sc = std::pow(freq[j] / C4_HZ, o.ctrack);
+				for (int k = o.cbase; k < o.cbase + clive[j]; k++) {
+					const double w = TAU * c.cl_hz[k] * sc / e.sr;
+					clf(CCR)[k] = e.cl_d[k] * std::cos(w);
+					clf(CCI)[k] = e.cl_d[k] * std::sin(w);
+					clf(CGO)[k] = w < 0.98 * PI ? clf(CGL)[k] : 0.0;
+				}
+			}
+		}
+		if (clive[j] > 0) {
+			// The longest-ringing come first: past 120 dB down, the last ones drop out.
+			if (o.crev > 0.0 && (double)cage[j] >= o.crev * e.sr) {
+				clive[j] = 0;
+			}
+			while (clive[j] > 0 && o.crev == 0.0 && (double)cage[j] > 13.8 * c.cl_dec[o.cbase + clive[j] - 1] * e.sr) {
+				clive[j]--;
+			}
+			cage[j] += CONTROL;
 		}
 		for (int k = o.pbase; k < o.pbase + o.pn; k++) {
 			if (std::fabs(mzr[k]) + std::fabs(mzi[k]) < 1e-20) {
@@ -2893,11 +3094,22 @@ double SynthVoice::tick(SynthEngine &e) {
 			// Partials / modal: a bank of decaying phasors, one per mode, as noise one per voice.
 			const double x = o.excite >= 0 ? raw[o.excite * MAX_SLOT] : 0.0;
 			acc = 0.0;
-			for (int k = o.pbase; k < o.pbase + o.pn; k++) {
-				const double zr = mzr[k], zi = mzi[k];
-				acc += mlv[k] * zi;
-				mzr[k] = mcr[k] * zr - mci[k] * zi + e.mode_g[k] * x;
-				mzi[k] = mci[k] * zr + mcr[k] * zi;
+			if (o.bloom) {
+				// Modes the strike reaches late: 1 - e^(-t / rise).
+				for (int k = o.pbase; k < o.pbase + o.pn; k++) {
+					const double zr = mzr[k], zi = mzi[k];
+					acc += mlv[k] * zi * (e.mode_r[k] > 0.0 ? 1.0 - msr[k] : 1.0);
+					msr[k] *= e.mode_r[k];
+					mzr[k] = mcr[k] * zr - mci[k] * zi + e.mode_g[k] * x;
+					mzi[k] = mci[k] * zr + mcr[k] * zi;
+				}
+			} else {
+				for (int k = o.pbase; k < o.pbase + o.pn; k++) {
+					const double zr = mzr[k], zi = mzi[k];
+					acc += mlv[k] * zi;
+					mzr[k] = mcr[k] * zr - mci[k] * zi + e.mode_g[k] * x;
+					mzi[k] = mci[k] * zr + mcr[k] * zi;
+				}
 			}
 			if (qo.level_env >= 0) {
 				acc *= level[qo.level_env];
@@ -2906,6 +3118,15 @@ double SynthVoice::tick(SynthEngine &e) {
 				raw[sb + k] = acc;
 			}
 			acc_r = acc;
+		} else if (o.shape == SH_CLUSTER) {
+			acc = cluster_tick(e, j, acc_r);
+			if (qo.level_env >= 0) {
+				acc *= level[qo.level_env];
+				acc_r *= level[qo.level_env];
+			}
+			for (int k = 0; k < n; k++) {
+				raw[sb + k] = acc;
+			}
 		} else if (o.shape == SH_GRAINS) {
 			acc = grains_tick(e, j, acc_r);
 			if (qo.level_env >= 0) {
