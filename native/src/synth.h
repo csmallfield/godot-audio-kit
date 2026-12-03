@@ -49,14 +49,14 @@ struct SynthPatch {
 		double pcontact = 0.0, pcvel = 1.0, pvary = 0.0;
 		// cluster: its modes in the patch's `cluster`, key tracking, stereo, any rises, velocity tilt from `clo`.
 		int cbase = 0, cn = 0;
-		bool cwide = false, crise = false;
+		bool cwide = false, crise = false, cblur = false;
 		double ctrack = 1.0, ctv = 0.0, clo = 100.0, crev = 0.0;
 		int excite = -1;        // modal: the oscillator it resonates (-1: struck once at note-on)
 		// grains: the source (a shape: sine, triangle, saw, square, noise or sample), grains per
 		// second, grain length (s), timing jitter, pitch spray (semitones), pan spread, position
 		// jitter (sample source), window (0 hann, 1 tri, 2 perc) and each grain's level.
 		int gsrc = 0, genv = 0;
-		double gdens = 20.0, glen = 0.05, gjit = 0.0, gspray = 0.0, gpan = 0.0, gposj = 0.0, glev = 1.0;
+		double gdens = 20.0, glen = 0.05, gjit = 0.0, gspray = 0.0, gpan = 0.0, gposj = 0.0, glev = 1.0, gdelay = 0.0;
 	};
 	// Phase 2 operator fields per oscillator (AKPatch._compile_operator): more
 	// modulators, feedback, frequency (ratio, fixed, dx7), its own envelope,
@@ -100,9 +100,10 @@ struct SynthPatch {
 	static constexpr int MAX_MODES = 64;
 	int n_modes = 0;
 	double mode_rise[MAX_MODES] = {};
-	// Cluster modes (AKPatch._compile_cluster): hz at C4, level, decay and rise (s), pan.
-	static constexpr int MAX_CLUSTER = 512;
-	std::vector<double> cl_hz, cl_lev, cl_dec, cl_rise, cl_pan;
+	// Cluster modes (AKPatch._compile_cluster): hz at C4, level, decay and rise (s), pan, blur (Hz).
+	static constexpr int MAX_CLUSTER = 512, CLUSTER_F = 6;
+	static constexpr int BLUR_STEPS = 8;  // a blurred mode takes a new wander every this many control steps
+	std::vector<double> cl_hz, cl_lev, cl_dec, cl_rise, cl_pan, cl_blur;
 	double mode_ratio[MAX_MODES] = {}, mode_level[MAX_MODES] = {}, mode_decay[MAX_MODES] = {};
 	// Derived when parsed: which oscillators others read (fm or ring) and
 	// which are sync masters, so the rest can skip that bookkeeping.
@@ -514,12 +515,13 @@ struct SynthVoice {
 	// Strikes: each mode's rise state and this hit's level. A cluster's bank is in the engine's cl_pool:
 	// CL_F fields of MAX_CLUSTER (phasor, rotation, level at the note and now, rise state, this hit's level).
 	double msr[SynthPatch::MAX_MODES] = {}, mvr[SynthPatch::MAX_MODES] = {};
-	enum { CZR, CZI, CCR, CCI, CGL, CGO, CRS, CVR, CL_F };
+	enum { CZR, CZI, CCR, CCI, CGL, CGO, CRS, CVR, CC0, CS0, CL_F };
 	double *cl = nullptr;
 	inline double *clf(int f) const { return cl + f * SynthPatch::MAX_CLUSTER; }
 	int clive[MAX_OSC] = {};
 	int64_t cage[MAX_OSC] = {};
 	uint32_t srng = 1;
+	double v_sr = 48000.0;
 	inline double strike_rand() {
 		srng ^= srng << 13;
 		srng ^= srng >> 17;
@@ -640,7 +642,7 @@ public:
 	double mode_d[SynthPatch::MAX_MODES] = {}, mode_g[SynthPatch::MAX_MODES] = {};
 	// Each blooming mode's rise per sample (0: at full from the strike); the cluster modes' decay, rise and pan.
 	double mode_r[SynthPatch::MAX_MODES] = {};
-	std::vector<double> cl_d, cl_r, cl_l, cl_rt;
+	std::vector<double> cl_d, cl_r, cl_l, cl_rt, cl_b;
 	int64_t freqlut(int64_t logfreq) const;
 	bool lfo_dx7[SynthPatch::MAX_LFO] = {};
 	int dx7_lfo = -1;  // the first DX7 LFO (drives dx7 envelopes' amp modulation)

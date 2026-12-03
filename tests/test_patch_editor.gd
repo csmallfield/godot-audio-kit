@@ -461,7 +461,7 @@ func test_new_features_have_controls() -> String:
 	var c := ed.controls()
 	for path in ["oscillators.1.sample", "oscillators.1.track", "oscillators.1.start_s", "oscillators.2.partials", "oscillators.2.stretch",
 			"oscillators.3.material", "oscillators.3.excite_from", "oscillators.3.hardness", "oscillators.4.sample", "oscillators.4.density",
-			"oscillators.4.envelope", "oscillators.4.position_jitter", "oscillators.3.contact_ms", "oscillators.3.rise_s", "oscillators.5.bands", "oscillators.5.count", "oscillators.5.reverse_s", "env2.trigger", "env3.trigger"]:
+			"oscillators.4.envelope", "oscillators.4.position_jitter", "oscillators.3.contact_ms", "oscillators.3.rise_s", "oscillators.5.bands", "oscillators.5.count", "oscillators.5.reverse_s", "oscillators.5.blur", "env2.trigger", "env3.trigger"]:
 		if not c.has(path):
 			ed.queue_free()
 			return "no control for %s" % path

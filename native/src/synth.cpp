@@ -224,9 +224,12 @@ void SynthEngine::set_patch(const SynthPatch &patch) {
 		cl_r.resize(ncl);
 		cl_l.resize(ncl);
 		cl_rt.resize(ncl);
+		cl_b.resize(ncl);
 		for (size_t k = 0; k < ncl; k++) {
 			cl_d[k] = std::exp(-1.0 / (p.cl_dec[k] * sr));
 			cl_r[k] = p.cl_rise[k] > 0.0 ? std::exp(-1.0 / (p.cl_rise[k] * sr)) : 0.0;
+			// A phase walking D rad^2 / s is a line D / TAU Hz wide; each wander holds BLUR_STEPS control steps.
+			cl_b[k] = std::sqrt(TAU * p.cl_blur[k] * 3.0 / (SynthPatch::BLUR_STEPS * CONTROL * sr));
 			const double ang = (p.cl_pan[k] + 1.0) * PI * 0.25;
 			cl_l[k] = std::cos(ang) * SQRT2;
 			cl_rt[k] = std::sin(ang) * SQRT2;
@@ -931,6 +934,7 @@ void SynthVoice::start(SynthEngine &e, double p_note, double p_vel, double from_
 		}
 	}
 	srng = rng ^ 0x5BD1E995u;
+	v_sr = e.sr;
 	if (srng == 0) {
 		srng = 0x9E3779B9u;
 	}
@@ -1128,7 +1132,7 @@ void SynthVoice::sample_start(const SynthPatch &c) {
 	}
 	for (int j = 0; j < c.n_osc; j++) {
 		spos[j] = c.osc[j].s_start;
-		g_next[j] = 0.0;  // a grain cloud starts with a grain
+		g_next[j] = c.osc[j].gdelay * v_sr;  // a grain cloud starts with a grain
 		// Partials start at phase 0, full level; a modal bank is struck (or, resonating
 		// another oscillator, starts still).
 		const double z0 = c.osc[j].excite >= 0 ? 0.0 : 1.0;
@@ -2872,6 +2876,8 @@ void SynthVoice::control(SynthEngine &e, double e0, double e1, double e2) {
 					const double w = TAU * c.cl_hz[k] * sc / e.sr;
 					clf(CCR)[k] = e.cl_d[k] * std::cos(w);
 					clf(CCI)[k] = e.cl_d[k] * std::sin(w);
+					clf(CC0)[k] = clf(CCR)[k];
+					clf(CS0)[k] = clf(CCI)[k];
 					clf(CGO)[k] = w < 0.98 * PI ? clf(CGL)[k] : 0.0;
 				}
 			}
@@ -2883,6 +2889,15 @@ void SynthVoice::control(SynthEngine &e, double e0, double e1, double e2) {
 			}
 			while (clive[j] > 0 && o.crev == 0.0 && (double)cage[j] > 13.8 * c.cl_dec[o.cbase + clive[j] - 1] * e.sr) {
 				clive[j]--;
+			}
+			if (o.cblur && cl) {
+				for (int k = o.cbase + (int)((cage[j] / CONTROL) % SynthPatch::BLUR_STEPS); k < o.cbase + clive[j]; k += SynthPatch::BLUR_STEPS) {
+					// A slightly faster or slower turn: the phase stays joined up, the length (1 - d^2 / 2) too.
+					const double d = e.cl_b[k] * (2.0 * strike_rand() - 1.0);
+					const double h = 1.0 - 0.5 * d * d;
+					clf(CCR)[k] = clf(CC0)[k] * h - clf(CS0)[k] * d;
+					clf(CCI)[k] = clf(CS0)[k] * h + clf(CC0)[k] * d;
+				}
 			}
 			cage[j] += CONTROL;
 		}

@@ -232,8 +232,8 @@ const PROGRAM_TRIM_DB := {0: 5.3, 1: 4.5, 2: 6.1, 3: 2.3, 4: 1.9, 5: -5.8, 6: -2
 	90: -1.6, 91: 0.4, 92: -7.5, 93: -9.2, 94: -3.6, 95: -7.3, 96: -5.3, 97: -7.5, 98: -1.5, 99: -5.7,
 	100: -5.4, 101: 2.8, 102: -7.5, 103: -6.8, 104: -6.2, 105: -1.6, 106: -4.7, 107: -1.4, 108: -8.7,
 	109: -2.6, 110: -2.3, 111: -2.1, 112: -4.3, 113: -6.6, 114: -11.2, 115: -3.3, 116: -13.1, 117: -10.4,
-	118: -7.9, 119: -5.7, 120: 3.5, 121: 6.3, 122: -4.4, 123: -9.5, 124: -9.4, 125: -11.8, 126: 10.5,
-	127: -10.1}
+	118: -7.9, 119: -5.7, 120: -2.2, 121: -12.1, 122: -10.5, 123: -2.7, 124: -13.0, 125: -10.5, 126: 2.1,
+	127: -14.0}
 
 ## The balance pass, on top of the -6 dBFS peak convention. Programs 0-7 (rebuilt in GM v2,
 ## docs/plans/gm-v2.md) are set so C4 at velocity 0.66 reads -19.5 LUFS (momentary), with key_levels
@@ -254,8 +254,8 @@ const BALANCE_DB := {0: -0.8, 2: 1.2, 3: 2.2, 4: 3.4, 5: -4.5, 6: -1.4, 7: 3.0, 
 	90: -7.2, 91: -6.5, 92: -8.2, 93: -4.7, 94: -6.5, 95: -6.5, 96: -3.8, 97: -7.4, 98: -7.7, 99: -2.8,
 	100: -4.4, 101: -6.1, 102: -2.2, 103: -7.5, 104: 1.3, 105: 3.7, 106: 3.9, 107: -1.0, 108: -0.7,
 	109: 1.3, 110: -7.7, 111: 1.9, 112: -0.9, 113: 4.9, 114: 0.4, 115: 5.7, 116: 3.4, 117: 5.8,
-	118: -2.3, 119: -0.9, 120: 5.0, 121: -3.7, 122: -3.2, 123: -9.9, 124: -7.2, 125: 0.6, 126: -3.7,
-	127: 1.6}
+	118: -2.3, 119: -0.9, 120: 1.1, 121: 1.7, 122: 0.9, 123: -12.1, 124: -7.1, 125: 1.8, 126: -2.4,
+	127: 5.9}
 
 
 ## A program name as a file name: "Lead 2 (sawtooth)" -> "lead_2_sawtooth".
@@ -3227,85 +3227,162 @@ static func _percussive(program: int) -> AKPatch:
 	return p
 
 
-## Sound effects family (120-127): noises played from the keyboard (the key moves their pitch or
-## rate), from noise, grains, filters, LFOs and recipes.
+## A steady noise of any colour: a blurred cluster, its bands [[hz, dB an octave], ...].
+static func _colored(bands: Array, level: float, extra := {}) -> Dictionary:
+	var b := []
+	for r: Array in bands:
+		b.append([float(r[0]), float(r[1]), 600.0, 0.0])
+	var d := {shape = "cluster", bands = b, count = 120, spacing = 0.7, blur = 1.5, track = 0.5, level_jitter_db = 1.0, level = level, drift = 0.0}
+	d.merge(extra, true)
+	return d
+
+
+## One person's clap, measured on two people clapping alone: up in a few ms, 7 dB down every 5 ms, then a faint tail
+## of the palms; each has its own pitch and colour.
+static func _clap(bands: Array, seed_: int) -> AKRecipe:
+	var slow := []
+	var fast := []
+	for r: Array in bands:
+		fast.append([float(r[0]), float(r[1]), 0.005, 0.0015])
+		slow.append([float(r[0]), float(r[1]), 0.022, 0.001])
+	var p := _new([{shape = "cluster", bands = fast, count = 110, spacing = 0.7, blur = 1.0, level = 1.0, seed = seed_, drift = 0.0},
+		{shape = "cluster", bands = slow, count = 70, spacing = 0.7, blur = 1.0, level = 0.16, seed = seed_ + 1, drift = 0.0}],
+		{type = "off"}, {attack_s = 0.0, decay_s = 2.0, sustain = 1.0, release_s = 0.02})
+	return _rcp(&"patch", {patch = p, gate_s = 0.12, length_s = 0.16})
+
+
+## A bird's phrase as two drawn curves, pitch (semitones / `span`) and level, `secs` long, from whistles
+## [start, length, from, to, bend, warble (semitones), warble rate, level].
+static func _bird_phrase(song: Array, secs: float, span: float) -> Array:
+	var pitch := []
+	var level := []
+	for i in 256:
+		var t := secs * i / 255.0
+		var pv: float = pitch.back() if not pitch.is_empty() else float(song[0][2]) / span
+		var lv := 0.0
+		for w: Array in song:
+			# Between whistles the pitch waits where the next one starts.
+			if t < float(w[0]):
+				pv = (float(w[2]) + 0.0) / span
+				break
+			var u := (t - float(w[0])) / float(w[1])
+			if u >= 0.0 and u < 1.0:
+				pv = (lerpf(float(w[2]), float(w[3]), u) + float(w[4]) * sin(PI * u) + float(w[5]) * sin(TAU * float(w[6]) * (t - float(w[0])))) / span
+				lv = float(w[7]) * minf(1.0, minf(u, 1.0 - u) * float(w[1]) / 0.014) * (0.75 + 0.25 * sin(PI * u))
+		pitch.append(snappedf(clampf(pv, -1.0, 1.0), 0.001))
+		level.append(snappedf(lv, 0.001))
+	level[255] = 0.0
+	return [pitch, level]
+
+
+## Sound effects family (120-127), each measured on recordings of the real thing (Freesound, all CC0; measured only).
+## Most are noises whose bands swell and die at their own rates: blurred clusters. The key moves their pitch or size.
 static func _sound_fx(program: int) -> AKPatch:
 	var p: AKPatch
 	match program:
-		120:  # guitar fret noise: a wound string's squeal under a sliding hand: grains of noise ticking
-			# over the windings through a resonance sweeping up
-			p = _new([{shape = "grains", source = "noise", density = 90.0, grain_ms = 6.0, jitter = 0.3, envelope = "perc", level = 0.8},
-				{shape = "noise", level = 0.1}],
-				{type = "bandpass", cutoff_hz = 1500.0, q = 4.0}, {attack_s = 0.02, decay_s = 0.25, sustain = 0.0, release_s = 0.1})
-			p.env2 = {attack_s = 0.0, decay_s = 0.3, sustain = 0.0, release_s = 0.1}
-			p.mods = [{source = "env2", dest = "cutoff", amount = -1.2}, {source = "key", dest = "cutoff", amount = 0.8}, {source = "mod_wheel", dest = "q", amount = 1.0}]
-			p.effects = [_rev(0.1, 0.4)]
-		121:  # breath noise: an exhale through an open mouth (an "h" through the formants), swelling
-			p = _new([{shape = "noise", color = "pink", level = 0.7}],
-				{type = "formant", vowel = 0.2, formant_set = "tenor", formant_q = 0.6}, {attack_s = 0.15, decay_s = 0.5, sustain = 0.7, release_s = 0.4})
-			p.filter2 = {type = "highpass", cutoff_hz = 300.0, q = 0.6}
-			p.lfo2 = {shape = "smooth", rate_hz = 3.0}
-			p.mods = [{source = "key", dest = "cutoff", amount = 0.5}, {source = "lfo2", dest = "amp", amount = 0.15}, {source = "mod_wheel", dest = "vowel", amount = 0.7}]
-			p.effects = [_rev(0.12, 0.4)]
-		122:  # seashore: waves (slow swells of noise opening a filter), foam (a hiss of grains), wide
-			p = _new([{shape = "noise", color = "pink", level = 0.6}, {shape = "grains", source = "noise", density = 300.0, grain_ms = 4.0, jitter = 1.0, pan_spread = 1.0, envelope = "perc", level = 0.3, filter = "2"}],
-				{type = "lowpass", cutoff_hz = 600.0, q = 0.6}, {attack_s = 1.5, decay_s = 1.0, sustain = 1.0, release_s = 1.2})
-			p.filter2 = {type = "highpass", cutoff_hz = 3000.0, q = 0.6}
+		120:  # guitar fret noise: fingertips sliding on a wound string: each winding passed is a tick, so the squeal is a
+			# pitch that follows the hand, up as it speeds away and down as it arrives, with its harmonics to 5 kHz
+			p = _new([{shape = "saw", semitones = 13.0, level = 0.3, filter = "1"}, {shape = "pulse", width = 0.2, semitones = 13.3, level = 0.16, filter = "1"},
+				_colored([[500, -12], [1100, 0], [2300, -2], [4500, -9], [8000, -24]], 0.18, {level_env = 4, filter = "none", track = 0.4}),
+				{shape = "cluster", bands = [[250.0, -4.0, 0.02], [900.0, 0.0, 0.012], [3500.0, -10.0, 0.006]], count = 80, blur = 0.6, track = 0.3, level = 0.16, filter = "none", drift = 0.0}],
+				{type = "bandpass", cutoff_hz = 1900.0, q = 0.7}, {stages = [{time_s = 0.03, level = 0.8}, {time_s = 0.14, level = 1.0}, {time_s = 0.16, level = 0.45}, {time_s = 0.08, level = 0.0}], sustain = -1})
+			p.filter2 = {type = "highpass", cutoff_hz = 450.0, q = 0.7}
+			p.filter_routing = "series"
+			p.lfo1 = {shape = "custom", points = [-0.2, 0.3, 0.7, 0.95, 1.0, 0.9, 0.65, 0.35, 0.15, 0.2, 0.45, 0.6, 0.5, 0.2, -0.1], interp = "linear", once = true, rate_hz = 2.5}
+			# The hand is never smooth: the windings come by unevenly.
+			p.lfo2 = {shape = "smooth", rate_hz = 45.0}
+			p.lfos = [{shape = "random", rate_hz = 700.0}]
+			p.envelopes = [{stages = [{time_s = 0.05, level = 1.0}, {time_s = 0.2, level = 0.8}, {time_s = 0.12, level = 0.2}], start = 0.4, sustain = -1}]
+			p.mods = [{source = "lfo1", dest = "osc1.pitch", amount = 10.0}, {source = "lfo1", dest = "osc2.pitch", amount = 10.0}, {source = "lfo2", dest = "osc1.pitch", amount = 0.7}, {source = "lfo2", dest = "osc2.pitch", amount = 0.6}, {source = "lfo3", dest = "osc1.pitch", amount = 0.5}, {source = "lfo3", dest = "osc2.pitch", amount = 0.5}, {source = "lfo2", dest = "amp", amount = 0.25},
+				{source = "random", dest = "lfo1.rate", amount = 0.25}, {source = "random", dest = "pitch", amount = 1.5}, {source = "key", dest = "cutoff", amount = 0.6}, {source = "mod_wheel", dest = "lfo1.rate", amount = -1.2}]
+			p.effects = [_rev(0.1, 0.45, 8.0)]
+		121:  # breath noise: one breath let go through an open mouth, its formants, the air never steady, dying away
+			p = _new([_colored([[160, -20], [300, -8], [520, 0], [800, -5], [1200, -8], [1700, -8], [2700, -11], [4200, -19], [8000, -30], [12000, -42]], 0.8, {count = 200}),
+				_colored([[1500, -8], [3000, 0], [7000, -8], [13000, -20]], 0.1, {seed = 2})],
+				{type = "lowpass", cutoff_hz = 4500.0, q = 0.6}, {stages = [{time_s = 0.16, level = 1.0, curve = "power", amount = 1.0}, {time_s = 0.5, level = 0.75}, {time_s = 1.5, level = 0.25, curve = "power", amount = -1.5}], sustain = 2, release_s = 0.25})
+			p.env2 = {stages = [{time_s = 0.2, level = 1.0}, {time_s = 1.2, level = 0.0}], sustain = 1, release_s = 0.2}
+			p.lfo2 = {shape = "smooth", rate_hz = 7.0}
+			p.lfos = [{shape = "smooth", rate_hz = 23.0}]
+			p.mods = [{source = "env2", dest = "cutoff", amount = 0.9}, {source = "lfo2", dest = "amp", amount = 0.14}, {source = "lfo3", dest = "amp", amount = 0.1}, {source = "lfo2", dest = "cutoff", amount = 0.25},
+				{source = "velocity", dest = "cutoff", amount = 0.8}, {source = "mod_wheel", dest = "cutoff", amount = 1.2}]
+			p.effects = [_rev(0.08, 0.35)]
+		122:  # seashore: two sets of waves, each swelling, breaking and hissing back down the beach at its own pace, over
+			# the sea's low roar, the foam ticking as it drains
+			var wave := [-1.0, -0.98, -0.94, -0.86, -0.72, -0.45, 0.0, 0.6, 1.0, 0.82, 0.5, 0.2, -0.05, -0.25, -0.4, -0.52, -0.62, -0.7, -0.76, -0.82, -0.87, -0.91, -0.94, -0.97]
+			var surf := [[180, -12], [400, -3], [800, 0], [1600, -2], [3200, -3], [6500, -4], [14000, -8]]
+			p = _new([_colored([[45, -10], [110, -2], [250, 0], [600, -7], [1500, -16]], 0.26, {pan_spread = 0.9}),
+				_colored(surf, 0.26, {count = 130, pan_spread = 0.7, pan = -0.35, seed = 2}), _colored(surf, 0.22, {count = 130, pan_spread = 0.7, pan = 0.4, seed = 3}),
+				{shape = "grains", source = "noise", density = 260.0, grain_ms = 3.0, jitter = 1.0, pan_spread = 1.0, envelope = "perc", level = 0.05, filter = "2"}],
+				{type = "lowpass", cutoff_hz = 9500.0, q = 0.5}, {attack_s = 0.7, decay_s = 1.0, sustain = 1.0, release_s = 1.5})
+			p.filter2 = {type = "highpass", cutoff_hz = 3500.0, q = 0.6}
 			p.filter_routing = "parallel"
-			p.lfo2 = {shape = "smooth", rate_hz = 0.14}
-			p.mods = [{source = "lfo2", dest = "cutoff", amount = 1.6}, {source = "lfo2", dest = "amp", amount = 0.45}, {source = "lfo2", dest = "osc2.level", amount = 0.25},
-				{source = "key", dest = "cutoff", amount = 0.5}, {source = "mod_wheel", dest = "lfo2.rate", amount = 1.5}]
-			p.unison = 1
-			p.effects = [{type = "chorus", rate_hz = 0.1, depth_ms = 8.0, delay_ms = 15.0, mix = 0.5}, _rev(0.3, 0.9)]
-		123:  # bird tweet: a sine two octaves up chirping: a drawn pitch LFO (up and down in each chirp),
-			# gated, its rate wandering
-			p = _new([{shape = "sine", semitones = 24.0, level = 0.6}, {shape = "sine", semitones = 36.0, level = 0.08}],
-				{type = "off"}, {attack_s = 0.01, decay_s = 0.3, sustain = 0.9, release_s = 0.08})
-			p.lfo1 = {shape = "custom", points = [-1.0, 0.6, 1.0, 0.2, -0.6, -1.0, -1.0, -1.0], interp = "linear", rate_hz = 9.0}
-			p.lfo2 = {shape = "square", rate_hz = 9.0, width = 0.55}
-			p.lfos = [{shape = "smooth", rate_hz = 1.5}]
-			p.mods = [{source = "lfo1", dest = "pitch", amount = 5.0}, {source = "lfo2", dest = "amp", amount = 0.95},
-				{source = "lfo3", dest = "lfo1.rate", amount = 0.4}, {source = "lfo3", dest = "lfo2.rate", amount = 0.4}, {source = "mod_wheel", dest = "lfo1.rate", amount = 0.8},
-				{source = "mod_wheel", dest = "lfo2.rate", amount = 0.8}]
-			p.effects = [_rev(0.2, 0.6)]
-		124:  # telephone ring: an old bell struck twenty times a second (an FM bell, a square tremolo),
-			# ringing two seconds in four
-			p = _new([{shape = "sine", level = 0.6, fm_from = 2, fm_index = 1.8}, {shape = "sine", ratio = 2.76, level = 0.0, drift = 0.0},
-				{shape = "sine", semitones = 4.0, level = 0.35, fm_from = 4, fm_index = 1.4}, {shape = "sine", ratio = 2.76, level = 0.0, drift = 0.0}],
-				{type = "bandpass", cutoff_hz = 1800.0, q = 0.7}, {attack_s = 0.002, decay_s = 0.1, sustain = 1.0, release_s = 0.2})
-			p.lfo1 = {shape = "square", rate_hz = 20.0, width = 0.4}
-			p.lfo2 = {shape = "square", rate_hz = 0.25, width = 0.5, phase = 0.0}
-			p.mods = [{source = "lfo1", dest = "amp", amount = 0.6}, {source = "lfo2", dest = "amp", amount = 0.98}, {source = "mod_wheel", dest = "lfo1.rate", amount = 0.7}]
-			p.effects = [{type = "eq", low_db = -6.0, low_hz = 300.0, high_db = -6.0, high_hz = 4000.0}, _rev(0.1, 0.4)]
-		125:  # helicopter: rotor thuds (noise and a low pulse chopped by a saw LFO) and the turbine's whine
-			p = _new([{shape = "noise", color = "red", level = 0.7}, {shape = "pulse", width = 0.1, semitones = -36.0, level = 0.3},
-				{shape = "sine", semitones = 24.0, level = 0.03, filter = "none"}],
-				{type = "lowpass", cutoff_hz = 700.0, q = 1.0}, {attack_s = 1.0, decay_s = 0.5, sustain = 1.0, release_s = 0.8})
-			p.lfo2 = {shape = "saw", rate_hz = 11.0, free = true}
-			p.mods = [{source = "lfo2", dest = "amp", amount = -0.7}, {source = "lfo2", dest = "cutoff", amount = -1.0},
-				{source = "key", dest = "lfo2.rate", amount = 0.6}, {source = "mod_wheel", dest = "cutoff", amount = 1.5}]
-			p.effects = [{type = "flanger", rate_hz = 0.1, depth_ms = 3.0, feedback = 0.3, mix = 0.3}, _rev(0.15, 0.7)]
-		126:  # applause: a crowd's claps (grains of a clap recipe, sprayed and spread), a hall
-			p = _new([{shape = "grains", source = "sample", sample = _rcp(&"clap", {bursts = 1, tail_decay_s = 0.03, color_hz = 1800.0, q = 0.8}),
-					density = 120.0, grain_ms = 60.0, jitter = 1.0, spray = 5.0, pan_spread = 1.0, envelope = "perc", track = 0.3, level = 1.0},
-				{shape = "noise", color = "pink", level = 0.05}],
-				{type = "bandpass", cutoff_hz = 1800.0, q = 0.4}, {attack_s = 0.5, decay_s = 1.0, sustain = 0.9, release_s = 0.9})
-			p.lfo2 = {shape = "smooth", rate_hz = 0.4}
-			p.mods = [{source = "lfo2", dest = "amp", amount = 0.15}, {source = "key", dest = "cutoff", amount = 0.4}, {source = "mod_wheel", dest = "osc1.level", amount = 0.6}]
-			p.effects = [_rev(0.3, 0.85, 20.0)]
-		127:  # gunshot: a crack, a boom falling in pitch, an outdoor echo
-			p = _new([{shape = "noise", level = 0.9, level_env = 3}, {shape = "sine", semitones = -24.0, level = 0.8, filter = "none", drift = 0.0},
-				_layer(_rcp(&"click", {mode = "band", freq_hz = 2500.0, q = 0.5, decay_s = 0.004}), 0.5, 0.3)],
-				{type = "lowpass", cutoff_hz = 3000.0, q = 0.6}, {attack_s = 0.0005, decay_s = 0.25, sustain = 0.0, release_s = 0.2, curve = "exp"})
-			p.env2 = {attack_s = 0.0, decay_s = 0.06, sustain = 0.0, release_s = 0.05, curve = "exp"}
-			p.env3 = {attack_s = 0.0, decay_s = 0.05, sustain = 0.0, release_s = 0.05, curve = "exp"}
-			p.mods = [{source = "env2", dest = "osc2.pitch", amount = 12.0}, {source = "key", dest = "cutoff", amount = 0.5}, {source = "mod_wheel", dest = "cutoff", amount = -1.5}]
-			p.effects = [{type = "saturate", drive_db = 10.0, tone_hz = 5000.0, mix = 0.5}, _dly("1/4", 0.3, 0.25, "pingpong", 2500.0), _rev(0.25, 0.85, 30.0)]
-	# Filtered noises lose level away from the middle of the keyboard: evened out.
-	match program:
-		120: p.key_levels = [[24, 9.0], [48, 2.5], [60, 0.0], [72, -4.0], [96, -8.0], [108, -9.0]]
-		121: p.key_levels = [[24, 7.0], [48, 1.0], [60, 0.0], [72, -2.0], [108, -1.0]]
-		124: p.key_levels = [[24, 14.0], [36, 9.0], [48, 4.0], [60, 0.0], [72, -2.0], [84, -1.0], [96, 2.0], [108, 8.0]]
+			for o: Dictionary in p.oscillators.slice(0, 3):
+				o.filter = "1"
+			p.lfo1 = {shape = "custom", points = wave, interp = "linear", rate_hz = 0.125, phase = 0.2}
+			p.lfo2 = {shape = "custom", points = wave, interp = "linear", rate_hz = 0.093, phase = 0.83}
+			p.lfos = [{shape = "smooth", rate_hz = 0.5}, {shape = "custom", points = wave, interp = "linear", rate_hz = 0.125, phase = 0.06}]
+			p.mods = [{source = "lfo1", dest = "osc2.level", amount = 0.2}, {source = "lfo2", dest = "osc3.level", amount = 0.17}, {source = "lfo1", dest = "osc1.level", amount = 0.12}, {source = "lfo2", dest = "osc1.level", amount = 0.08},
+				{source = "lfo1", dest = "cutoff", amount = 0.5}, {source = "lfo4", dest = "osc4.level", amount = 0.045}, {source = "lfo3", dest = "amp", amount = 0.1}, {source = "lfo3", dest = "lfo2.rate", amount = 0.3},
+				{source = "mod_wheel", dest = "lfo1.rate", amount = 1.2}, {source = "mod_wheel", dest = "lfo2.rate", amount = 1.2}, {source = "mod_wheel", dest = "lfo4.rate", amount = 1.2}]
+			p.effects = [_rev(0.12, 0.7)]
+		123:  # bird tweet: a small songbird, a whistle almost pure, phrases of slides, warbles and a trill between 2.5 and
+			# 8 kHz (the robins'; the tune is its own), a garden round it
+			var ph := _bird_phrase([[0.0, 0.11, 4, 9, 3, 0, 0, 0.8], [0.15, 0.09, 10, 6, 2, 0, 0, 0.9], [0.27, 0.16, 7, 1, 0, 1.2, 28, 1.0], [0.5, 0.05, 13, 11, 0, 0, 0, 0.6], [0.57, 0.05, 13, 11, 0, 0, 0, 0.7], [0.64, 0.05, 13, 11, 0, 0, 0, 0.8], [0.71, 0.05, 13, 11, 0, 0, 0, 0.8],
+				[0.83, 0.22, 2, -4, -2, 0, 0, 1.0], [1.35, 0.13, 8, 12, 2, 0, 0, 0.7], [1.51, 0.2, 12, 3, 0, 2.2, 22, 1.0], [1.76, 0.1, -2, 4, 0, 0, 0, 0.9], [1.9, 0.045, 6, 9, 0, 0, 0, 0.7], [1.965, 0.045, 6, 9, 0, 0, 0, 0.8], [2.03, 0.045, 6, 9, 0, 0, 0, 0.8], [2.095, 0.045, 6, 9, 0, 0, 0, 0.7], [2.2, 0.26, 5, -5, -1, 0.5, 30, 1.0]], 3.4, 16.0)
+			p = _new([{shape = "sine", semitones = 43.0, level = 0.0, drift = 0.0}, {shape = "sine", semitones = 55.0, level = 0.0, drift = 0.0}],
+				{type = "off"}, {attack_s = 0.004, decay_s = 0.3, sustain = 1.0, release_s = 0.06})
+			p.lfo1 = {shape = "custom", points = ph[0], interp = "linear", rate_hz = 1.0 / 3.4}
+			p.lfo2 = {shape = "custom", points = ph[1], interp = "linear", rate_hz = 1.0 / 3.4}
+			p.lfos = [{shape = "smooth", rate_hz = 60.0}, {shape = "smooth", rate_hz = 0.4}]
+			p.mods = [{source = "lfo1", dest = "pitch", amount = 16.0}, {source = "lfo2", dest = "osc1.level", amount = 0.6}, {source = "lfo2", dest = "osc2.level", amount = 0.02}, {source = "key", dest = "pitch", amount = -5.0},
+				{source = "lfo3", dest = "pitch", amount = 0.12}, {source = "lfo4", dest = "lfo1.rate", amount = 0.22}, {source = "lfo4", dest = "lfo2.rate", amount = 0.22}, {source = "lfo4", dest = "pitch", amount = 0.8}, {source = "mod_wheel", dest = "lfo1.rate", amount = 0.8}, {source = "mod_wheel", dest = "lfo2.rate", amount = 0.8}]
+			p.effects = [_rev(0.2, 0.65, 25.0)]
+		124:  # telephone ring: a 1950s desk set: a clapper between two brass gongs a third apart, twenty strokes a second on
+			# each, two seconds on, two off, the gongs ringing on after
+			var gong := func(f: float, d: float) -> Array:
+				return _struck([[f, -5.0, 0.4 * d], [f * 2.607, -7.0, 0.5 * d], [f * 4.683, 0.0, 0.55 * d], [f * 5.6, -14.0, 0.3 * d], [f * 7.157, -3.0, 0.12 * d], [f * 9.4, -8.0, 0.06 * d]])
+			p = _new([{shape = "modal", modes = gong.call(1.0, 1.0), normalize = false, excite_from = 3, semitones = 28.0, level = 1200.0, pan = -0.15, drift = 0.0},
+				{shape = "modal", modes = gong.call(1.221, 0.9), normalize = false, excite_from = 4, semitones = 28.0, level = 1200.0, pan = 0.15, drift = 0.0},
+				{shape = "grains", source = "noise", density = 20.0, grain_ms = 1.5, jitter = 0.04, envelope = "perc", level = 0.2, level_env = 4, drift = 0.0},
+				{shape = "grains", source = "noise", density = 20.0, grain_ms = 1.5, jitter = 0.04, envelope = "perc", delay_s = 0.025, level = 0.2, level_env = 4, drift = 0.0}],
+				{type = "highpass", cutoff_hz = 350.0, q = 0.6}, {attack_s = 0.001, decay_s = 0.1, sustain = 1.0, release_s = 0.5, curve = "exp"})
+			p.envelopes = [{stages = [{time_s = 0.005, level = 1.0}, {time_s = 1.99, level = 1.0}, {time_s = 0.005, level = 0.0}, {time_s = 2.0, level = 0.0}], loop = [0, 3], sustain = 3, release_s = 0.01}]
+			p.key_levels = [[72, 0.0], [84, 8.0], [96, 11.0]]   # the gongs' upper modes pass hearing
+			p.mods = [{source = "mod_wheel", dest = "cutoff", amount = 2.0}]
+			p.effects = [_rev(0.1, 0.45, 8.0)]
+		125:  # helicopter: each blade slaps the air, a thump of 100-600 Hz gone before the next; the tail rotor drones, the
+			# turbine hisses, and the ground's echo slides through it all as it moves
+			var slap := [1.0, 0.72, 0.5, 0.34, 0.23, 0.15, 0.09, 0.05, 0.02, 0.0, 0.0, 0.0, 0.0, 0.0, 0.05, 0.35]
+			p = _new([_colored([[50, -13], [110, -3], [230, 0], [450, -2], [900, -9], [1800, -20], [4000, -36]], 0.15, {count = 170, pan_spread = 0.5, track = 0.2}),
+				_colored([[700, -2], [1500, 0], [3500, -7], [9000, -20]], 0.035, {pan_spread = 0.6, track = 0.2, seed = 2}),
+				{shape = "partials", partials = [{ratio = 1.0, level = 0.5}, {ratio = 2.0, level = 1.0}, {ratio = 3.0, level = 0.8}, {ratio = 4.0, level = 0.3}, {ratio = 5.0, level = 0.2}, {ratio = 7.0, level = 0.1}], fixed_hz = 68.0, level = 0.035, filter = "none"}],
+				{type = "lowpass", cutoff_hz = 2600.0, q = 0.6}, {attack_s = 0.9, decay_s = 0.5, sustain = 1.0, release_s = 0.9})
+			p.lfo2 = {shape = "custom", points = slap, interp = "linear", rate_hz = 12.5}
+			p.lfo1 = {shape = "smooth", rate_hz = 0.22}
+			p.lfos = [{shape = "smooth", rate_hz = 9.0}]
+			p.mods = [{source = "lfo2", dest = "osc1.level", amount = 0.85}, {source = "lfo2", via = "lfo3", dest = "osc1.level", amount = 0.2}, {source = "lfo2", dest = "osc2.level", amount = 0.09}, {source = "lfo1", dest = "amp", amount = 0.22}, {source = "lfo1", dest = "cutoff", amount = 0.6},
+				{source = "lfo1", dest = "osc3.pitch", amount = 0.35}, {source = "key", dest = "lfo2.rate", amount = 0.5}, {source = "key", dest = "osc3.pitch", amount = 6.0}, {source = "mod_wheel", dest = "cutoff", amount = 1.2}, {source = "mod_wheel", dest = "lfo2.rate", amount = 0.4}]
+			p.effects = [{type = "flanger", rate_hz = 0.07, depth_ms = 4.0, feedback = 0.15, mix = 0.35}, _rev(0.1, 0.6)]
+		126:  # applause: some sixty people, each clapping with their own hands a few times a second, and the hall they fill
+			var crowd := [[110, -24], [300, -16], [600, -11], [1000, -4], [1600, 0], [2300, -1], [3200, -8], [5000, -14], [9000, -20]]
+			p = _new([{shape = "grains", source = "sample", sample = _clap([[300, -14], [650, -9], [1000, -3], [1700, 0], [2300, -3], [3000, -13], [9000, -24]], 1), density = 52.0, grain_ms = 110.0, jitter = 1.0, spray = 3.0, pan_spread = 1.0, envelope = "perc", track = 0.4, level = 0.9},
+				{shape = "grains", source = "sample", sample = _clap([[250, -10], [550, 0], [1000, -5], [2000, -8], [4500, -18], [9000, -26]], 5), density = 26.0, grain_ms = 110.0, jitter = 1.0, spray = 3.5, pan_spread = 1.0, envelope = "perc", track = 0.4, level = 0.6},
+				{shape = "grains", source = "sample", sample = _clap([[500, -16], [1200, -5], [2800, 0], [5000, -7], [11000, -18]], 9), density = 30.0, grain_ms = 100.0, jitter = 1.0, spray = 3.0, pan_spread = 1.0, envelope = "perc", track = 0.4, level = 0.5},
+				_colored(crowd, 0.05, {count = 160, pan_spread = 1.0})],
+				{type = "lowpass", cutoff_hz = 9000.0, q = 0.5}, {attack_s = 0.6, decay_s = 1.0, sustain = 1.0, release_s = 1.1})
+			p.lfo2 = {shape = "smooth", rate_hz = 0.5}
+			p.mods = [{source = "lfo2", dest = "amp", amount = 0.14}, {source = "velocity", dest = "cutoff", amount = 0.5}, {source = "mod_wheel", dest = "osc4.level", amount = 0.15}]
+			p.effects = [_rev(0.22, 0.8, 18.0)]
+		127:  # gunshot: a blast of 15 ms, flat to the top; the ground's and the hills' echoes of it, and a long tail that
+			# narrows to 500-1500 Hz as it dies
+			p = _new([{shape = "cluster", bands = [[70.0, -6.0, 0.03], [180.0, -5.0, 0.028], [350.0, -3.0, 0.03], [700.0, 0.0, 0.032], [1400.0, 0.0, 0.034], [2800.0, -2.0, 0.032], [5600.0, -4.0, 0.028], [17000.0, -12.0, 0.018]], count = 230, spacing = 0.7, blur = 1.5, track = 0.3, level = 2.4, contact_ms = 0.01, contact_velocity = 4.0, drift = 0.0},
+				{shape = "cluster", bands = [[90.0, -14.0, 0.2, 0.01], [350.0, -5.0, 0.3, 0.012], [700.0, 0.0, 0.42, 0.015], [1400.0, -1.0, 0.36, 0.015], [2800.0, -6.0, 0.22, 0.01], [5600.0, -10.0, 0.14, 0.008], [12000.0, -20.0, 0.08, 0.005]], count = 280, spacing = 0.7, blur = 1.5, track = 0.3, pan_spread = 1.0, level = 0.28, seed = 2, drift = 0.0},
+				{shape = "sine", semitones = -26.0, level = 0.6, filter = "none", level_env = 3, drift = 0.0}],
+				{type = "lowpass", cutoff_hz = 15000.0, q = 0.5}, {attack_s = 0.0, decay_s = 3.0, sustain = 1.0, release_s = 1.2, curve = "exp"})
+			p.env2 = {attack_s = 0.0, decay_s = 0.035, sustain = 0.0, release_s = 0.05, curve = "exp"}
+			p.env3 = {attack_s = 0.001, decay_s = 0.05, sustain = 0.0, release_s = 0.05, curve = "exp"}
+			p.mods = [{source = "env2", dest = "osc3.pitch", amount = 17.0}, {source = "mod_wheel", dest = "cutoff", amount = -4.0}]
+			p.effects = [{type = "saturate", drive_db = 7.0, tone_hz = 9000.0, mix = 0.6}, {type = "delay", time_ms = 46.0, feedback = 0.0, mix = 0.22, damp_hz = 7000.0}, {type = "delay", time_ms = 118.0, feedback = 0.2, mix = 0.2, damp_hz = 2200.0, mode = "pingpong"}, _rev(0.16, 0.88, 46.0), {type = "limiter", ceiling_db = -0.5, release_s = 0.08}]
 	p.velocity_sens = 0.5
 	p.polyphony = 8
 	p.category = "fx"

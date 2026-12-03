@@ -87,6 +87,7 @@ ak::SynthPatch godot::synth_patch_from(const Dictionary &d) {
 		x.cn = std::clamp((int)num(o, "cn", 0), 0, ak::SynthPatch::MAX_CLUSTER - x.cbase);
 		x.cwide = (bool)o.get("cwide", false);
 		x.crise = (bool)o.get("crise", false);
+		x.cblur = (bool)o.get("cblur", false);
 		x.ctrack = std::clamp(num(o, "ctrack", 1.0), 0.0, 1.0);
 		x.ctv = std::max(0.0, num(o, "ctv", 0.0));
 		x.crev = std::max(0.0, num(o, "crev", 0.0));
@@ -117,6 +118,7 @@ ak::SynthPatch godot::synth_patch_from(const Dictionary &d) {
 		x.gpan = std::clamp(num(o, "gpan", 0.0), 0.0, 1.0);
 		x.gposj = std::clamp(num(o, "gposj", 0.0), 0.0, 1.0);
 		x.glev = num(o, "glev", 1.0);
+		x.gdelay = std::clamp(num(o, "gdelay", 0.0), 0.0, 60.0);
 		ak::SynthPatch::OscOp &q = p.op[i];
 		PackedInt64Array fs = o.get("fm_src", PackedInt64Array());
 		PackedFloat64Array fa = o.get("fm_amt", PackedFloat64Array());
@@ -193,13 +195,14 @@ ak::SynthPatch godot::synth_patch_from(const Dictionary &d) {
 		p.mode_decay[k] = md[3 * k + 2];
 	}
 	PackedFloat64Array cv = d.get("cluster", PackedFloat64Array());
-	const int ncl = std::min((int)cv.size() / 5, ak::SynthPatch::MAX_CLUSTER);
+	const int ncl = std::min((int)cv.size() / ak::SynthPatch::CLUSTER_F, ak::SynthPatch::MAX_CLUSTER);
 	for (int k = 0; k < ncl; k++) {
-		p.cl_hz.push_back(cv[5 * k]);
-		p.cl_lev.push_back(cv[5 * k + 1]);
-		p.cl_dec.push_back(std::max(1e-4, cv[5 * k + 2]));
-		p.cl_rise.push_back(std::max(0.0, cv[5 * k + 3]));
-		p.cl_pan.push_back(cv[5 * k + 4]);
+		p.cl_hz.push_back(cv[ak::SynthPatch::CLUSTER_F * k]);
+		p.cl_lev.push_back(cv[ak::SynthPatch::CLUSTER_F * k + 1]);
+		p.cl_dec.push_back(std::max(1e-4, cv[ak::SynthPatch::CLUSTER_F * k + 2]));
+		p.cl_rise.push_back(std::max(0.0, cv[ak::SynthPatch::CLUSTER_F * k + 3]));
+		p.cl_pan.push_back(cv[ak::SynthPatch::CLUSTER_F * k + 4]);
+		p.cl_blur.push_back(std::max(0.0, cv[ak::SynthPatch::CLUSTER_F * k + 5]));
 	}
 	for (int i = 0; i < p.n_osc; i++) {
 		if (p.osc[i].cbase + p.osc[i].cn > ncl) {

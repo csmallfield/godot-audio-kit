@@ -673,6 +673,24 @@ Next users: the drum kit (`bank/drums`, still the `kick`, `snare` and `hat` reci
 
 Demos: `out/gm_v2/perc/`.
 
+## 17. Sound effects (120–127)
+
+In `D:/12_library/gak/reference/sfx/`, 21 Freesound recordings, all CC0, measured only: a Teisco guitar's slides, a woman's and a smoker's breaths, waves on a beach and a storm, robins close by, a Western Electric 500 and a W48 ringing, three helicopters, three halls applauding and two people clapping alone, a 9 mm, others and a .50 at ranges.
+
+What they show, and what it took:
+
+- **Nearly all are noises whose bands swell and die at their own rates.** Filtered noise has one envelope; a cluster has one a band but rings. → `blur`: each mode wanders in pitch by a share of its gap to the next, so a cluster goes from metal to noise. With decays of minutes it is steady noise of any colour (`_colored`).
+- **Fret noise:** the windings ticking past make a pitch that follows the hand: 600 Hz to 1 kHz and back in 0.2 s, its harmonics to 5 kHz, twice in one slide.
+- **Breath:** a hump at 500–1000 Hz, a shelf to 2.7 kHz, then 25 dB down.
+- **Seashore:** flat from 125 Hz to 2 kHz, −8 at 8 kHz, the bands moving together over 6–8 dB; made deeper here (about 15 dB), two sets of waves 8 and 11 s long.
+- **Bird:** whistles almost pure, 2.5–8.7 kHz: slides, warbles and repeated chips. The phrase is the bank's own, drawn as two curves.
+- **Telephone:** gongs at 1320 and 1612 Hz with modes at 2.6, 4.7 and 7.2 times, 10–25 strokes a second, the clapper going between them (two grain streams half a gap apart: the new `delay_s`) and the gongs ringing on for a second.
+- **Helicopter:** 13–20 blade passes a second, each slap 16–18 dB over the gap, loudest at 125–500 Hz; the tail rotor's lines at 68 Hz and up.
+- **Applause:** a clap is up in 4 ms, down 7 dB every 5 ms; its peak is anywhere from 600 to 3000 Hz by the hands. The hall peaks at 1.6–2.2 kHz; its envelope moves as noise's does (99th percentile 8.4 dB over the median, here 7.4).
+- **Gunshot:** flat for 20–40 ms, then 20 dB down with echoes at 46 and 118 ms; the tail narrows to 500–1500 Hz.
+
+Levels: a held C4 at −19.5 to −21.5 LUFS, as the old ones; even over C2–C7. Demos: `out/gm_v2/sfx/`.
+
 ## Revisit: the string programs with stiffness
 
 - **Harpsichord (6): rebuilt** on the guitars' string model, measured on VCSL's French harpsichord ("Normal", 28 notes D1-C6, named an octave low; CC0, `D:/12_library/gak/reference/vcsl/harpsichord_french_normal`). The recording is bright (2-3.5 kHz at 50 ms against the old 0.7-1.3 kHz in the bass and middle) and its upper partials ring long (3-13 dB/s in the bass and middle; the old 10-55). `_HPSD`: a quill's narrow pluck of fixed length (1.1 ms: brighter in the bass, where it is a smaller share of the period), little loss a pass (fb 0.997), very light damping, B 0.0001, a high-pass for the weak low fundamentals, no pickups, the soundboard EQ, a wider chorus for the two 8' choirs, the key-up click; the top shortened by a key-timed envelope; a -3 dB limiter for long notes piling up (the demo phrase peaked past +6 dBFS without it). `_eguitar` gained `fx` (extra effects) and `coupler` (the mod wheel's 4' choir). To -20 dB 1.6-2.7 s in the bass and middle (recording 1.5-4.6; the old ran into the held key), 0.64-1.1 s at the top (0.4-0.9). Still a cleaner pulse than the recording's grainy two-choir texture. C4 at velocity 0.66 at -19.5 LUFS, as the keys family.

@@ -7,52 +7,101 @@ resource_name = "gak_gm_121_breath_noise"
 script = ExtResource("1_b8gw1")
 category = "fx"
 oscillators = Array[Dictionary]([{
-&"color": "pink",
-&"level": 0.7,
-&"shape": "noise"
+&"bands": [[160.0, -20.0, 600.0, 0.0], [300.0, -8.0, 600.0, 0.0], [520.0, 0.0, 600.0, 0.0], [800.0, -5.0, 600.0, 0.0], [1200.0, -8.0, 600.0, 0.0], [1700.0, -8.0, 600.0, 0.0], [2700.0, -11.0, 600.0, 0.0], [4200.0, -19.0, 600.0, 0.0], [8000.0, -30.0, 600.0, 0.0], [12000.0, -42.0, 600.0, 0.0]],
+&"blur": 1.5,
+&"count": 200,
+&"drift": 0.0,
+&"level": 0.8,
+&"level_jitter_db": 1.0,
+&"shape": "cluster",
+&"spacing": 0.7,
+&"track": 0.5
+}, {
+&"bands": [[1500.0, -8.0, 600.0, 0.0], [3000.0, 0.0, 600.0, 0.0], [7000.0, -8.0, 600.0, 0.0], [13000.0, -20.0, 600.0, 0.0]],
+&"blur": 1.5,
+&"count": 120,
+&"drift": 0.0,
+&"level": 0.1,
+&"level_jitter_db": 1.0,
+&"seed": 2,
+&"shape": "cluster",
+&"spacing": 0.7,
+&"track": 0.5
 }])
 filter = {
-&"formant_q": 0.6,
-&"formant_set": "tenor",
-&"type": "formant",
-&"vowel": 0.2
+&"cutoff_hz": 4500.0,
+&"q": 0.6,
+&"type": "lowpass"
 }
 amp_env = {
-&"attack_s": 0.15,
-&"decay_s": 0.5,
-&"release_s": 0.4,
-&"sustain": 0.7
+&"release_s": 0.25,
+&"stages": [{
+&"amount": 1.0,
+&"curve": "power",
+&"level": 1.0,
+&"time_s": 0.16
+}, {
+&"level": 0.75,
+&"time_s": 0.5
+}, {
+&"amount": -1.5,
+&"curve": "power",
+&"level": 0.25,
+&"time_s": 1.5
+}],
+&"sustain": 2
+}
+env2 = {
+&"release_s": 0.2,
+&"stages": [{
+&"level": 1.0,
+&"time_s": 0.2
+}, {
+&"level": 0.0,
+&"time_s": 1.2
+}],
+&"sustain": 1
 }
 lfo2 = {
-&"rate_hz": 3.0,
+&"rate_hz": 7.0,
 &"shape": "smooth"
 }
-filter2 = {
-&"cutoff_hz": 300.0,
-&"q": 0.6,
-&"type": "highpass"
-}
+lfos = Array[Dictionary]([{
+&"rate_hz": 23.0,
+&"shape": "smooth"
+}])
 mods = Array[Dictionary]([{
-&"amount": 0.5,
+&"amount": 0.9,
 &"dest": "cutoff",
-&"source": "key"
+&"source": "env2"
 }, {
-&"amount": 0.15,
+&"amount": 0.14,
 &"dest": "amp",
 &"source": "lfo2"
 }, {
-&"amount": 0.7,
-&"dest": "vowel",
+&"amount": 0.1,
+&"dest": "amp",
+&"source": "lfo3"
+}, {
+&"amount": 0.25,
+&"dest": "cutoff",
+&"source": "lfo2"
+}, {
+&"amount": 0.8,
+&"dest": "cutoff",
+&"source": "velocity"
+}, {
+&"amount": 1.2,
+&"dest": "cutoff",
 &"source": "mod_wheel"
 }])
-key_levels = [[24, 7.0], [48, 1.0], [60, 0.0], [72, -2.0], [108, -1.0]]
-gain_db = 2.5999999999999996
+gain_db = -10.4
 seed = 121
 effects = Array[Dictionary]([{
 &"damp": 0.5,
 &"low_cut_hz": 120.0,
-&"mix": 0.12,
+&"mix": 0.08,
 &"predelay_ms": 15.0,
-&"room": 0.4,
+&"room": 0.35,
 &"type": "reverb"
 }])

@@ -31,6 +31,9 @@ const MAX_SLOT := 64
 const MAX_GRAINS := 32
 ## Middle C, where a cluster's frequencies are given.
 const C4_HZ := 261.6255653005986
+const CLF := AKPatch.CLUSTER_F
+## A blurred cluster mode takes a new wander every this many control steps (the modes in turn).
+const BLUR_STEPS := 8
 ## The highest phase increment an oscillator plays (cycles per sample, just under Nyquist):
 ## a pitch pushed past it holds there instead of folding back down as aliasing.
 const MAX_INC := 0.49
@@ -362,6 +365,8 @@ var _cl_d := PackedFloat64Array()
 var _cl_r := PackedFloat64Array()
 var _cl_l := PackedFloat64Array()
 var _cl_rt := PackedFloat64Array()
+## How far a blurred mode's turn per sample wanders (radians).
+var _cl_b := PackedFloat64Array()
 var _mode_d := PackedFloat64Array()
 var _mode_g := PackedFloat64Array()
 var _kg := 0.0
@@ -535,15 +540,18 @@ func set_patch(c: Dictionary) -> void:
 		for k in pr.size():
 			_mode_r[int(o.pbase) + k] = exp(-1.0 / (pr[k] * sr)) if pr[k] > 0.0 else 0.0
 	_cl = c.get("cluster", PackedFloat64Array())
-	var ncl := _cl.size() / 5
+	var ncl := _cl.size() / CLF
 	_cl_d.resize(ncl)
 	_cl_r.resize(ncl)
 	_cl_l.resize(ncl)
 	_cl_rt.resize(ncl)
+	_cl_b.resize(ncl)
 	for k in ncl:
-		_cl_d[k] = exp(-1.0 / (_cl[5 * k + 2] * sr))
-		_cl_r[k] = exp(-1.0 / (_cl[5 * k + 3] * sr)) if _cl[5 * k + 3] > 0.0 else 0.0
-		var cang := (_cl[5 * k + 4] + 1.0) * PI * 0.25
+		_cl_d[k] = exp(-1.0 / (_cl[CLF * k + 2] * sr))
+		_cl_r[k] = exp(-1.0 / (_cl[CLF * k + 3] * sr)) if _cl[CLF * k + 3] > 0.0 else 0.0
+		# A phase walking D rad^2 / s is a line D / TAU Hz wide; each wander holds BLUR_STEPS control steps.
+		_cl_b[k] = sqrt(TAU * _cl[CLF * k + 5] * 3.0 / (BLUR_STEPS * CONTROL * sr))
+		var cang := (_cl[CLF * k + 4] + 1.0) * PI * 0.25
 		_cl_l[k] = cos(cang) * sqrt(2.0)
 		_cl_rt[k] = sin(cang) * sqrt(2.0)
 	for o: Dictionary in oscs:
@@ -2089,6 +2097,8 @@ class _Voice:
 	var kzi := PackedFloat64Array()
 	var kcr := PackedFloat64Array()
 	var kci := PackedFloat64Array()
+	var kc0 := PackedFloat64Array()   # the rotation before the wander
+	var ks0 := PackedFloat64Array()
 	var cgl := PackedFloat64Array()
 	var cgo := PackedFloat64Array()
 	var crs := PackedFloat64Array()
@@ -2096,6 +2106,7 @@ class _Voice:
 	var clive := PackedInt64Array()
 	var cage := PackedInt64Array()
 	var srng := 1
+	var _sr := 48000.0
 	var mzi := PackedFloat64Array()
 	var mcr := PackedFloat64Array()
 	var mci := PackedFloat64Array()
@@ -2244,7 +2255,7 @@ class _Voice:
 		var cl: PackedFloat64Array = c.get("cluster", PackedFloat64Array())
 		if cl.is_empty():
 			return
-		_cluster_size(cl.size() / 5)
+		_cluster_size(cl.size() / CLF)
 		for o: Dictionary in c.osc:
 			var cb := int(o.get("cbase", 0))
 			var cn := int(o.get("cn", 0))
@@ -2254,8 +2265,8 @@ class _Voice:
 			var sc := pow(_note_hz(o) / AKSynthCore.C4_HZ, float(o.ctrack))
 			var ct := float(o.pcontact) * pow(2.0, float(o.pcvel) * (1.0 - vel))
 			for k in range(cb, cb + cn):
-				var f := cl[5 * k]
-				var g := cl[5 * k + 1] * cvr[k]
+				var f := cl[CLF * k]
+				var g := cl[CLF * k + 1] * cvr[k]
 				if tv > 0.0:
 					g *= pow(f / float(o.clo), -tv)
 				if ct > 0.0:
@@ -2269,6 +2280,8 @@ class _Voice:
 		kzi.resize(n)
 		kcr.resize(n)
 		kci.resize(n)
+		kc0.resize(n)
+		ks0.resize(n)
 		cgl.resize(n)
 		cgo.resize(n)
 		crs.resize(n)
@@ -2471,6 +2484,7 @@ class _Voice:
 				grng = 0x9E3779B9
 			g_own.fill(-1)
 		srng = rng ^ 0x5BD1E995
+		_sr = core.sr
 		if srng == 0:
 			srng = 0x9E3779B9
 		phase.fill(0.0)
@@ -2602,7 +2616,7 @@ class _Voice:
 		for j in oscs.size():
 			var o: Dictionary = oscs[j]
 			spos[j] = float(o.get("s_start", 0.0))
-			g_next[j] = 0.0   # a grain cloud starts with a grain
+			g_next[j] = float(o.get("gdelay", 0.0)) * _sr   # a grain cloud starts with a grain
 			# Partials start at phase 0, full level; a modal bank is struck (or, resonating
 			# another oscillator, starts still).
 			var z0 := 0.0 if int(o.get("excite", -1)) >= 0 else 1.0
@@ -2626,10 +2640,10 @@ class _Voice:
 			_cluster_size(cb + cn)
 			for k in range(cb, cb + cn):
 				var a := TAU * strike_rand()
-				var z := exp(-float(o.crev) / float(c.cluster[5 * k + 2]))
+				var z := exp(-float(o.crev) / float(c.cluster[CLF * k + 2]))
 				kzr[k] = z * cos(a)
 				kzi[k] = z * sin(a)
-				crs[k] = exp(-float(o.crev) / float(c.cluster[5 * k + 3])) if float(o.crev) > 0.0 and float(c.cluster[5 * k + 3]) > 0.0 else 1.0
+				crs[k] = exp(-float(o.crev) / float(c.cluster[CLF * k + 3])) if float(o.crev) > 0.0 and float(c.cluster[CLF * k + 3]) > 0.0 else 1.0
 				cvr[k] = pow(10.0, float(o.pvary) * (2.0 * strike_rand() - 1.0) / 20.0)
 			clive[j] = cn
 			cage[j] = 0
@@ -3267,17 +3281,26 @@ class _Voice:
 				if clive[j] > 0:
 					var sc := pow(freq[j] / AKSynthCore.C4_HZ, float(o.ctrack))
 					for k in range(int(o.cbase), int(o.cbase) + clive[j]):
-						var w := TAU * core._cl[5 * k] * sc / core.sr
+						var w := TAU * core._cl[CLF * k] * sc / core.sr
 						kcr[k] = core._cl_d[k] * cos(w)
 						kci[k] = core._cl_d[k] * sin(w)
+						kc0[k] = kcr[k]
+						ks0[k] = kci[k]
 						cgo[k] = cgl[k] if w < 0.98 * PI else 0.0
 			if clive[j] > 0:
 				# The longest-ringing come first: past 120 dB down, the last ones drop out.
 				if float(o.crev) > 0.0:
 					if float(cage[j]) >= float(o.crev) * core.sr:
 						clive[j] = 0
-				while clive[j] > 0 and float(o.crev) == 0.0 and float(cage[j]) > 13.8 * core._cl[5 * (int(o.cbase) + clive[j] - 1) + 2] * core.sr:
+				while clive[j] > 0 and float(o.crev) == 0.0 and float(cage[j]) > 13.8 * core._cl[CLF * (int(o.cbase) + clive[j] - 1) + 2] * core.sr:
 					clive[j] -= 1
+				if bool(o.get("cblur", false)):
+					for k in range(int(o.cbase) + (cage[j] / CONTROL) % BLUR_STEPS, int(o.cbase) + clive[j], BLUR_STEPS):
+						# A slightly faster or slower turn: the phase stays joined up, the length (1 - d^2 / 2) too.
+						var d := core._cl_b[k] * (2.0 * strike_rand() - 1.0)
+						var h := 1.0 - 0.5 * d * d
+						kcr[k] = kc0[k] * h - ks0[k] * d
+						kci[k] = ks0[k] * h + kc0[k] * d
 				cage[j] += CONTROL
 			var pb2 := int(o.get("pbase", 0))
 			for k in range(pb2, pb2 + int(o.get("pn", 0))):

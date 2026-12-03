@@ -114,6 +114,8 @@ const MAX_PARTIALS := 32
 const MAX_MODES := 64
 ## Modes in a patch's `cluster` oscillators together.
 const MAX_CLUSTER := 512
+## Numbers a cluster mode takes in the compiled patch: hz, level, decay, rise, pan, blur (Hz).
+const CLUSTER_F := 6
 ## The note-tuned comb's and the comb filter type's feedback limit (both engines): long enough for a
 ## plucked string to ring for seconds, and below 1 so the loop always decays.
 const COMB_FB_MAX := 0.9999
@@ -617,9 +619,10 @@ const CLUSTERS := {
 ## shell or a slapped skin rings: too many to hear one by one. `reverse_s` plays it backwards: each mode grows,
 ## as fast as it would die, for that long, its bloom fading out again, then stops. Each band's level (dB an octave, so more modes
 ## don't make it louder), decay and rise; `spacing` 0 evenly in Hz, as a plate's modes, 1 evenly in octaves.
-## Modes go into `cl` as hz (at C4), level, decay, rise, pan; the longest-ringing first, so dead ones drop off the end.
+## `blur` lets each mode wander in pitch by that share of the gap to the next: 0 rings as metal, 1 runs together
+## into noise of the bands' colour. Modes go into `cl` as hz (at C4), level, decay, rise, pan, blur; the longest-ringing first, so dead ones drop off the end.
 static func _compile_cluster(o: Dictionary, c: Dictionary, cl: PackedFloat64Array) -> void:
-	c.cbase = cl.size() / 5
+	c.cbase = cl.size() / CLUSTER_F
 	c.cn = 0
 	var bv: Variant = o.get("bands", "cymbal")
 	if bv is String or bv is StringName:
@@ -644,6 +647,7 @@ static func _compile_cluster(o: Dictionary, c: Dictionary, cl: PackedFloat64Arra
 	var p := 1.0 - clampf(float(o.get("spacing", 0.5)), 0.0, 1.0)
 	var wide := clampf(float(o.get("pan_spread", 0.0)), 0.0, 1.0)
 	var rough := maxf(0.0, float(o.get("level_jitter_db", 4.0)))
+	var blur := clampf(float(o.get("blur", 0.0)), 0.0, 4.0)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(o.get("seed", 1)) * 7919 + 17
 	var list := []
@@ -664,7 +668,7 @@ static func _compile_cluster(o: Dictionary, c: Dictionary, cl: PackedFloat64Arra
 		var b := _band_at(bands, f)
 		var lv := db_to_linear(float(b[1]) + rough * rng.randf_range(-1.0, 1.0)) / sqrt(maxf(per_oct, 1e-6))
 		norm += lv * lv
-		list.append([f, lv, float(b[2]) * rng.randf_range(0.8, 1.25), float(b[3]), wide * rng.randf_range(-1.0, 1.0)])
+		list.append([f, lv, float(b[2]) * rng.randf_range(0.8, 1.25), float(b[3]), wide * rng.randf_range(-1.0, 1.0), blur * f * log(2.0) / maxf(per_oct, 1e-6)])
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[2] > b[2] if a[2] != b[2] else a[0] < b[0])
 	c.cn = n
 	c.ctrack = clampf(float(o.get("track", 1.0)), 0.0, 1.0)
@@ -673,12 +677,13 @@ static func _compile_cluster(o: Dictionary, c: Dictionary, cl: PackedFloat64Arra
 	c.ctv = maxf(0.0, float(o.get("tilt_velocity", 0.0)))
 	c.clo = lo
 	c.crev = maxf(0.0, float(o.get("reverse_s", 0.0)))
+	c.cblur = blur > 0.0
 	c.pcontact = maxf(0.0, float(o.get("contact_ms", 0.0))) / 1000.0
 	c.pcvel = float(o.get("contact_velocity", 1.0))
 	c.pvary = maxf(0.0, float(o.get("vary_db", 0.0)))
 	var g := 1.0 / sqrt(norm) if norm > 0.0 else 1.0
 	for e: Array in list:
-		cl.append_array(PackedFloat64Array([e[0], e[1] * g, e[2], e[3], e[4]]))
+		cl.append_array(PackedFloat64Array([e[0], e[1] * g, e[2], e[3], e[4], e[5]]))
 
 
 ## A cluster's level, decay and rise at `f`: straight lines over octaves between its bands (the decays in octaves too).
@@ -716,6 +721,8 @@ static func _compile_grains(o: Dictionary, c: Dictionary, samples: Array, keys: 
 	c.gspray = clampf(float(o.get("spray", 0.0)), 0.0, 48.0)
 	c.gpan = clampf(float(o.get("pan_spread", 0.0)), 0.0, 1.0)
 	c.gposj = clampf(float(o.get("position_jitter", 0.0)), 0.0, 1.0)
+	if float(o.get("delay_s", 0.0)) > 0.0:   # only when set, as above
+		c.gdelay = float(o.delay_s)
 	c.glev = 1.0 / sqrt(maxf(1.0, float(c.gdens) * float(c.glen)))
 
 

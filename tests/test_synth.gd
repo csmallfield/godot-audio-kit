@@ -2831,7 +2831,7 @@ func test_grains() -> String:
 	# grains with an LFO on position; mono with glide, then poly.
 	p.oscillators = [{shape = "grains", density = 45.0, grain_ms = 35.0, spray = 5.0, jitter = 0.6, pan_spread = 0.8, level = 0.5},
 		{shape = "grains", source = "saw", envelope = "perc", density = 25.0, grain_ms = 60.0, level = 0.4, level_env = 2},
-		{shape = "grains", source = "noise", envelope = "tri", density = 120.0, grain_ms = 8.0, level = 0.2},
+		{shape = "grains", source = "noise", envelope = "tri", density = 120.0, grain_ms = 8.0, level = 0.2, delay_s = 0.05},
 		{shape = "grains", source = "sample", sample = smp, position = 0.3, position_jitter = 0.2, density = 70.0, grain_ms = 25.0, level = 0.4}]
 	p.env2 = {attack_s = 0.01, decay_s = 0.3, sustain = 0.4}
 	p.mods = [{source = "lfo1", dest = "pitch", amount = 0.3}, {source = "lfo1", dest = "osc4.position", amount = 0.4}]
@@ -2932,7 +2932,21 @@ func test_cluster() -> String:
 	b = _held(p, 60, 0.6)
 	if _rms_db(b, 0.385, 0.395) > _rms_db(b, 0.25, 0.3) - 8.0:
 		return "backwards, a bloom should fade out (%.1f then %.1f dB)" % [_rms_db(b, 0.25, 0.3), _rms_db(b, 0.385, 0.395)]
-	p.oscillators = [{shape = "cluster", bands = "cymbal", count = 60, pan_spread = 0.8, vary_db = 3.0, contact_ms = 0.2, tilt_velocity = 4.0, level = 0.4},
+	# Blurred, steady modes run together into noise: no line stands out, and the level holds.
+	var peaky := []
+	for bl: float in [0.0, 1.0]:
+		p.oscillators = [{shape = "cluster", bands = [[500.0, 0.0, 500.0], [4000.0, 0.0, 500.0]], count = 60, level = 0.4, blur = bl, level_jitter_db = 0.0}]
+		b = _held(p, 60, 2.2)
+		var m := PackedFloat64Array()
+		for k in 120:
+			m.append(_mag(b.l, 0, 2 * SR, 1200.0 + 0.5 * k))
+		m.sort()
+		peaky.append(m[119] / m[60])
+		if absf(_rms_db(b, 0.0, 0.5) - _rms_db(b, 1.7, 2.2)) > 2.0:
+			return "blur %.0f: the level should hold (%.1f, %.1f dB)" % [bl, _rms_db(b, 0.0, 0.5), _rms_db(b, 1.7, 2.2)]
+	if peaky[0] < 3.0 * peaky[1]:
+		return "blur should turn lines into noise (strongest over middle bin: %s)" % [peaky]
+	p.oscillators = [{shape = "cluster", bands = "cymbal", count = 60, pan_spread = 0.8, vary_db = 3.0, blur = 0.7, contact_ms = 0.2, tilt_velocity = 4.0, level = 0.4},
 		{shape = "cluster", bands = "slap", count = 41, level_env = 2, level = 0.4, seed = 3},
 		{shape = "cluster", bands = [[200.0, 0.0, 0.1, 0.02], [4000.0, 0.0, 0.1, 0.0]], count = 20, level = 0.2, reverse_s = 0.1}]
 	p.env2 = {attack_s = 0.0, decay_s = 0.1, sustain = 0.3}

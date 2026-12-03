@@ -171,6 +171,7 @@ A `cluster` oscillator is hundreds of modes at once, too many to hear one by one
 | `bands` | cymbal | `[[hz, dB, decay_s, rise_s], ...]`: the level (an octave, so more modes don't make it louder), decay and rise (default 0) at each frequency (at C4), joined by lines between them; modes fill the span from the first to the last. Or a ready-made set: `cymbal`, `gong`, `hat`, `slap`, `shell` |
 | `count` | 200 | Modes, up to 512 a patch |
 | `spacing` | 0.5 | 0 evenly in Hz, as a plate's modes; 1 evenly in octaves |
+| `blur` | 0 | How far each mode wanders in pitch, as a share of the gap to the next: 0 rings as metal, 1 runs together into noise. With long decays that is steady noise of any colour (surf, breath, a crowd); with short ones, noise whose bands die at their own rates (a gunshot's tail, an explosion, a snare) |
 | `track` | 1 | How far it follows the key (0: the same on every key) |
 | `pan_spread` | 0 | Each mode at its own place across this share of the stereo field |
 | `reverse_s` | 0 | Backwards: each mode grows as fast as it would die, for this long, and a band with a rise fades out again as it once bloomed, then it stops dead (a reverse cymbal, a riser) |
@@ -178,7 +179,7 @@ A `cluster` oscillator is hundreds of modes at once, too many to hear one by one
 | `tilt_velocity` | 0 | How much darker a softer hit is, dB per octave at velocity 0 |
 | `seed` | 1 | Which modes |
 
-`contact_ms`, `contact_velocity` and `vary_db` work as on a modal bank. Every hit starts its modes anywhere in their cycles, so no two are alike. The oscillator's level is a sine's, whatever the count. Cost, native, per voice: 100 modes about 0.8% of a core, 256 about 2.2%, 512 about 4%, falling as the highs die (a mode 120 dB down costs nothing); more while the pitch moves.
+`contact_ms`, `contact_velocity` and `vary_db` work as on a modal bank. Every hit starts its modes anywhere in their cycles, so no two are alike. The oscillator's level is a sine's, whatever the count. Cost, native, per voice: 100 modes about 0.8% of a core, 256 about 2.2%, 512 about 4%, falling as the highs die (a mode 120 dB down costs nothing); more while the pitch moves; `blur` adds about a tenth.
 
 `tools/gm_ref/strike_fit.py` measures a recording of a struck sound and prints all this: its modes, pitch drop and the two clusters.
 
@@ -192,6 +193,7 @@ A `grains` oscillator is a cloud of short windowed grains: rain, fire, crackle, 
 | `density` | 20 | Grains a second (0.1–1000) |
 | `grain_ms` | 50 | Each grain's length (1–2000 ms) |
 | `jitter` | 0 | Timing: each gap between grains is the even gap × (1 ± jitter) at random (0: a steady stream; 1: anywhere from none to twice) |
+| `delay_s` | 0 | The first grain this long after the note: two steady clouds, one half a gap behind the other, take turns (a telephone's clapper between its gongs) |
 | `spray` | 0 | Pitch: each grain up to this many semitones up or down at random |
 | `pan_spread` | 0 | Each grain placed at random across this share of the stereo field (makes the synth stereo) |
 | `envelope` | hann | The grain window: `hann` (smooth), `tri`, or `perc` (a 10% attack, then a fall as (1 − u)²: clicks, drops, crackle) |

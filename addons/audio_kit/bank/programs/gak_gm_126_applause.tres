@@ -1,74 +1,215 @@
 [gd_resource type="Resource" script_class="AKPatch" format=3]
 
-[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="1_h26wc"]
-[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="2_qielo"]
+[ext_resource type="Script" path="res://addons/audio_kit/synth/patch.gd" id="1_h26wc"]
+[ext_resource type="Script" path="res://addons/audio_kit/core/recipe.gd" id="2_qielo"]
 
 [sub_resource type="Resource" id="Resource_huexs"]
 script = ExtResource("1_h26wc")
-voice = &"clap"
+oscillators = Array[Dictionary]([{
+&"bands": [[300.0, -14.0, 0.005, 0.0015], [650.0, -9.0, 0.005, 0.0015], [1000.0, -3.0, 0.005, 0.0015], [1700.0, 0.0, 0.005, 0.0015], [2300.0, -3.0, 0.005, 0.0015], [3000.0, -13.0, 0.005, 0.0015], [9000.0, -24.0, 0.005, 0.0015]],
+&"blur": 1.0,
+&"count": 110,
+&"drift": 0.0,
+&"level": 1.0,
+&"seed": 1,
+&"shape": "cluster",
+&"spacing": 0.7
+}, {
+&"bands": [[300.0, -14.0, 0.022, 0.001], [650.0, -9.0, 0.022, 0.001], [1000.0, -3.0, 0.022, 0.001], [1700.0, 0.0, 0.022, 0.001], [2300.0, -3.0, 0.022, 0.001], [3000.0, -13.0, 0.022, 0.001], [9000.0, -24.0, 0.022, 0.001]],
+&"blur": 1.0,
+&"count": 70,
+&"drift": 0.0,
+&"level": 0.16,
+&"seed": 2,
+&"shape": "cluster",
+&"spacing": 0.7
+}])
+filter = {
+&"type": "off"
+}
+amp_env = {
+&"attack_s": 0.0,
+&"decay_s": 2.0,
+&"release_s": 0.02,
+&"sustain": 1.0
+}
+
+[sub_resource type="Resource" id="Resource_uplxx"]
+script = ExtResource("2_qielo")
+voice = &"patch"
 params = {
-&"bursts": 1,
-&"color_hz": 1800.0,
-&"q": 0.8,
-&"tail_decay_s": 0.03
+&"gate_s": 0.12,
+&"length_s": 0.16,
+&"patch": SubResource("Resource_huexs")
+}
+
+[sub_resource type="Resource" id="Resource_rvmf0"]
+script = ExtResource("1_h26wc")
+oscillators = Array[Dictionary]([{
+&"bands": [[250.0, -10.0, 0.005, 0.0015], [550.0, 0.0, 0.005, 0.0015], [1000.0, -5.0, 0.005, 0.0015], [2000.0, -8.0, 0.005, 0.0015], [4500.0, -18.0, 0.005, 0.0015], [9000.0, -26.0, 0.005, 0.0015]],
+&"blur": 1.0,
+&"count": 110,
+&"drift": 0.0,
+&"level": 1.0,
+&"seed": 5,
+&"shape": "cluster",
+&"spacing": 0.7
+}, {
+&"bands": [[250.0, -10.0, 0.022, 0.001], [550.0, 0.0, 0.022, 0.001], [1000.0, -5.0, 0.022, 0.001], [2000.0, -8.0, 0.022, 0.001], [4500.0, -18.0, 0.022, 0.001], [9000.0, -26.0, 0.022, 0.001]],
+&"blur": 1.0,
+&"count": 70,
+&"drift": 0.0,
+&"level": 0.16,
+&"seed": 6,
+&"shape": "cluster",
+&"spacing": 0.7
+}])
+filter = {
+&"type": "off"
+}
+amp_env = {
+&"attack_s": 0.0,
+&"decay_s": 2.0,
+&"release_s": 0.02,
+&"sustain": 1.0
+}
+
+[sub_resource type="Resource" id="Resource_ia6js"]
+script = ExtResource("2_qielo")
+voice = &"patch"
+params = {
+&"gate_s": 0.12,
+&"length_s": 0.16,
+&"patch": SubResource("Resource_rvmf0")
+}
+
+[sub_resource type="Resource" id="Resource_hr4qx"]
+script = ExtResource("1_h26wc")
+oscillators = Array[Dictionary]([{
+&"bands": [[500.0, -16.0, 0.005, 0.0015], [1200.0, -5.0, 0.005, 0.0015], [2800.0, 0.0, 0.005, 0.0015], [5000.0, -7.0, 0.005, 0.0015], [11000.0, -18.0, 0.005, 0.0015]],
+&"blur": 1.0,
+&"count": 110,
+&"drift": 0.0,
+&"level": 1.0,
+&"seed": 9,
+&"shape": "cluster",
+&"spacing": 0.7
+}, {
+&"bands": [[500.0, -16.0, 0.022, 0.001], [1200.0, -5.0, 0.022, 0.001], [2800.0, 0.0, 0.022, 0.001], [5000.0, -7.0, 0.022, 0.001], [11000.0, -18.0, 0.022, 0.001]],
+&"blur": 1.0,
+&"count": 70,
+&"drift": 0.0,
+&"level": 0.16,
+&"seed": 10,
+&"shape": "cluster",
+&"spacing": 0.7
+}])
+filter = {
+&"type": "off"
+}
+amp_env = {
+&"attack_s": 0.0,
+&"decay_s": 2.0,
+&"release_s": 0.02,
+&"sustain": 1.0
+}
+
+[sub_resource type="Resource" id="Resource_r75mk"]
+script = ExtResource("2_qielo")
+voice = &"patch"
+params = {
+&"gate_s": 0.12,
+&"length_s": 0.16,
+&"patch": SubResource("Resource_hr4qx")
 }
 
 [resource]
 resource_name = "gak_gm_126_applause"
-script = ExtResource("2_qielo")
+script = ExtResource("1_h26wc")
 category = "fx"
 oscillators = Array[Dictionary]([{
-&"density": 120.0,
+&"density": 52.0,
 &"envelope": "perc",
-&"grain_ms": 60.0,
+&"grain_ms": 110.0,
 &"jitter": 1.0,
-&"level": 1.0,
+&"level": 0.9,
 &"pan_spread": 1.0,
-&"sample": SubResource("Resource_huexs"),
+&"sample": SubResource("Resource_uplxx"),
 &"shape": "grains",
 &"source": "sample",
-&"spray": 5.0,
-&"track": 0.3
+&"spray": 3.0,
+&"track": 0.4
 }, {
-&"color": "pink",
+&"density": 26.0,
+&"envelope": "perc",
+&"grain_ms": 110.0,
+&"jitter": 1.0,
+&"level": 0.6,
+&"pan_spread": 1.0,
+&"sample": SubResource("Resource_ia6js"),
+&"shape": "grains",
+&"source": "sample",
+&"spray": 3.5,
+&"track": 0.4
+}, {
+&"density": 30.0,
+&"envelope": "perc",
+&"grain_ms": 100.0,
+&"jitter": 1.0,
+&"level": 0.5,
+&"pan_spread": 1.0,
+&"sample": SubResource("Resource_r75mk"),
+&"shape": "grains",
+&"source": "sample",
+&"spray": 3.0,
+&"track": 0.4
+}, {
+&"bands": [[110.0, -24.0, 600.0, 0.0], [300.0, -16.0, 600.0, 0.0], [600.0, -11.0, 600.0, 0.0], [1000.0, -4.0, 600.0, 0.0], [1600.0, 0.0, 600.0, 0.0], [2300.0, -1.0, 600.0, 0.0], [3200.0, -8.0, 600.0, 0.0], [5000.0, -14.0, 600.0, 0.0], [9000.0, -20.0, 600.0, 0.0]],
+&"blur": 1.5,
+&"count": 160,
+&"drift": 0.0,
 &"level": 0.05,
-&"shape": "noise"
+&"level_jitter_db": 1.0,
+&"pan_spread": 1.0,
+&"shape": "cluster",
+&"spacing": 0.7,
+&"track": 0.5
 }])
 filter = {
-&"cutoff_hz": 1800.0,
-&"q": 0.4,
-&"type": "bandpass"
+&"cutoff_hz": 9000.0,
+&"q": 0.5,
+&"type": "lowpass"
 }
 amp_env = {
-&"attack_s": 0.5,
+&"attack_s": 0.6,
 &"decay_s": 1.0,
-&"release_s": 0.9,
-&"sustain": 0.9
+&"release_s": 1.1,
+&"sustain": 1.0
 }
 lfo2 = {
-&"rate_hz": 0.4,
+&"rate_hz": 0.5,
 &"shape": "smooth"
 }
 mods = Array[Dictionary]([{
-&"amount": 0.15,
+&"amount": 0.14,
 &"dest": "amp",
 &"source": "lfo2"
 }, {
-&"amount": 0.4,
+&"amount": 0.5,
 &"dest": "cutoff",
-&"source": "key"
+&"source": "velocity"
 }, {
-&"amount": 0.6,
-&"dest": "osc1.level",
+&"amount": 0.15,
+&"dest": "osc4.level",
 &"source": "mod_wheel"
 }])
-gain_db = 6.8
+gain_db = -0.2999999999999998
 seed = 126
 effects = Array[Dictionary]([{
 &"damp": 0.5,
 &"low_cut_hz": 120.0,
-&"mix": 0.3,
-&"predelay_ms": 20.0,
-&"room": 0.85,
+&"mix": 0.22,
+&"predelay_ms": 18.0,
+&"room": 0.8,
 &"type": "reverb"
 }])

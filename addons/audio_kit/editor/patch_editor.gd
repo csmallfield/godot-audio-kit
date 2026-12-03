@@ -31,7 +31,7 @@ const OSC_DEFAULTS := {shape = "sine", level = 1.0, semitones = 0.0, cents = 0.0
 	source = "sine", envelope = "hann", density = 20.0, grain_ms = 50.0, jitter = 0.0, spray = 0.0, pan_spread = 0.0, position_jitter = 0.0,
 	stack = 1, stack_cents = 0.0, fm_mode = "phase", color = "white", phase = 0.0, free = false, drift = 1.0, track = 1.0, start_s = 0.0,
 	stretch = 0.0, hardness = 1.0, rolloff = 1.0, normalize = true, excite_from = 0,
-	rise_s = 0.0, contact_ms = 0.0, contact_velocity = 1.0, vary_db = 0.0, bands = "cymbal", count = 200, spacing = 0.5, reverse_s = 0.0}
+	rise_s = 0.0, contact_ms = 0.0, contact_velocity = 1.0, vary_db = 0.0, bands = "cymbal", count = 200, spacing = 0.5, reverse_s = 0.0, blur = 0.0, delay_s = 0.0}
 const FILTER_DEFAULTS := {type = "lowpass", cutoff_hz = 18000.0, q = 0.707, slope_db = 12.0, resonance = 0.3, drive = 1.0}
 const ENV_DEFAULTS := {attack_s = 0.0, decay_s = 0.2, sustain = 0.0, release_s = 0.15, curve = "linear"}
 const LFO_DEFAULTS := {shape = "sine", rate_hz = 1.0, delay_s = 0.0, width = 0.5, phase = 0.0, free = false, rate_sync = "",
@@ -135,6 +135,8 @@ const RANGES := {
 	vary_db = [0.0, 12.0, {unit = " dB", tip = "How far each mode's level lands from its own, new at every hit"}],
 	count = [1.0, 512.0, {integer = true, tip = "Modes, spread over the bands (512 a patch)"}],
 	spacing = [0.0, 1.0, {tip = "0 evenly in Hz, as a plate's modes; 1 evenly in octaves"}],
+	grain_delay = [0.0, 10.0, {unit = " s", tip = "The first grain this long after the note (two steady clouds taking turns)"}],
+	blur = [0.0, 2.0, {tip = "0 rings as metal; 1 each mode wanders across its gap: noise of the bands' colour"}],
 	reverse_s = [0.0, 8.0, {unit = " s", tip = "Backwards: each mode grows as fast as it would die, for this long, then stops"}],
 	band_hz = [20.0, 20000.0, {log = true, unit = " Hz"}], band_db = [-60.0, 12.0, {unit = " dB", tip = "Level, an octave"}],
 	band_decay = [0.001, 20.0, {log = true, unit = " s", tip = "Decay time constant"}], band_rise = [0.0, 3.0, {unit = " s", tip = "How slowly it blooms after the strike"}],
@@ -837,6 +839,7 @@ func _osc_panel(i: int) -> void:
 		_slider(box, p + "grain_ms", "grain_ms")
 		_slider(box, p + "jitter", "jitter")
 		_slider(box, p + "spray", "spray")
+		_slider(box, p + "delay_s", "grain_delay", RANGES, "Starts after")
 		_slider(box, p + "pan_spread", "pan_spread")
 		if String(get_param(p + "source")) == "sample":
 			_sample_row(box, i)
@@ -1178,6 +1181,7 @@ func _cluster_section(box: VBoxContainer, i: int) -> void:
 		box.add_child(b)
 	_slider(box, p + "count", "count", RANGES, "Modes")
 	_slider(box, p + "spacing", "spacing", RANGES, "Spacing")
+	_slider(box, p + "blur", "blur", RANGES, "Blur")
 	_slider(box, p + "track", "track", RANGES, "Key track")
 	_slider(box, p + "pan_spread", "pan_spread", RANGES, "Width")
 	_slider(box, p + "reverse_s", "reverse_s", RANGES, "Reverse")
