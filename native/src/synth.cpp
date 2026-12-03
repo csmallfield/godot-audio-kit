@@ -905,7 +905,7 @@ void SynthVoice::start(SynthEngine &e, double p_note, double p_vel, double from_
 	}
 	sample_start(c);
 	for (int j = 0; j < c.n_osc; j++) {
-		if (c.unison > 1 || e.slot_n[j] > 1) {
+		if (c.unison > 1 || e.slot_n[j] > 1 || c.osc[j].free_run) {
 			for (int k = 0; k < e.slot_n[j]; k++) {
 				phase[j * MAX_SLOT + k] = white01();
 			}

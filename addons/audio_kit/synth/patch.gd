@@ -719,6 +719,8 @@ func compile() -> Dictionary:
 			phase0 = fposmod(float(o.get("phase", -1.0)), 1.0) if o.has("phase") else -1.0,
 			phase_with = clampi(int(o.get("phase_with", 0)), 0, MAX_OSC) - 1,
 			ncolor = maxi(0, NOISE_COLORS.find(String(o.get("color", "white"))))})
+		if bool(o.get("free", false)):   # only when set: Flavor fingerprints the compiled patch
+			osc.back().free_run = true
 		_compile_operator(o, osc.back())
 		if shape == SHAPES.find("table"):
 			var spec: Variant = o.get("table", "basic")

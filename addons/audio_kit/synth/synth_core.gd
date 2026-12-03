@@ -2360,7 +2360,7 @@ class _Voice:
 		sample_start(c)
 		var u := int(c.unison)
 		for j in (c.osc as Array).size():
-			if u > 1 or core._slot_n[j] > 1:
+			if u > 1 or core._slot_n[j] > 1 or bool(c.osc[j].get("free_run", false)):
 				for k in core._slot_n[j]:
 					phase[j * MAX_SLOT + k] = white01()
 		_start_phases(core)

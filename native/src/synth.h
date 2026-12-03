@@ -36,6 +36,7 @@ struct SynthPatch {
 		int fm_mode = 0;  // 0 phase, 1 pitch (semitones), 2 linear (Hz)
 		double phase0 = -1.0;  // start phase in cycles (-1: as before)
 		int phase_with = -1;   // take this oscillator's start phases (-1: none)
+		bool free_run = false;   // a random start phase each note, as an oscillator that never stops
 		int ncolor = 0;        // noise: 0 white, 1 pink, 2 red
 		int route = 0;         // with filter 2: 0 filter 1 (series: then 2), 1 filter 2 only, 2 both
 		int sample = -1;       // a sample layer: its sound in samples (-1: none, silent)

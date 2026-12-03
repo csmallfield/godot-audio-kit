@@ -29,7 +29,7 @@ signal edited(path: String)
 const OSC_DEFAULTS := {shape = "sine", level = 1.0, semitones = 0.0, cents = 0.0, width = 0.5, position = 0.0, pan = 0.0, filtered = true,
 	table = "basic", fm_from = 0, fm_index = 0.0, sync_to = 0, ring_from = 0,
 	source = "sine", envelope = "hann", density = 20.0, grain_ms = 50.0, jitter = 0.0, spray = 0.0, pan_spread = 0.0, position_jitter = 0.0,
-	stack = 1, stack_cents = 0.0, fm_mode = "phase", color = "white", phase = 0.0, drift = 1.0, track = 1.0, start_s = 0.0,
+	stack = 1, stack_cents = 0.0, fm_mode = "phase", color = "white", phase = 0.0, free = false, drift = 1.0, track = 1.0, start_s = 0.0,
 	stretch = 0.0, hardness = 1.0, rolloff = 1.0, normalize = true, excite_from = 0}
 const FILTER_DEFAULTS := {type = "lowpass", cutoff_hz = 18000.0, q = 0.707, slope_db = 12.0, resonance = 0.3, drive = 1.0}
 const ENV_DEFAULTS := {attack_s = 0.0, decay_s = 0.2, sustain = 0.0, release_s = 0.15, curve = "linear"}
@@ -849,6 +849,7 @@ func _osc_panel(i: int) -> void:
 		if int(get_param(p + "stack")) > 1:
 			_slider(box, p + "stack_cents", "stack_cents", RANGES, "Stack width")
 		_opt_slider(box, p + "phase", "phase", 0.0, RANGES, "Start phase")
+		_menu(box, p + "free", "Runs", [false, true], ["from each note's start", "free (random phase)"])
 	if not patch.drift.is_empty():
 		_slider(box, p + "drift", "osc_drift", RANGES, "Drift share")
 	var others := [0]

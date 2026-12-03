@@ -1583,6 +1583,18 @@ func test_start_phase_nyquist_and_noise_env() -> String:
 	var e := _parity(q, [{time_s = 0.0, note = 48, length_s = 0.2}], 0.3, "phase_with")
 	if e != "":
 		return e
+	# free: each note starts at its own phase (not at 0), the same in both engines.
+	var f := _tone(220.0)
+	f.oscillators = [{shape = "saw", level = 0.5, free = true}, {shape = "saw", level = -0.5}]
+	f.seed = 3
+	var fb := AKSynth.render_notes(f, [{time_s = 0.0, note = 57, length_s = 0.2}, {time_s = 0.5, note = 57, length_s = 0.2}], 0.8)
+	if _rms_db(fb, 0.05, 0.15) < -50.0:
+		return "a free oscillator shouldn't start in step with one that restarts"
+	if absf(_rms_db(fb, 0.05, 0.15) - _rms_db(fb, 0.55, 0.65)) < 0.01:
+		return "a free oscillator should start each note at another phase"
+	e = _parity(f, [{time_s = 0.0, note = 57, length_s = 0.2}, {time_s = 0.3, note = 60, length_s = 0.2}], 0.6, "free oscillator")
+	if e != "":
+		return e
 	# A sine at 30 kHz aliases to 18 kHz; clamped, it plays just under Nyquist.
 	var n := _tone(30000.0)
 	n.filter = {type = "off"}
@@ -2096,7 +2108,7 @@ func test_comb_stiffness() -> String:
 			if absf(c) > 3.0:
 				return "%s, stiffness 0.002: note %d should stay in tune (%.2f cents)" % [interp, note, c]
 	# Bounded at the cap: a held tone over 10 s stays finite and within x / (1 - feedback).
-	var q := p.duplicate(true)
+	var q: AKPatch = p.duplicate(true)
 	q.oscillators = [{shape = "saw", level = 0.05}]
 	q.comb = {feedback = 0.9999, interp = "allpass", stiffness = 0.05}
 	var bi := _held(q, 57, 10.0)
@@ -2111,7 +2123,7 @@ func test_comb_stiffness() -> String:
 		return "describe() should keep comb.stiffness"
 	# Native and GDScript agree: stereo, damping, glide and a comb.pitch row.
 	var notes := [{time_s = 0.0, note = 40, length_s = 0.25}, {time_s = 0.05, note = 69, length_s = 0.2}, {time_s = 0.15, note = 100, length_s = 0.15}]
-	p.oscillators = [{shape = "noise", level = 0.4, level_env = 2, pan = -0.4}, {shape = "saw", level = 0.1, pan = 0.4}]
+	p.oscillators = [{shape = "noise", level = 0.1, level_env = 2, pan = -0.4}, {shape = "saw", level = 0.025, pan = 0.4}]
 	p.glide_s = 0.05
 	p.lfo1 = {shape = "sine", rate_hz = 7.0}
 	p.mods = [{source = "lfo1", dest = "comb.pitch", amount = 0.7}]

@@ -71,6 +71,7 @@ ak::SynthPatch godot::synth_patch_from(const Dictionary &d) {
 		x.fm_mode = std::clamp((int)num(o, "fm_mode", 0), 0, 2);
 		x.phase0 = num(o, "phase0", -1.0);
 		x.phase_with = (int)num(o, "phase_with", -1);
+		x.free_run = (bool)o.get("free_run", false);
 		x.ncolor = std::clamp((int)num(o, "ncolor", 0), 0, 2);
 		x.sample = (int)num(o, "sample", -1);
 		x.track = std::clamp(num(o, "track", 1.0), 0.0, 1.0);

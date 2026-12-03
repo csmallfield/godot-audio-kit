@@ -7,78 +7,170 @@ resource_name = "gak_gm_083_lead_4_chiff"
 script = ExtResource("1_480we")
 category = "lead"
 oscillators = Array[Dictionary]([{
-&"level": 0.5,
-&"shape": "pulse",
-&"width": 0.5
+&"cents": 3.0,
+&"drift": 0.8,
+&"filter": "1",
+&"free": true,
+&"level": 0.45,
+&"shape": "saw"
 }, {
-&"level": 0.15,
+&"cents": -4.0,
+&"drift": 0.8,
+&"filter": "1",
+&"free": true,
+&"level": 0.22,
+&"shape": "saw"
+}, {
+&"filter": "none",
+&"level": 0.4,
+&"level_env": 3,
 &"semitones": 12.0,
 &"shape": "sine"
 }, {
-&"color": "pink",
-&"level": 0.35,
+&"color": "white",
+&"filter": "2",
+&"level": 0.3,
 &"level_env": 3,
 &"shape": "noise"
 }])
 filter = {
-&"cutoff_hz": 1600.0,
-&"q": 1.2,
+&"cutoff_hz": 900.0,
+&"q": 0.5,
+&"slope_db": 24.0,
 &"type": "lowpass"
 }
 amp_env = {
-&"attack_s": 0.012,
-&"decay_s": 0.25,
-&"release_s": 0.15,
-&"sustain": 0.8
+&"release_s": 0.14,
+&"stages": [{
+&"level": 0.9,
+&"time_s": 0.025
+}, {
+&"level": 1.0,
+&"time_s": 0.1
+}, {
+&"level": 0.85,
+&"time_s": 0.6
+}],
+&"start": 0.0,
+&"sustain": 2
 }
 env3 = {
-&"attack_s": 0.0,
-&"curve": "exp",
-&"decay_s": 0.04,
-&"release_s": 0.03,
-&"sustain": 0.0
+&"stages": [{
+&"amount": 1.0,
+&"curve": "power",
+&"level": 1.0,
+&"time_s": 0.012
+}, {
+&"level": 0.8,
+&"time_s": 0.02
+}, {
+&"amount": -1.5,
+&"curve": "power",
+&"level": 0.0,
+&"time_s": 0.09
+}],
+&"start": 0.0,
+&"sustain": -1
 }
+envelopes = Array[Dictionary]([{
+&"release_s": 0.05,
+&"stages": [{
+&"amount": -1.0,
+&"curve": "power",
+&"level": 0.0,
+&"time_s": 0.07
+}],
+&"start": 1.0,
+&"sustain": 0
+}])
 lfo1 = {
-&"delay_s": 0.4,
+&"delay_s": 0.3,
 &"rate_hz": 5.0,
 &"shape": "sine"
 }
+lfos = Array[Dictionary]([{
+&"rate_hz": 1.1,
+&"shape": "smooth"
+}])
+filter2 = {
+&"cutoff_hz": 1300.0,
+&"q": 0.8,
+&"type": "bandpass"
+}
+filter_routing = "parallel"
+slop = {
+&"cutoff_octaves": 0.04,
+&"env_time": 0.06,
+&"level_db": 0.4,
+&"pitch_cents": 2.0
+}
 drift = {
 &"cents": 2.5,
-&"rate_hz": 0.5
+&"rate_hz": 0.4
 }
 mods = Array[Dictionary]([{
-&"amount": 3.0,
+&"amount": -0.5,
 &"dest": "pitch",
-&"source": "env3"
+&"source": "env4"
 }, {
-&"amount": 2.0,
+&"amount": 0.8,
 &"dest": "cutoff",
-&"source": "env3"
+&"source": "env4"
 }, {
-&"amount": 0.7,
+&"amount": 0.9,
 &"dest": "cutoff",
 &"source": "key"
 }, {
-&"amount": 0.5,
+&"amount": 0.6,
+&"dest": "cutoff2",
+&"source": "key"
+}, {
+&"amount": 0.6,
 &"dest": "cutoff",
 &"source": "velocity"
 }, {
-&"amount": 0.08,
+&"amount": 0.1,
+&"dest": "osc4.level",
+&"source": "velocity"
+}, {
+&"amount": 0.06,
+&"dest": "osc4.level",
+&"source": "random"
+}, {
+&"amount": 0.6,
+&"dest": "cutoff",
+&"source": "mod_wheel"
+}, {
+&"amount": 0.1,
 &"dest": "pitch",
 &"source": "lfo1"
+}, {
+&"amount": 0.04000000000000001,
+&"dest": "pitch",
+&"source": "lfo1",
+&"via": "lfo3"
+}, {
+&"amount": 0.1,
+&"dest": "lfo1.rate",
+&"source": "lfo3"
 }, {
 &"amount": 0.3,
 &"dest": "pitch",
 &"source": "lfo1",
 &"via": "mod_wheel"
 }])
-gain_db = -11.8
+key_levels = [[36, 0.5], [48, 0.1], [60, 0.0], [72, -0.4], [84, -1.8], [96, -3.4]]
+gain_db = -3.6
 seed = 83
 effects = Array[Dictionary]([{
+&"depth_ms": 2.5,
+&"mix": 0.2,
+&"rate_hz": 0.45,
+&"type": "chorus"
+}, {
 &"damp_hz": 3500.0,
-&"feedback": 0.3,
-&"mix": 0.15,
+&"feedback": 0.28,
+&"mix": 0.12,
 &"mode": "pingpong",
 &"time_ms": 375.0,
 &"time_sync": "1/8.",
