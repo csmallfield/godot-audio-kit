@@ -293,7 +293,7 @@ pieces = [
 
 ## Drum patterns
 
-A drum pattern is a beat written by piece name instead of kit row, so it plays on any kit. The kit ships 190 of them in `addons/audio_kit/library/patterns/` (text, original, Apache-2.0); yours are saved to `res://audio/patterns/`. The Loops page's **Patterns** tab browses them (`docs/sound_lab.md`).
+A drum pattern is a beat written by piece name instead of kit row, so it plays on any kit. The kit ships 427 of them in `addons/audio_kit/library/patterns/` (text, original, Apache-2.0); yours are saved to `res://audio/patterns/`. The Loops page's **Patterns** tab browses them (`docs/sound_lab.md`).
 
 ```json
 {"name": "Boom bap", "style": "hip-hop", "bpm": 90, "swing": 0.58, "bars": 1, "division": 16,
@@ -327,7 +327,7 @@ lib.save(AKDrumPattern.from_loop(my_loop, "My beat")) # res://audio/patterns/my_
 
 **Changing a loop's kit** goes by the same names: `AKDrumPattern.place(AKDrumPattern.loop_named_notes(loop), new_kit)` gives the loop's notes on the new kit's rows. The Loops page does this whenever a drum loop's kit changes, and keeps the beat as it was by name while you try kit after kit, so a clap that one machine lacked is back on the next that has one. Once you edit the notes, the swap goes by what's on the grid.
 
-**The shipped patterns.** 79 grooves by style (rock, pop, funk, disco, hip-hop, trap, house, garage, techno, electro, drum & bass, dubstep, reggae, latin, shuffle, metal, experimental), 42 breaks (funk, soul, hip-hop, trip-hop, jungle, big beat and club breaks, one and two bars), 40 fills (one beat, two beats and a bar; snare, toms, rolls, triplets, 32nds; tagged by length and feel) and 29 variations (half-time, double-time, intros, build-ups, breakdowns, endings). They are written for this kit, not transcribed from records. A test fails if one doesn't fill its bars, names a piece the kits don't use or shares a name. `addons/audio_kit/tools/patterns_listen.gd` renders any of them on any kit to `out/patterns/`:
+**The shipped patterns.** 259 grooves in 33 styles (rock, punk, metal, pop, soul, r&b, gospel, funk, disco, country, blues, jazz; hip-hop, trap, house, garage, techno, trance, hardcore, industrial, electro, synthwave, drum & bass, dubstep, downtempo, experimental; reggae, bossa nova, brazilian, afro-cuban, latin, afro, world), 64 breaks (funk, soul, hip-hop, trip-hop, jungle, big beat and club breaks, one and two bars), 62 fills (one beat, two beats, a bar and two bars; snare, toms, rolls, triplets, 32nds; tagged by length and feel) and 42 variations (half-time, double-time, intros, build-ups, breakdowns, endings). They are written for this kit, not transcribed from records. A test fails if one doesn't fill its bars, names a piece the kits don't use or shares a name. `addons/audio_kit/tools/patterns_listen.gd` renders any of them on any kit to `out/patterns/`:
 
 ```bash
 godot --headless --path . -s res://addons/audio_kit/tools/patterns_listen.gd -- --style breaks --kits punch,boom
