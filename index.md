@@ -20,6 +20,7 @@ Sound Lab is on `main`. Each module below walks through making one simple thing.
 | [10. The synth's toolbox](#10-the-synths-toolbox-an-evolving-pad) | An evolving pad, with LFOs, a modulation matrix, macros and effects | Synth |
 | [11. The libraries](#11-the-libraries-find-a-patch-and-a-drum-kit) | A patch and a drum kit found in the libraries | Synth, Loops |
 | [12. Your own samples](#12-your-own-samples-wav-files-into-instruments-and-kits) | An instrument and a drum kit from your own WAV files | Loops |
+| [13. Drum patterns](#13-drum-patterns-one-beat-many-drum-machines) | A beat from the pattern library, tried on several drum machines | Loops |
 
 1. Get the latest: `git pull` on `main` in your `godot-audio-kit` folder.
 2. Build the native core, so instruments, loops, songs and voices play live: `cd native` then `scons` (about a minute the first time). The SFX page works without it; the Synth, Loops, Sequencer and Pseudo-Speech pages fall back to slower baked playback, the Flavor page can still build and save sounds but not play them, and matching a recording (tutorial 9) needs it.
@@ -257,7 +258,7 @@ Live looping needs the native core. Without it, **Play** renders the loop and pl
 
 ![The Loops page with a new drum loop, its parts numbered](images/loops_glance.png)
 
-1. **Loops** lists your saved loops; the **Sounds** tab beside it lists the kit-made sounds and your own WAV, AIFF and OGG files (tutorial 12), and the **Drums** tab browses the drum library (tutorial 11).
+1. **Loops** lists your saved loops; the **Sounds** tab beside it lists the kit-made sounds and your own WAV, AIFF and OGG files (tutorial 12), the **Drums** tab browses the drum library (tutorial 11), and the **Patterns** tab has ready-made drum beats (tutorial 13).
 2. The toolbar: name, **New**, the loop's type, its instrument, **Open** (the patch, on the Synth page), **Bars**, the grid size (1/16 = sixteen cells a bar), **Swing**, **Play**, tempo, category and **Save**.
 3. Tools: move the view an octave, transpose, copy, double or halve the loop, shape velocities, undo and redo, and **Context** (play other loops along).
 4. **Guides**: tint the rows of a scale or a chord, to help you stay in key.
@@ -1617,6 +1618,96 @@ $Player.stream = AKRecipeStream.of(r)
 - **Many sample packs at once.** For a big collection of drum samples, the drum library tools convert, tag, measure and sort them into kits, and the **Drums** tab browses the result (tutorial 11). See "Adding your own collection" in `docs/drums.md`.
 - **Size.** The `.sample.tres` holds the audio as text, several times larger than the WAV. For long sounds (loops over a few seconds), trim them before importing, or bake the finished music to a WAV.
 - Short, dry recordings make the most flexible instruments: add the room with the kit's reverb rather than baking it in.
+
+## 13. Drum patterns: one beat, many drum machines
+
+The Loops page has a library of 773 ready-made drum patterns: grooves in 37 styles (rock, funk, jazz, bossa nova, house, trip hop, synthwave and more), breaks, fills, and variations such as intros and build-ups. A pattern is a starting point: it opens as an ordinary drum loop that you can edit, and it plays on any kit. In this tutorial you find a funk beat, hear it on several drum machines, change it, open one in 7/8, and save a pattern of your own, in about ten minutes.
+
+Steps 3 and 4 use the drum library from tutorial 11. Without it, the patterns still play on the five kits in the instrument menu.
+
+### The tab at a glance
+
+![The Patterns tab with a funk pattern open, its parts numbered](images/patterns_glance.png)
+
+1. **Patterns** is the fourth tab of the browser on the left, after **Loops**, **Sounds** and **Drums**. If the tabs don't all fit, the arrows beside them scroll.
+2. **Search** matches words in names, styles, tags, drum names and descriptions. The menu beside it picks whose patterns to list: **all**, **kit** (the ones that come with the Audio Kit) or **yours**.
+3. Four filters: **style**, **meter** (4/4, 3/4, 7/8 ...), **length** (1 bar, 2 bars ...) and **tag** (the feel, such as swung or half-time, and the instruments, such as ride or congas). Each choice shows how many patterns it leaves.
+4. The sort menu (by style, name, tempo, meter or length), a **♥** box that lists only your favourites, and **Clear**, which resets the search and every filter.
+5. The patterns, each with its tempo.
+6. The selected pattern: style, length, grid and tempo, the drums it uses, its tags, and a line about how it's played.
+7. **♡ Favourite** marks the pattern. **Tempo** decides whether opening a pattern also sets the tempo. **Save loop as pattern** keeps your own beat as a pattern (Step 6).
+8. **◀ ▶ Rnd** put the previous, the next or a random kit from the drum library on the beat (Step 3).
+9. Messages: which pattern is open, and on which kit.
+
+### Step 1: find a beat
+
+1. On the **Loops** page, click the **Patterns** tab (1).
+2. Open the first filter (3) and pick **funk**. The list shows the 13 funk patterns, and the other three filters now count only those.
+3. Click **Boogaloo**. Its details appear under the list (6), and it opens in the grid as a new, unsaved one-bar beat on the **punch** kit, at its own tempo of 116 bpm.
+4. Press **Play**. Click other patterns while it plays to compare them. A double-click opens a pattern and starts it playing in one go.
+
+To keep your own tempo while you browse, untick **Tempo** (7). To find a pattern by what's in it, type in **Search** (2): `cowbell`, `ghost notes` and `half-time` all work.
+
+Boogaloo is written for kick, snare and cowbell, and the punch kit has no cowbell, so that part plays on the rim. Patterns name their drums, not rows, so each part goes to the drum of that name in whatever kit is playing, or to the nearest one the kit has.
+
+### Step 2: make it yours
+
+The pattern is now an ordinary loop, as in tutorial 3.
+
+1. Click cells to add or remove hits. Try a **closed_hat** on cells 3, 7, 11 and 15.
+2. Drag the bars in the velocity strip to make some hits softer.
+3. Type a name, such as `boogaloo_a`, and click **Save**. It's saved to `res://audio/loops/` like any other loop, ready for the Sequencer (tutorial 4).
+
+Your edits never change the pattern in the library. Click the pattern again to get the original back as a new beat.
+
+### Step 3: try it on other drum machines
+
+![The same beat on a TR-808 kit from the drum library](images/patterns_kits.png)
+
+1. Click the **Drums** tab and type `TR808` in its search (1). The list (2) shows that machine's kits.
+2. With the beat playing, click a kit in the list. The beat moves to that kit, and you hear it on the next notes. The instrument menu (3) shows the kit in use, and the message line (5) says it comes from the drum library.
+3. Click **▶** (4) to step to the next kit in the list, **◀** for the previous one, or **Rnd** for a random one. They step through whatever the Drums tab's search and filters leave: clear the search, and **Rnd** picks from all 2,431 kits.
+4. **Ctrl+Z** goes back one kit.
+
+The beat stays the same through every change. On this 808 kit the cowbell part moves to the clave; step to a kit with a cowbell and it plays there again. Nothing is lost while you compare.
+
+When the loop is stopped, a click in the Drums tab plays the kit's own short demo beat, as in tutorial 11.
+
+### Step 4: keep the kit
+
+Library kits play straight from the library folder while you try them. Nothing is copied into your project until you choose one.
+
+1. Stop on a kit you like and click **Save**. The kit is copied into the project (its sounds to `res://audio/samples/drums/`, the kit to `res://audio/kits/`) and the loop is saved using that copy, so it plays in a game without the library.
+2. The copied kit is now in the instrument menu, for any other drum loop.
+
+### Step 5: open a beat in an odd meter
+
+![A 7/8 pattern: seven eighth notes, grouped 2+2+3](images/patterns_meter.png)
+
+1. Back on the **Patterns** tab, click **Clear**, then set the second filter (1) to **7/8**.
+2. Click **Seven-eight art rock**. The pattern opens in its own meter: the toolbar's meter boxes (2) read **7** and **/8**, and the grid (4) is 14 cells wide, seven eighth notes of two cells each.
+3. The grouping box (3) reads **2+2+3**. That's how the bar is counted, and the grid draws a stronger line where each group starts. Type `3+2+2` and press Enter to see the lines move; the notes stay where they are.
+4. Press **Play**. Tempo always counts quarter notes, so the eighth notes here go by at twice the bpm.
+
+The meter boxes work on any drum loop: set **5** and **/4** on a new beat to write in 5/4. The meter filter also has 3/4, 5/4, 5/8, 6/8, 7/4, 9/8, 10/4, 11/8 and 17/8.
+
+### Step 6: save a pattern of your own
+
+A loop is one beat in one project. A pattern is a beat you can start from again, on any kit.
+
+1. Open or write a drum loop and give it a name.
+2. On the **Patterns** tab, select a pattern in the style yours belongs to: the new pattern takes its style from the one selected.
+3. Click **Save loop as pattern**. It's saved to `res://audio/patterns/` under the loop's name.
+4. Set the menu beside **Search** to **yours** to list only your patterns. A **Delete** button appears for your own patterns; the kit's patterns can't be deleted.
+
+### Tips
+
+- Fills and breaks are patterns too. Set **style** to **fills** and use the **tag** filter for the length (1 beat, 2 beats, 1 bar), then use one as the last bar of a section in the Sequencer.
+- Sorting by **tempo** puts the slowest first, which helps when a song already has a tempo.
+- Favourites are kept in the Godot editor's data folder, not in the project, so they follow you from project to project.
+- Swung patterns set the loop's **Swing**; move the slider to straighten or exaggerate the feel.
+- The patterns describe idioms and aren't copied from records. Each one's description says how the style is usually played.
+- Every pattern file, the piece names and how to write patterns as text: `docs/loops.md`, Drum patterns.
 
 ## MIDI keyboards and MIDI files in Sound Lab
 
