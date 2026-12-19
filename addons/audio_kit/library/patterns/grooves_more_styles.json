@@ -366,7 +366,7 @@
                "snare":      ".... .... X... ....",
                "closed_hat": "x.x. x.xx x.x. x.x.",
                "tambourine": ".... x... .... x..."}},
-    {"name": "Digital riddim", "style": "reggae", "bpm": 86, "bars": 1, "division": 16, "tags": ["80s", "machine"],
+    {"name": "Digital riddim", "style": "dancehall", "bpm": 86, "bars": 1, "division": 16, "tags": ["80s", "machine"],
      "about": "The mid-80s machine sound: a stiff kick and straight sixteenths.",
      "lanes": {"kick":       "X... ..x. X... ..x.",
                "snare":      ".... X... .... X...",
