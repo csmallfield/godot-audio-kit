@@ -54,6 +54,9 @@ var _folders_list: ItemList
 var _dir_dialog: FileDialog
 var _debounce: Timer
 
+## Called with a kit entry when it's clicked: return true to take it (no audition beat plays).
+var try_kit := Callable()
+
 var _items: Array = []
 var _limit := PAGE
 var _selected := ""
@@ -129,6 +132,27 @@ func items() -> Array:
 	return _items
 
 
+## Every kit the search and filters leave, whichever of kits or sounds is shown.
+func kit_entries() -> Array:
+	if not _loaded:
+		refresh()
+	var f := current_filter()
+	f["type"] = "kit"
+	for k in ["category", "kind", "tag"]:
+		f[k] = ""
+	f["sure"] = false
+	return library.filter(f)
+
+
+## Show `e` as the selected entry, if it's listed (nothing plays).
+func select_entry(e: Dictionary) -> void:
+	for i in _items.size():
+		if _items[i].id == e.get("id", ""):
+			select_row(i, false)
+			_list.ensure_current_is_visible()
+			return
+
+
 ## Select row `i` (auditioning it when `play`).
 func select_row(i: int, play := true) -> void:
 	if i < 0 or i >= _items.size():
@@ -139,6 +163,9 @@ func select_row(i: int, play := true) -> void:
 	_list.select(i)
 	_show_detail(_items[i])
 	if play:
+		# A kit can go straight onto the loop that's playing (the tab's `try_kit`).
+		if _items[i].type == "kit" and try_kit.is_valid() and try_kit.call(_items[i]):
+			return
 		audition_entry(_items[i])
 
 

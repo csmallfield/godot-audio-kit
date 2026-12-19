@@ -35,7 +35,9 @@ The tab reads the index the first time it opens, in about three seconds.
 - **Sort**: A-Z, by machine (then folder), by stars, or shuffled.
 
 A click plays it: a sound as it is, a kit as a two-bar beat (kick, snare, hats, crash) at
-100 bpm. A double-click uses it: the kit or sound is copied into the project (below). If the
+100 bpm. While a drum loop is playing, a click on a kit puts that loop on the kit instead, so
+you hear your own beat on machine after machine; the **◀ ▶ Rnd** buttons beside the loop's
+Instrument step through the listed kits the same way (`docs/sound_lab.md`, Trying kits). A double-click uses it: the kit or sound is copied into the project (below). If the
 loop being edited takes it (a kit for a drum loop, a sound for a sample loop), it becomes the
 loop's instrument.
 
