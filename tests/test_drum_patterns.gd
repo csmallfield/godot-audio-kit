@@ -171,7 +171,7 @@ func test_the_library_is_sound() -> String:
 	lib.load_all()
 	if not lib.problems.is_empty():
 		return "problems: %s" % "; ".join(lib.problems)
-	if lib.patterns.size() < 760:
+	if lib.patterns.size() < 815:
 		return "only %d patterns" % lib.patterns.size()
 	var names := {}
 	var files := {}

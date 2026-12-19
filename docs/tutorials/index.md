@@ -1621,7 +1621,7 @@ $Player.stream = AKRecipeStream.of(r)
 
 ## 13. Drum patterns: one beat, many drum machines
 
-The Loops page has a library of 773 ready-made drum patterns: grooves in 37 styles (rock, funk, jazz, bossa nova, house, trip hop, synthwave and more), breaks, fills, and variations such as intros and build-ups. A pattern is a starting point: it opens as an ordinary drum loop that you can edit, and it plays on any kit. In this tutorial you find a funk beat, hear it on several drum machines, change it, open one in 7/8, and save a pattern of your own, in about ten minutes.
+The Loops page has a library of 827 ready-made drum patterns: grooves in 37 styles (rock, funk, jazz, bossa nova, house, trip hop, synthwave and more), breaks, fills, and variations such as intros and build-ups. A pattern is a starting point: it opens as an ordinary drum loop that you can edit, and it plays on any kit. In this tutorial you find a funk beat, hear it on several drum machines, change it, open one in 7/8, and save a pattern of your own, in about ten minutes.
 
 Steps 3 and 4 use the drum library from tutorial 11. Without it, the patterns still play on the five kits in the instrument menu.
 
