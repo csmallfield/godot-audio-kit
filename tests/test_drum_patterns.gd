@@ -171,7 +171,7 @@ func test_the_library_is_sound() -> String:
 	lib.load_all()
 	if not lib.problems.is_empty():
 		return "problems: %s" % "; ".join(lib.problems)
-	if lib.patterns.size() < 400:
+	if lib.patterns.size() < 440:
 		return "only %d patterns" % lib.patterns.size()
 	var names := {}
 	var files := {}
@@ -408,5 +408,151 @@ func test_trying_drum_library_kits_on_a_loop() -> String:
 			lab.set_instrument(AKLibrary.KITS_DIR + "electro.tres")
 			if _by_name(lab.loop) != want:
 				err = "after Save, electro should play the whole beat: %s" % [_by_name(lab.loop)]
+	_done(lab)
+	return err
+
+
+# ------------------------------------------------------------------ odd meters
+
+func test_loops_have_a_meter_and_a_grid_of_notes() -> String:
+	var l := AKLoop.new()
+	# 4/4 is as it always was.
+	if l.bar_ticks() != 384 or l.cell_ticks() != 24 or l.cell_ticks(12) != 32 or l.cell_ticks(32) != 12 or l.cell_ticks(24) != 16:
+		return "4/4: bar %d, cells %d %d %d %d" % [l.bar_ticks(), l.cell_ticks(), l.cell_ticks(12), l.cell_ticks(32), l.cell_ticks(24)]
+	if l.groups() != PackedInt32Array([1, 1, 1, 1]) or l.group_ticks() != PackedInt32Array([0, 96, 192, 288]):
+		return "4/4 groups: %s at %s" % [l.groups(), l.group_ticks()]
+	l.set_meter(7, 8)
+	l.bars = 2
+	if l.bar_ticks() != 336 or not is_equal_approx(l.bar_beats(), 3.5) or l.length_ticks() != 672 or l.meter_text() != "7/8":
+		return "7/8: bar %d ticks, %.2f beats, %d long" % [l.bar_ticks(), l.bar_beats(), l.length_ticks()]
+	# The grid's note doesn't change with the meter: a 16th is a 16th.
+	if l.cell_ticks() != 24:
+		return "a 16th in 7/8 is %d ticks" % l.cell_ticks()
+	if l.groups() != PackedInt32Array([2, 2, 3]) or l.group_ticks() != PackedInt32Array([0, 96, 192]):
+		return "7/8 groups by default: %s at %s" % [l.groups(), l.group_ticks()]
+	l.grouping = PackedInt32Array([3, 2, 2])
+	if l.group_ticks() != PackedInt32Array([0, 144, 240]):
+		return "7/8 as 3+2+2: %s" % [l.group_ticks()]
+	l.grouping = PackedInt32Array([4, 4])     # doesn't add up: the default stands
+	if l.groups() != PackedInt32Array([2, 2, 3]):
+		return "a grouping that doesn't add up should be ignored: %s" % [l.groups()]
+	for spec: Array in [[6, 8, [3, 3]], [9, 8, [3, 3, 3]], [5, 8, [2, 3]], [11, 8, [2, 2, 2, 2, 3]], [5, 4, [1, 1, 1, 1, 1]], [3, 4, [1, 1, 1]]]:
+		if AKLoop.meter_groups(spec[0], spec[1], PackedInt32Array()) != PackedInt32Array(spec[2]):
+			return "%d/%d groups: %s" % [spec[0], spec[1], AKLoop.meter_groups(spec[0], spec[1], PackedInt32Array())]
+	if AKLoop.parse_grouping("2 + 2+3") != PackedInt32Array([2, 2, 3]) or not AKLoop.parse_grouping("2+x").is_empty() or AKLoop.grouping_text(PackedInt32Array([3, 2])) != "3+2":
+		return "grouping text"
+	l.set_bar_beats(4.5)
+	if l.meter_text() != "9/8":
+		return "4.5 quarter beats is 9/8, got %s" % l.meter_text()
+	# A tempo map of 3.5 beats a bar.
+	var tm := AKTempoMap.make(120.0, 3.5)
+	if not is_equal_approx(tm.beats_per_bar_at(0.0), 3.5) or not is_equal_approx(tm.bar_to_seconds(2.0), 3.5):
+		return "a 7/8 tempo map: %.2f beats a bar, bar 2 at %.3f s" % [tm.beats_per_bar_at(0.0), tm.bar_to_seconds(2.0)]
+	if AKTempoMap.make(120.0, 3).changes.size() != 0 or AKTempoMap.make(120.0, 3).beats_per_bar != 3:
+		return "a whole meter needs no change"
+	return ""
+
+
+func test_patterns_in_odd_meters() -> String:
+	var p := AKDrumPattern.from_dict({name = "Seven", style = "odd meters", meter = "7/8", grouping = "2+2+3", bpm = 140, division = 16,
+		lanes = {kick = "X... .... X.....", snare = ".... X... ....X.", closed_hat = "x.x. x.x. x.x.x."}})
+	if not p.problems().is_empty() or p.cells() != 14 or p.bar_ticks() != 336 or p.meter_text() != "7/8":
+		return "7/8 pattern: %s, %d cells" % [p.problems(), p.cells()]
+	var loop := p.to_loop(AKLibrary.kit("punch"))
+	if loop.meter_text() != "7/8" or loop.grouping != PackedInt32Array([2, 2, 3]) or loop.length_ticks() != 336:
+		return "the loop: %s %s %d" % [loop.meter_text(), loop.grouping, loop.length_ticks()]
+	var snares := _by_name(loop).filter(func(s: String) -> bool: return s.ends_with(":snare"))
+	if snares != ["288:snare", "96:snare"]:
+		return "snares at %s" % [snares]
+	# And back: the meter, the grouping and 14 steps a lane.
+	var back := AKDrumPattern.from_loop(loop, "Seven back")
+	var d := back.to_dict()
+	if d.get("meter") != "7/8" or d.get("grouping") != "2+2+3" or String(back.lanes.get("kick", "")) != "X.......X.....":
+		return "from_loop: %s" % [d]
+	if AKDrumPattern.from_dict(d).to_loop(loop.instrument).sorted_notes() != loop.sorted_notes():
+		return "a 7/8 loop didn't survive a round trip"
+	# Two bars of 7/8 at 140 are 7 beats: 3 seconds, the second bar's kick at 1.5 s.
+	var song := AKSong.new()
+	song.tempo = AKTempoMap.make(p.bpm, p.bar_beats())
+	song.sections = [{name = "a", bars = 2, patterns = [loop.to_pattern(2.0 * p.bar_beats())]}]
+	if not is_equal_approx(song.length_s(), 3.0):
+		return "two bars of 7/8 at 140 last %.3f s" % song.length_s()
+	var data: PackedFloat32Array = (song.render().mix as AKBuffer).l
+	var hit := 0.0
+	var before := 0.0
+	for i in 480:
+		hit = maxf(hit, absf(data[72000 + i]))
+		before = maxf(before, absf(data[72000 - 1200 + i]))
+	if hit < 0.2 or hit < before * 1.5:
+		return "no kick at the start of bar 2 (%.3f against %.3f)" % [hit, before]
+	# Problems: a lane of 16 in a bar of 14, a grouping that doesn't add up, triplets that don't fit.
+	var bad := AKDrumPattern.from_dict({name = "b", meter = "7/8", grouping = "2+2+2", lanes = {kick = "X..............."}})
+	var said := " ".join(bad.problems())
+	if not said.contains("16 steps don't fill 14") or not said.contains("grouping"):
+		return "problems: %s" % said
+	if AKDrumPattern.from_dict({name = "t", meter = "7/8", division = 12, lanes = {kick = "X.."}}).problems().is_empty():
+		return "triplet 8ths don't divide a bar of 7/8"
+	# Patterns written before meters: beats_per_bar alone still reads as /4.
+	var old := AKDrumPattern.from_dict({name = "w", beats_per_bar = 3, lanes = {kick = "X... .... ...."}})
+	if old.meter_text() != "3/4" or not old.problems().is_empty():
+		return "beats_per_bar = 3 should read as 3/4: %s %s" % [old.meter_text(), old.problems()]
+	# The kit's own.
+	var lib := AKDrumPatterns.new()
+	lib.load_all()
+	var odd := lib.filter("", "odd meters")
+	var meters := {}
+	for q in odd:
+		meters[q.meter_text()] = true
+	for want in ["5/4", "7/8", "7/4", "9/8", "6/8", "5/8", "11/8", "3/4"]:
+		if not meters.has(want):
+			return "no %s pattern among the kit's" % want
+	return ""
+
+
+func test_the_loops_page_sets_the_meter() -> String:
+	var lab := _lab("meter")
+	lab.new_loop("percussive")
+	var u := UndoRedo.new()
+	lab.set_undo(u)
+	lab.set_meter(7, 8, "2+2+3")
+	var l := lab.loop
+	var err := ""
+	if l.meter_text() != "7/8" or l.grouping != PackedInt32Array([2, 2, 3]) or l.length_ticks() != 336:
+		err = "set_meter: %s %s" % [l.meter_text(), l.grouping]
+	elif int(lab._meter_n.value) != 7 or lab._meter_unit.selected != 1 or lab._grouping.text != "2+2+3":
+		err = "the toolbar should show 7 /8 2+2+3: %d %d '%s'" % [int(lab._meter_n.value), lab._meter_unit.selected, lab._grouping.text]
+	if err == "":
+		# The grid is as wide as the bar: 14 sixteenths.
+		var g := lab.grid
+		if not is_equal_approx(g.tick_to_x(336) - g.tick_to_x(0), 14.0 * (g.tick_to_x(24) - g.tick_to_x(0))):
+			err = "the grid should be 14 cells wide"
+	if err == "":
+		l.add_note(0, 24, 0, 1.0)
+		l.add_note(192, 24, 1, 1.0)
+		var song := lab.compiled_song()
+		if not is_equal_approx(song.length_s(), 3.5 * 60.0 / lab.bpm):
+			err = "a bar of 7/8 at %.0f bpm lasts %.3f s" % [lab.bpm, song.length_s()]
+	if err == "":
+		lab.set_meter(5, 4, "2+2")       # doesn't add up to 5
+		if l.meter_text() != "5/4" or not l.grouping.is_empty() or l.groups().size() != 5:
+			err = "a grouping that doesn't add up falls back: %s %s" % [l.meter_text(), l.grouping]
+	if err == "":
+		u.undo()
+		if l.meter_text() != "7/8" or l.grouping != PackedInt32Array([2, 2, 3]):
+			err = "undo should bring 7/8 back: %s" % l.meter_text()
+	if err == "":
+		# An odd-meter pattern opens with its meter, and saves and reloads as a loop.
+		lab.patterns.refresh()
+		var p := lab.patterns.library.find("Five-four rock")
+		lab.open_pattern(p)
+		if lab.loop.meter_text() != "5/4" or lab.loop.length_ticks() != 480 or int(lab._meter_n.value) != 5:
+			err = "Five-four rock should open in 5/4: %s" % lab.loop.meter_text()
+		else:
+			var path := lab.save_loop()
+			var saved := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as AKLoop
+			if saved == null or saved.meter_text() != "5/4" or saved.grouping != PackedInt32Array([3, 2]) or saved.sorted_notes() != lab.loop.sorted_notes():
+				err = "the saved 5/4 loop didn't reload as written"
+	lab.set_undo(null)
+	u.free()
 	_done(lab)
 	return err

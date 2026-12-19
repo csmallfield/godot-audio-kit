@@ -290,7 +290,7 @@ func to_song(mode := "timeline") -> AKSong:
 					var to := minf(s1, float(sp[1]))
 					if to <= from:
 						continue
-					var phase := tempo.beats_at_bar(from) - tempo.beats_at_bar(cb) + float(c.get("offset_bars", 0.0)) * l.beats_per_bar
+					var phase := tempo.beats_at_bar(from) - tempo.beats_at_bar(cb) + float(c.get("offset_bars", 0.0)) * l.bar_beats()
 					var at := tempo.beats_at_bar(from) - beat0
 					var p := l.to_pattern(beats, tn, phase, at, tempo.beats_at_bar(to) - tempo.beats_at_bar(from), tn)
 					_note_lanes(p, tn, lanes)

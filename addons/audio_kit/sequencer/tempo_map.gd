@@ -21,10 +21,14 @@ extends Resource
 @export var changes: Array[Dictionary] = []
 
 
-static func make(p_bpm: float, p_beats_per_bar := 4, p_offset_s := 0.0) -> AKTempoMap:
+## `p_beats_per_bar` counts quarter-note beats; a fraction (3.5 for 7/8) is kept as a
+## change at bar 0, since `beats_per_bar` itself is whole.
+static func make(p_bpm: float, p_beats_per_bar: float = 4.0, p_offset_s := 0.0) -> AKTempoMap:
 	var t := AKTempoMap.new()
 	t.bpm = p_bpm
-	t.beats_per_bar = p_beats_per_bar
+	t.beats_per_bar = maxi(1, ceili(p_beats_per_bar - 1e-9))
+	if not is_equal_approx(p_beats_per_bar, roundf(p_beats_per_bar)):
+		t.changes = [{bar = 0.0, beats_per_bar = p_beats_per_bar}]
 	t.offset_s = p_offset_s
 	return t
 

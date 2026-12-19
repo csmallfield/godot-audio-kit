@@ -127,6 +127,8 @@ static func _row_text(p: AKDrumPattern, with_style: bool) -> String:
 	var bits := []
 	if with_style and p.style != "":
 		bits.append(p.style)
+	if p.beats_per_bar != 4 or p.beat_unit != 4:
+		bits.append(p.meter_text())
 	if p.bpm > 0.0:
 		bits.append("%d" % roundi(p.bpm))
 	if p.source == "yours":
@@ -145,8 +147,8 @@ func _show_detail(p: AKDrumPattern) -> void:
 		return
 	var lines := ["%s  ·  %s" % [p.name, p.style if p.style != "" else "no style"]]
 	var facts := ["%d bar%s" % [p.bars, "" if p.bars == 1 else "s"], "1/%d" % p.division]
-	if p.beats_per_bar != 4:
-		facts.append("%d beats a bar" % p.beats_per_bar)
+	if p.beats_per_bar != 4 or p.beat_unit != 4:
+		facts.insert(0, p.meter_text() + (" (%s)" % AKLoop.grouping_text(p.grouping) if not p.grouping.is_empty() else ""))
 	if p.bpm > 0.0:
 		facts.append("%d bpm" % roundi(p.bpm))
 	if p.swing > 0.5:

@@ -8,7 +8,8 @@
 ##   Toolbar   name, New (synth, sample or percussive), Type, Instrument
 ##             (patches, samples or kits) and Open, the kit steppers (the
 ##             previous, next or a random kit of the drum library on this
-##             loop), Bars, Division, Swing, Play/Stop, Tempo, Save
+##             loop), Bars, Meter (beats, 4 or 8, and a grouping such as
+##             2+2+3), Division, Swing, Play/Stop, Tempo, Save
 ##   Grid      AKLoopGrid: notes with length and velocity, selection, undo
 ##   Tools     octave, transpose, duplicate, double, halve, velocity ramp
 ##             and randomise, Context (play other loops with this one)
@@ -93,6 +94,9 @@ var _kind: OptionButton
 var _instrument: OptionButton
 var _inst_paths: Array = []
 var _bars: OptionButton
+var _meter_n: SpinBox
+var _meter_unit: OptionButton
+var _grouping: LineEdit
 var _division: OptionButton
 var _swing: HSlider
 var _scale: OptionButton
@@ -346,7 +350,7 @@ func save_pattern(style := "") -> String:
 	var p := AKDrumPattern.from_loop(loop, title if title != "" else "pattern")
 	if _swap_valid():
 		# Pieces a tried kit lacked are still part of the beat.
-		p = AKDrumPattern.from_named(_swap_named, p.name, loop.bars, loop.beats_per_bar, loop.division, loop.swing)
+		p = AKDrumPattern.from_named(_swap_named, p.name, loop.bars, loop.beats_per_bar, loop.division, loop.swing, loop.beat_unit, loop.grouping)
 	p.bpm = bpm
 	p.style = style if style != "" else (patterns.selected().style if patterns.selected() else "")
 	var path := patterns.library.save(p)
@@ -463,6 +467,21 @@ func set_bars(n: int) -> void:
 	_commit(loop, {bars = maxi(1, n)}, "Bars")
 
 
+## Set the loop's meter: `beats` of `unit` (4 = quarter notes, 8 = eighths) a bar, and
+## how they group ("2+2+3", or "" for the default). Notes keep their ticks; those past
+## the new end stay in the loop but don't play.
+func set_meter(beats: int, unit := 4, grouping := "") -> void:
+	var g := AKLoop.parse_grouping(grouping)
+	var u := 8 if unit == 8 else 4
+	var sum := 0
+	for n in g:
+		sum += n
+	if not g.is_empty() and sum != beats:
+		_say("%s adds up to %d, not the bar's %d: using the default grouping" % [grouping, sum, beats])
+		g = PackedInt32Array()
+	_commit(loop, {beats_per_bar = clampi(beats, 1, 32), beat_unit = u, grouping = g}, "Meter")
+
+
 func set_division(d: int) -> void:
 	_commit(loop, {division = d}, "Division")
 
@@ -569,7 +588,7 @@ func double_loop() -> void:
 ## Half as long (at least a bar), dropping the notes past the new end.
 func halve_loop() -> void:
 	var bars := maxi(1, loop.bars / 2)
-	var end := bars * loop.beats_per_bar * AKLoop.TICKS_PER_BEAT
+	var end := bars * loop.bar_ticks()
 	var ns := grid._notes().filter(func(n: Array) -> bool: return int(n[0]) < end)
 	_commit(loop, {bars = bars, notes = ns}, "Halve")
 
@@ -757,14 +776,14 @@ func set_context(on: bool) -> void:
 ## The song Play plays: one section, the loop (and its context) repeating.
 func compiled_song() -> AKSong:
 	var s := AKSong.new()
-	s.tempo = AKTempoMap.make(bpm, loop.beats_per_bar)
+	s.tempo = AKTempoMap.make(bpm, loop.bar_beats())
 	var bars := loop.bars
 	var others: Array[AKLoop] = []
 	if context_on:
 		others = context
 	for c in others:
 		bars = maxi(bars, c.bars)
-	var beats := float(bars * loop.beats_per_bar)
+	var beats := float(bars) * loop.bar_beats()
 	var pats := [_pattern(loop, beats)]
 	for c in others:
 		pats.append(c.to_pattern(beats))
@@ -832,7 +851,7 @@ func playhead_ticks() -> float:
 		var pos := live.song_position()
 		if pos.is_empty():
 			return -1.0
-		beats = float(pos.bar) * loop.beats_per_bar + float(pos.beat)
+		beats = float(pos.bar) * loop.bar_beats() + float(pos.beat)
 	elif player.playing:
 		beats = player.get_playback_position() * bpm / 60.0
 	return fmod(beats * AKLoop.TICKS_PER_BEAT, float(loop.length_ticks()))
@@ -899,8 +918,9 @@ func record() -> bool:
 		set_midi(true)
 	stop()
 	along.instrument = loop.instrument
-	var tempo := AKTempoMap.make(bpm, loop.beats_per_bar)
-	var beat_s := 60.0 / bpm
+	var tempo := AKTempoMap.make(bpm, loop.bar_beats())
+	# The count-in clicks the meter's own beats: eighths in 7/8.
+	var beat_s := 60.0 / bpm * 4.0 / (8 if loop.beat_unit == 8 else 4)
 	var count_beats := roundi(clampf(float(count_in_bars), 0.0, 4.0) * loop.beats_per_bar)
 	play(count_beats * beat_s)
 	var bars := float(song.sections[0].bars)
@@ -1282,6 +1302,24 @@ func _build() -> void:
 		_kit_steps.append(kb)
 	_bars = _option(bar, "Bars", BARS.map(func(b: int) -> String: return "%d bar%s" % [b, "" if b == 1 else "s"]),
 		func(i: int) -> void: set_bars(BARS[i]))
+	_meter_n = SpinBox.new()
+	_meter_n.min_value = 1
+	_meter_n.max_value = 32
+	_meter_n.value = 4
+	_meter_n.tooltip_text = "Meter: beats in a bar (the 7 of 7/8)"
+	_meter_n.custom_minimum_size = AKUiScale.px(56, 0)
+	_meter_n.value_changed.connect(func(v: float) -> void:
+		if not _quiet and loop:
+			set_meter(int(v), loop.beat_unit, _grouping.text))
+	bar.add_child(_meter_n)
+	_meter_unit = _option(bar, "Meter: what a beat is, quarter notes (/4) or eighths (/8). Tempo always counts quarter notes", ["/4", "/8"],
+		func(i: int) -> void: set_meter(loop.beats_per_bar, 8 if i == 1 else 4, _grouping.text))
+	_grouping = LineEdit.new()
+	_grouping.placeholder_text = "2+2+3"
+	_grouping.tooltip_text = "How the bar's beats group (Enter): 2+2+3 for a 7/8, 3+2 for a 5/4. Only the grid's stronger lines; empty for the usual grouping"
+	_grouping.custom_minimum_size = AKUiScale.px(64, 0)
+	_grouping.text_submitted.connect(func(t: String) -> void: set_meter(loop.beats_per_bar, loop.beat_unit, t))
+	bar.add_child(_grouping)
 	_division = _option(bar, "Division", AKLoop.DIVISIONS.map(func(d: int) -> String: return "1/%d" % d),
 		func(i: int) -> void: set_division(AKLoop.DIVISIONS[i]))
 	var sw := Label.new()
@@ -1510,6 +1548,11 @@ func _sync_toolbar() -> void:
 		_bars.add_item("%d bars" % loop.bars)
 		bi = _bars.item_count - 1
 	_bars.select(bi)
+	_meter_n.set_value_no_signal(loop.beats_per_bar)
+	_meter_unit.select(1 if loop.beat_unit == 8 else 0)
+	var gt := AKLoop.grouping_text(loop.grouping)
+	if _grouping.text != gt and not _grouping.has_focus():
+		_grouping.text = gt
 	_division.select(AKLoop.DIVISIONS.find(loop.division))
 	_swing.set_value_no_signal(loop.swing)
 	_category.select(maxi(0, CATEGORIES.find(loop.category)))

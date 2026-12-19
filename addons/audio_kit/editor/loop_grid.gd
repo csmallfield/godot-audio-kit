@@ -690,16 +690,21 @@ func _draw() -> void:
 					draw_string(font, Vector2(KEY_W - 38.0, y + rh - 4), iv, HORIZONTAL_ALIGNMENT_RIGHT, 30, fs, ic)
 	# Columns: cells, beats, bars.
 	var cell := loop.cell_ticks()
-	var beat := AKLoop.TICKS_PER_BEAT
-	var bar := beat * loop.beats_per_bar
+	var bar := loop.bar_ticks()
+	# Strong lines where the meter's groups start (every beat in 4/4; 2+2+3 in a 7/8),
+	# faint ones on the meter's other beats.
+	var group_at := loop.group_ticks()
+	var beat := AKLoop.TICKS_PER_BEAT * 4 / (8 if loop.beat_unit == 8 else 4)
 	var t := 0
 	while t <= loop.length_ticks():
 		var x := tick_to_x(t)
 		var col := Color(1, 1, 1, 0.05)
 		if t % bar == 0:
 			col = Color(1, 1, 1, 0.45)
-		elif t % beat == 0:
+		elif group_at.has(t % bar):
 			col = Color(1, 1, 1, 0.18)
+		elif (t % bar) % beat == 0:
+			col = Color(1, 1, 1, 0.09)
 		draw_line(Vector2(x, HEADER_H), Vector2(x, HEADER_H + gh), col, 1.0)
 		draw_line(Vector2(x, vel_top()), Vector2(x, vel_top() + VEL_H), Color(col, col.a * 0.6), 1.0)
 		if t % bar == 0 and t < loop.length_ticks():

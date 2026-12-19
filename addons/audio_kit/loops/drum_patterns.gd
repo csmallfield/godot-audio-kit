@@ -18,7 +18,7 @@ const FACTORY_DIR := "res://addons/audio_kit/library/patterns/"
 const PROJECT_SUBDIR := "patterns/"
 const VERSION := 1
 ## Keys a file can set for all its patterns.
-const SHARED := ["style", "bpm", "swing", "division", "bars", "beats_per_bar"]
+const SHARED := ["style", "bpm", "swing", "division", "bars", "beats_per_bar", "meter", "grouping"]
 
 ## The project folder holding patterns/ (yours).
 var project_dir := "res://audio/"

@@ -258,7 +258,7 @@ func take(take_name := "take") -> Dictionary:
 	var l := AKLoop.new()
 	l.kind = kind
 	l.instrument = instrument
-	l.beats_per_bar = roundi(tempo.beats_per_bar_at(start_bar))
+	l.set_bar_beats(tempo.beats_per_bar_at(start_bar))
 	l.bars = maxi(1, roundi(end_bar - start_bar))
 	l.category = "take"
 	l.resource_name = take_name

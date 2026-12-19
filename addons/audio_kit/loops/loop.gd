@@ -5,14 +5,15 @@
 ##
 ##   kind = "synth"            # synth (an AKPatch) | sample (an AKSample) | percussive (an AKKit)
 ##   bars = 2
-##   beats_per_bar = 4
-##   division = 16             # 16 | 32 | 12 | 24 cells a bar: the grid shown and the snap, nothing else
+##   beats_per_bar = 4         # the meter: beats_per_bar / beat_unit (4/4, 3/4, 5/4; 6/8, 7/8 with beat_unit = 8)
+##   division = 16             # the grid's note: 16ths, 32nds, 12 (triplet 8ths) or 24 (triplet 16ths); a view and a snap, nothing else
 ##   instrument = <AKPatch>
 ##   notes = [[0, 24, 45, 0.9], [48, 24, 57, 0.7]]   # [start tick, length ticks, row, velocity 0..1]
 ##
 ## Time is in ticks, 96 to a beat, so every division lands on whole ticks
 ## (a 16th is 24, a 32nd 12, a triplet 8th 32, a triplet 16th 16). Changing
 ## `division` never moves or drops a note; notes off the grid still play.
+## A beat (and `bpm`) is always a quarter note: a bar of 7/8 is 3.5 beats.
 ## A row is a MIDI note for synth and sample loops and a piece index
 ## (`instrument.pieces[row]`) for percussive ones.
 ##
@@ -28,8 +29,16 @@ const KINDS := ["synth", "sample", "percussive"]
 
 @export_enum("synth", "sample", "percussive") var kind := "synth"
 @export_range(1, 64, 1, "or_greater") var bars := 1
-@export_range(1, 16, 1) var beats_per_bar := 4
-## Cells a bar on the grid (16, 32, 12 or 24): a view and a snap only.
+## The meter's upper number: beats of `beat_unit` in a bar (7 in 7/8).
+@export_range(1, 32, 1) var beats_per_bar := 4
+## The meter's lower number: 4 (quarter-note beats: 3/4, 5/4) or 8 (eighths: 6/8, 7/8, 9/8).
+@export_enum("4:4", "8:8") var beat_unit := 4
+## How the bar's beats group, e.g. [2, 2, 3] for a 7/8 counted 2+2+3: where the grid
+## draws its stronger lines. Empty: every beat in /4; in /8 threes when they fit,
+## else twos with a three last. Never moves a note.
+@export var grouping := PackedInt32Array()
+## The grid's note value, as cells in a 4/4 bar: 16 (16ths), 32 (32nds), 12 (triplet
+## 8ths) or 24 (triplet 16ths), in any meter. A view and a snap only.
 @export var division := 16
 ## An AKPatch (synth), an AKSample (sample) or an AKKit (percussive).
 @export var instrument: Resource
@@ -52,17 +61,103 @@ var _sample_for: AKSample
 
 ## Ticks in one pass of the loop.
 func length_ticks() -> int:
-	return bars * beats_per_bar * TICKS_PER_BEAT
+	return bars * bar_ticks()
 
 
 func length_beats() -> float:
-	return float(bars * beats_per_bar)
+	return float(length_ticks()) / TICKS_PER_BEAT
 
 
-## Ticks in one grid cell at `div` (default: the loop's division).
+## Ticks in one bar: beats_per_bar beats of beat_unit (7/8 is 336).
+func bar_ticks() -> int:
+	return maxi(1, beats_per_bar) * TICKS_PER_BEAT * 4 / (8 if beat_unit == 8 else 4)
+
+
+## Quarter-note beats in a bar, as tempo maps count them (3.5 for 7/8).
+func bar_beats() -> float:
+	return float(bar_ticks()) / TICKS_PER_BEAT
+
+
+## "7/8".
+func meter_text() -> String:
+	return "%d/%d" % [beats_per_bar, 8 if beat_unit == 8 else 4]
+
+
+## Set the meter: `beats` of `unit` (4 or 8) a bar, grouped as `groups` ([] = the default).
+func set_meter(beats: int, unit := 4, groups := PackedInt32Array()) -> void:
+	beats_per_bar = maxi(1, beats)
+	beat_unit = 8 if unit == 8 else 4
+	grouping = groups
+	emit_changed()
+
+
+## The meter from quarter-note beats a bar (3.5 becomes 7/8), keeping the grouping's default.
+func set_bar_beats(quarter_beats: float) -> void:
+	if is_equal_approx(quarter_beats, roundf(quarter_beats)):
+		set_meter(roundi(quarter_beats), 4)
+	else:
+		set_meter(roundi(quarter_beats * 2.0), 8)
+
+
+## The bar's groups in beats of beat_unit: `grouping` when it adds up to the bar, else
+## every beat (/4), or threes when they fit and twos with a three last when not (/8).
+func groups() -> PackedInt32Array:
+	return meter_groups(beats_per_bar, beat_unit, grouping)
+
+
+static func meter_groups(beats: int, unit: int, given: PackedInt32Array) -> PackedInt32Array:
+	var sum := 0
+	for g in given:
+		sum += g
+	if not given.is_empty() and sum == beats and not Array(given).has(0):
+		return given
+	var out := PackedInt32Array()
+	if unit != 8 or beats < 2:
+		for i in beats:
+			out.append(1)
+	elif beats % 3 == 0:
+		for i in beats / 3:
+			out.append(3)
+	else:
+		var left := beats
+		while left > 4 or left == 2 or left == 4:
+			out.append(2)
+			left -= 2
+		if left > 0:
+			out.append(left)
+	return out
+
+
+## Ticks into the bar where each group starts ([0, 96, 192] for 7/8 as 2+2+3).
+func group_ticks() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var per := TICKS_PER_BEAT * 4 / (8 if beat_unit == 8 else 4)
+	var t := 0
+	for g in groups():
+		out.append(t)
+		t += g * per
+	return out
+
+
+## "2+2+3" for a grouping, and back ("" and anything unreadable give none).
+static func grouping_text(g: PackedInt32Array) -> String:
+	return "+".join(Array(g).map(func(n: int) -> String: return str(n)))
+
+
+static func parse_grouping(text: String) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for part in text.replace(",", "+").replace(" ", "+").split("+", false):
+		if not part.is_valid_int() or part.to_int() < 1:
+			return PackedInt32Array()
+		out.append(part.to_int())
+	return out
+
+
+## Ticks in one grid cell at `div` (default: the loop's division): the same note
+## value in any meter (a 16th is 24 ticks in 4/4 and in 7/8).
 func cell_ticks(div := 0) -> int:
 	var d := div if div > 0 else division
-	return maxi(1, beats_per_bar * TICKS_PER_BEAT / d)
+	return maxi(1, 4 * TICKS_PER_BEAT / d)
 
 
 ## `tick` snapped to the nearest cell of the grid (at `div`, or the loop's).
@@ -257,6 +352,8 @@ func describe() -> Dictionary:
 		instrument = AK._hashable(instrument)}
 	if not controls.is_empty():
 		d["controls"] = controls.duplicate(true)
+	if beat_unit == 8:
+		d["beat_unit"] = 8
 	return d
 
 # ------------------------------------------------------------------ from patterns and .mid files

@@ -22,8 +22,10 @@ var buf: AKBuffer = song.render().mix               # or AKLive.song_play(song)
 | Property | What it is |
 | --- | --- |
 | `kind` | `synth` (the instrument is an `AKPatch`), `sample` (an `AKSample`) or `percussive` (an `AKKit`) |
-| `bars`, `beats_per_bar` | Length: 1 bar or more; 4 beats a bar by default |
-| `division` | Cells a bar on the grid: 16, 32, 12 or 24. Only the view and the snap: it never moves or drops a note |
+| `bars` | Length: 1 bar or more |
+| `beats_per_bar`, `beat_unit` | The meter: 4/4 by default; `beats_per_bar = 7, beat_unit = 8` is 7/8. `beat_unit` is 4 (quarter-note beats) or 8 (eighths) |
+| `grouping` | How the bar's beats group, `[2, 2, 3]` for a 7/8 counted 2+2+3: where the grid draws its stronger lines. Empty = every beat in /4; in /8 threes when they fit (6/8, 9/8), else twos with a three last. Never moves a note |
+| `division` | The grid's note value, as cells in a 4/4 bar: 16 (16ths), 32 (32nds), 12 (triplet 8ths) or 24 (triplet 16ths), in any meter. Only the view and the snap: it never moves or drops a note |
 | `instrument` | The patch, sample or kit |
 | `notes` | `[start tick, length ticks, row, velocity 0..1]`, in any order |
 | `swing` | 0.5 straight; higher delays notes that start on an off-beat 16th (0.66 is a triplet shuffle) |
@@ -33,12 +35,14 @@ var buf: AKBuffer = song.render().mix               # or AKLive.song_play(song)
 
 **Ticks.** Notes are stored in ticks, 96 to a beat, so every division lands on whole ticks:
 
-| Division (4/4) | One cell |
+| Division | One cell |
 | --- | --- |
-| 16 a bar (16ths) | 24 ticks |
-| 32 a bar (32nds) | 12 ticks |
-| 12 a bar (triplet 8ths) | 32 ticks |
-| 24 a bar (triplet 16ths) | 16 ticks |
+| 16 (16ths) | 24 ticks |
+| 32 (32nds) | 12 ticks |
+| 12 (triplet 8ths) | 32 ticks |
+| 24 (triplet 16ths) | 16 ticks |
+
+**Meters.** A beat, and `bpm`, is always a quarter note. A bar is `bar_ticks()` long (`beats_per_bar × 96 × 4 / beat_unit`): 384 in 4/4, 480 in 5/4, 336 in 7/8, 288 in 6/8 and in 3/4. `bar_beats()` gives it in quarter-note beats (3.5 for 7/8), which is what tempo maps count: `AKTempoMap.make(140.0, loop.bar_beats())`. So a bar of 7/8 in 16ths is 14 cells and a bar of 5/4 is 20. `set_meter(7, 8, [2, 2, 3])` sets it; `groups()` and `group_ticks()` give the grouping in use and where each group starts; `meter_text()` is "7/8". Triplet divisions fit meters whose bar is a whole number of triplets (5/4 yes, 7/8 no). Before meters, `division` counted cells a bar: loops in 4/4 are unchanged; a loop saved in 3/4 keeps every note but shows a different grid until you pick its division again.
 
 A note can sit off the current grid (written at 32nds, viewed at 16ths, or typed at tick 101): it still plays where it is. `cell_ticks()`, `snap(tick)` and `on_grid(note)` work at the loop's division or one you pass. Notes that start outside the loop (before 0, or at or past its length) are kept but don't play.
 
@@ -293,7 +297,7 @@ pieces = [
 
 ## Drum patterns
 
-A drum pattern is a beat written by piece name instead of kit row, so it plays on any kit. The kit ships 427 of them in `addons/audio_kit/library/patterns/` (text, original, Apache-2.0); yours are saved to `res://audio/patterns/`. The Loops page's **Patterns** tab browses them (`docs/sound_lab.md`).
+A drum pattern is a beat written by piece name instead of kit row, so it plays on any kit. The kit ships 453 of them in `addons/audio_kit/library/patterns/` (text, original, Apache-2.0); yours are saved to `res://audio/patterns/`. The Loops page's **Patterns** tab browses them (`docs/sound_lab.md`).
 
 ```json
 {"name": "Boom bap", "style": "hip-hop", "bpm": 90, "swing": 0.58, "bars": 1, "division": 16,
@@ -307,11 +311,12 @@ A drum pattern is a beat written by piece name instead of kit row, so it plays o
 | --- | --- |
 | `name`, `style`, `tags`, `about` | For the browser: `style` is its menu, the rest is searched |
 | `bpm`, `swing` | A tempo it sits well at; swing as on `AKLoop` |
-| `bars`, `beats_per_bar`, `division` | Length and grid, as on `AKLoop` (`division` 16, 32, 12 or 24 cells a bar) |
-| `lanes` | Piece name → step string, `division` cells a bar: `X` 1.0, `x` 0.75, `o` 0.5, `1`–`9` ninths (a ghost note is `2`), `.` a rest; spaces and `\|` only group. A string shorter than the pattern repeats to fill it |
+| `bars`, `division` | Length and the grid's note value, as on `AKLoop` (`division` 16, 32, 12 or 24) |
+| `meter`, `grouping` | `"7/8"` and `"2+2+3"`: the bar, as `AKLoop`'s `beats_per_bar` / `beat_unit` and `grouping`. 4/4 when absent |
+| `lanes` | Piece name → step string, one character a grid cell (16 a bar of 4/4 in 16ths, 14 a bar of 7/8, 20 a bar of 5/4): `X` 1.0, `x` 0.75, `o` 0.5, `1`–`9` ninths (a ghost note is `2`), `.` a rest; spaces and `\|` only group. A string shorter than the pattern repeats to fill it |
 | `hits` | What the grid can't say: `[tick, piece, velocity]` or `[tick, piece, velocity, length]`, 96 ticks a beat (a flam's grace note, an odd velocity) |
 
-A file holds one pattern, or `{"patterns": [...]}` with many; keys beside `patterns` (`style`, `bpm`, `swing`, `division`, `bars`, `beats_per_bar`, `tags`) are what its patterns start from.
+A file holds one pattern, or `{"patterns": [...]}` with many; keys beside `patterns` (`style`, `bpm`, `swing`, `division`, `bars`, `meter`, `grouping`, `tags`) are what its patterns start from.
 
 ```gdscript
 var lib := AKDrumPatterns.new()
@@ -327,7 +332,7 @@ lib.save(AKDrumPattern.from_loop(my_loop, "My beat")) # res://audio/patterns/my_
 
 **Changing a loop's kit** goes by the same names: `AKDrumPattern.place(AKDrumPattern.loop_named_notes(loop), new_kit)` gives the loop's notes on the new kit's rows. The Loops page does this whenever a drum loop's kit changes, and keeps the beat as it was by name while you try kit after kit, so a clap that one machine lacked is back on the next that has one. Once you edit the notes, the swap goes by what's on the grid.
 
-**The shipped patterns.** 259 grooves in 33 styles (rock, punk, metal, pop, soul, r&b, gospel, funk, disco, country, blues, jazz; hip-hop, trap, house, garage, techno, trance, hardcore, industrial, electro, synthwave, drum & bass, dubstep, downtempo, experimental; reggae, bossa nova, brazilian, afro-cuban, latin, afro, world), 64 breaks (funk, soul, hip-hop, trip-hop, jungle, big beat and club breaks, one and two bars), 62 fills (one beat, two beats, a bar and two bars; snare, toms, rolls, triplets, 32nds; tagged by length and feel) and 42 variations (half-time, double-time, intros, build-ups, breakdowns, endings). They are written for this kit, not transcribed from records. A test fails if one doesn't fill its bars, names a piece the kits don't use or shares a name. `addons/audio_kit/tools/patterns_listen.gd` renders any of them on any kit to `out/patterns/`:
+**The shipped patterns.** 285 grooves in 34 styles (rock, punk, metal, pop, soul, r&b, gospel, funk, disco, country, blues, jazz; hip-hop, trap, house, garage, techno, trance, hardcore, industrial, electro, synthwave, drum & bass, dubstep, downtempo, experimental; reggae, bossa nova, brazilian, afro-cuban, latin, afro, world; odd meters: 5/4, 7/8, 7/4, 9/8, 6/8, 5/8, 11/8 and 3/4), 64 breaks (funk, soul, hip-hop, trip-hop, jungle, big beat and club breaks, one and two bars), 62 fills (one beat, two beats, a bar and two bars; snare, toms, rolls, triplets, 32nds; tagged by length and feel) and 42 variations (half-time, double-time, intros, build-ups, breakdowns, endings). They are written for this kit, not transcribed from records. A test fails if one doesn't fill its bars, names a piece the kits don't use or shares a name. `addons/audio_kit/tools/patterns_listen.gd` renders any of them on any kit to `out/patterns/`:
 
 ```bash
 godot --headless --path . -s res://addons/audio_kit/tools/patterns_listen.gd -- --style breaks --kits punch,boom
@@ -380,7 +385,8 @@ keys.notes = [[0, 192, 57, 0.6], [0, 192, 60, 0.6], [0, 192, 64, 0.6]]   # an A 
 
 - Stereo is two channels at most: files with more are folded to mono when read. Recipe sources are mono.
 - Notes don't carry across notes: each note is its own cached render (as for songs since phase 3), so a synth loop's glide or legato between notes doesn't carry. Nor does the loop's tempo reach the patch: its arpeggiator plays each note alone, and its tempo-synced LFOs and delay follow the patch's own `tempo_bpm`.
-- Drum patterns use the divisions loops have (16, 32, 12 or 24 cells a bar), so meters like 5/4 and 7/8 need `hits`. A kit whose pieces are unnamed or numbered (`other_3`) plays only the pieces a pattern can find by name.
+- Meters are /4 and /8 (no /16, so a 7/16 is written as a fast 7/8), and one meter a loop: a bar of 7 followed by a bar of 8 is a two-bar loop in 15/8. An arrangement has its own meter (whole beats in the Sequencer): a loop in another meter plays every note in time but drifts against the arrangement's bar lines, and clips are still cut by the arrangement's bars. Swing moves off-beat 16ths in any meter; in /8 meters that is rarely what you want. Recording's metronome clicks quarter notes after the count-in.
+- A kit whose pieces are unnamed or numbered (`other_3`) plays only the pieces a pattern can find by name.
 - Choke groups act within a loop and a section (an arrangement clip's stretch of a section), not across loops or section boundaries.
 - Velocity changes the level and, with layers, the take; there's no velocity low-pass.
 - The OGG path relies on Godot's Vorbis playback; it is pinned by a test against a reference decode, so a Godot change that moved it would show.

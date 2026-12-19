@@ -39,9 +39,9 @@ func _init() -> void:
 				continue
 			var loop := p.to_loop(kit)
 			var song := AKSong.new()
-			song.tempo = AKTempoMap.make(p.bpm if p.bpm > 0.0 else 120.0, p.beats_per_bar)
+			song.tempo = AKTempoMap.make(p.bpm if p.bpm > 0.0 else 120.0, p.bar_beats())
 			var total := maxi(bars, p.bars)
-			song.sections = [{name = "a", bars = total, patterns = [loop.to_pattern(float(total * p.beats_per_bar))]}]
+			song.sections = [{name = "a", bars = total, patterns = [loop.to_pattern(float(total) * p.bar_beats())]}]
 			song.master_fx = [{type = &"dcblock"}, {type = &"limit", ceiling_db = -1.0}]
 			var buf: AKBuffer = song.render().mix
 			var file := "%s/%s__%s.wav" % [out, p.file_name(), String(kit.resource_name).validate_filename().replace(" ", "_")]

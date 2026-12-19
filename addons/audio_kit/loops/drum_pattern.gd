@@ -7,7 +7,14 @@
 ##              "snare":      "....X.......X...",
 ##              "closed_hat": "x.x.x.x.x.x.x.x."}}
 ##
-## `lanes` maps a piece name to a step string, `division` cells a bar (16, 32, 12 or 24):
+## `lanes` maps a piece name to a step string, one character a grid cell. `division` is the
+## cell's note value (16 = 16ths, 32 = 32nds, 12 = triplet 8ths, 24 = triplet 16ths), so a
+## bar of 4/4 in 16ths has 16 cells, a bar of 7/8 has 14 and a bar of 5/4 has 20. `meter`
+## ("3/4", "5/4", "7/8": 4/4 when absent) and `grouping` ("2+2+3") set the bar:
+##
+##   {"name": "Seven-eight rock", "meter": "7/8", "grouping": "2+2+3", "division": 16,
+##    "lanes": {"kick": "X... .... X.....", "snare": ".... X... ....X."}}
+##
 ## `X` accent (1.0), `x` normal (0.75), `o` soft (0.5), `1`-`9` a velocity in ninths (a ghost
 ## note is `2` or `3`), `.` a rest; spaces and `|` group. A string shorter than the pattern
 ## repeats to fill it. `hits` holds anything off the grid or between those velocities:
@@ -71,7 +78,10 @@ var tags := PackedStringArray()
 var bpm := 0.0
 var swing := 0.5
 var bars := 1
+## The meter: beats_per_bar beats of beat_unit (4 or 8), grouped as `grouping`.
 var beats_per_bar := 4
+var beat_unit := 4
+var grouping := PackedInt32Array()
 var division := 16
 ## Piece name -> step string.
 var lanes := {}
@@ -93,6 +103,12 @@ static func from_dict(d: Dictionary) -> AKDrumPattern:
 	p.swing = clampf(float(d.get("swing", 0.5)), 0.5, 0.8)
 	p.bars = maxi(1, int(d.get("bars", 1)))
 	p.beats_per_bar = maxi(1, int(d.get("beats_per_bar", 4)))
+	var meter := String(d.get("meter", "")).split("/")
+	if meter.size() == 2 and meter[0].strip_edges().is_valid_int():
+		p.beats_per_bar = maxi(1, meter[0].strip_edges().to_int())
+		p.beat_unit = 8 if meter[1].strip_edges() == "8" else 4
+	var g: Variant = d.get("grouping", "")
+	p.grouping = PackedInt32Array(g) if g is Array else AKLoop.parse_grouping(String(g))
 	p.division = int(d.get("division", 16))
 	var l: Variant = d.get("lanes", {})
 	if l is Dictionary:
@@ -114,8 +130,10 @@ func to_dict() -> Dictionary:
 	if swing != 0.5:
 		d["swing"] = swing
 	d["bars"] = bars
-	if beats_per_bar != 4:
-		d["beats_per_bar"] = beats_per_bar
+	if beats_per_bar != 4 or beat_unit != 4:
+		d["meter"] = meter_text()
+	if not grouping.is_empty():
+		d["grouping"] = AKLoop.grouping_text(grouping)
 	d["division"] = division
 	if not lanes.is_empty():
 		d["lanes"] = lanes.duplicate()
@@ -127,11 +145,29 @@ func to_dict() -> Dictionary:
 
 
 func length_ticks() -> int:
-	return bars * beats_per_bar * TPB
+	return bars * bar_ticks()
+
+
+func bar_ticks() -> int:
+	return maxi(1, beats_per_bar) * TPB * 4 / (8 if beat_unit == 8 else 4)
+
+
+## Quarter-note beats in a bar (3.5 for 7/8).
+func bar_beats() -> float:
+	return float(bar_ticks()) / TPB
+
+
+func meter_text() -> String:
+	return "%d/%d" % [beats_per_bar, 8 if beat_unit == 8 else 4]
 
 
 func cell_ticks() -> int:
-	return maxi(1, beats_per_bar * TPB / maxi(1, division))
+	return maxi(1, 4 * TPB / maxi(1, division))
+
+
+## Grid cells in the whole pattern.
+func cells() -> int:
+	return length_ticks() / cell_ticks()
 
 
 ## The pieces it plays, in ORDER (others after, by name).
@@ -156,12 +192,11 @@ func pieces() -> PackedStringArray:
 func named_notes() -> Array:
 	var out := []
 	var cell := cell_ticks()
-	var cells := bars * division
 	for piece: String in lanes:
 		var steps := AKNotes.parse_steps(String(lanes[piece]))
 		if steps.is_empty():
 			continue
-		for i in cells:
+		for i in cells():
 			var s: Dictionary = steps[i % steps.size()]
 			if float(s.vel) > 0.0:
 				out.append([i * cell, cell, piece, float(s.vel)])
@@ -180,9 +215,11 @@ func problems() -> PackedStringArray:
 		out.append("no name")
 	if not division in AKLoop.DIVISIONS:
 		out.append("division %d isn't one of %s" % [division, AKLoop.DIVISIONS])
-	elif (beats_per_bar * TPB) % division != 0:
-		out.append("division %d doesn't divide a bar of %d beats" % [division, beats_per_bar])
-	var cells := bars * division
+	elif bar_ticks() % cell_ticks() != 0:
+		out.append("division %d doesn't divide a bar of %s" % [division, meter_text()])
+	if not grouping.is_empty() and AKLoop.meter_groups(beats_per_bar, beat_unit, grouping) != grouping:
+		out.append("grouping %s doesn't add up to %d" % [AKLoop.grouping_text(grouping), beats_per_bar])
+	var total := maxi(1, cells())
 	for piece: String in lanes:
 		var n := 0
 		for ch in String(lanes[piece]):
@@ -191,8 +228,8 @@ func problems() -> PackedStringArray:
 			n += 1
 			if not (ch in ["X", "x", "o", "."] or (ch.is_valid_int() and ch != "0")):
 				out.append("%s: '%s' isn't a step" % [piece, ch])
-		if n == 0 or cells % n != 0:
-			out.append("%s: %d steps don't fill %d" % [piece, n, cells])
+		if n == 0 or total % n != 0:
+			out.append("%s: %d steps don't fill %d" % [piece, n, total])
 	for h: Array in hits:
 		if h.size() < 3 or int(h[0]) < 0 or int(h[0]) >= length_ticks():
 			out.append("hit %s is outside the pattern" % [h])
@@ -278,6 +315,8 @@ func to_loop(kit: AKKit = null) -> AKLoop:
 	l.instrument = kit if kit else AKLibrary.kit("punch")
 	l.bars = bars
 	l.beats_per_bar = beats_per_bar
+	l.beat_unit = beat_unit
+	l.grouping = grouping
 	l.division = division
 	l.swing = swing
 	l.category = "beat"
@@ -295,19 +334,23 @@ func missing(kit: AKKit) -> PackedStringArray:
 ## loop's grid at step velocities, else as `hits` with every tick and velocity as written.
 static func from_loop(loop: AKLoop, pattern_name := "") -> AKDrumPattern:
 	return from_named(loop_named_notes(loop), pattern_name if pattern_name != "" else String(loop.resource_name),
-		loop.bars, loop.beats_per_bar, loop.division, loop.swing)
+		loop.bars, loop.beats_per_bar, loop.division, loop.swing, loop.beat_unit, loop.grouping)
 
 
 ## A pattern of named notes ([start, length, piece, velocity]), as from_loop writes them.
-static func from_named(named: Array, pattern_name: String, p_bars := 1, p_beats_per_bar := 4, p_division := 16, p_swing := 0.5) -> AKDrumPattern:
+static func from_named(named: Array, pattern_name: String, p_bars := 1, p_beats_per_bar := 4, p_division := 16, p_swing := 0.5,
+		p_beat_unit := 4, p_grouping := PackedInt32Array()) -> AKDrumPattern:
 	var p := AKDrumPattern.new()
 	p.name = pattern_name
 	p.bars = p_bars
 	p.beats_per_bar = p_beats_per_bar
+	p.beat_unit = 8 if p_beat_unit == 8 else 4
+	p.grouping = p_grouping
 	p.division = p_division
 	p.swing = p_swing
 	var cell := p.cell_ticks()
-	var cells := p.bars * p.division
+	var total := p.cells()
+	var per_bar := p.bar_ticks() / cell
 	var by := {}
 	for n: Array in named:
 		if int(n[0]) < 0 or int(n[0]) >= p.length_ticks():
@@ -317,9 +360,9 @@ static func from_named(named: Array, pattern_name: String, p_bars := 1, p_beats_
 		by[n[2]].append(n)
 	for piece: String in by:
 		var chars := []
-		chars.resize(cells)
+		chars.resize(total)
 		chars.fill(".")
-		var ok := (p.beats_per_bar * TPB) % p.division == 0
+		var ok := p.bar_ticks() % cell == 0
 		for n: Array in by[piece]:
 			var ch := _step_char(float(n[3]))
 			var i := int(n[0]) / cell
@@ -329,8 +372,8 @@ static func from_named(named: Array, pattern_name: String, p_bars := 1, p_beats_
 			chars[i] = ch
 		if ok:
 			var s := ""
-			for i in cells:
-				if i > 0 and i % p.division == 0:
+			for i in total:
+				if i > 0 and i % per_bar == 0:
 					s += "|"
 				s += String(chars[i])
 			p.lanes[piece] = s
