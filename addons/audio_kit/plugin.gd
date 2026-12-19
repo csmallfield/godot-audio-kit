@@ -5,7 +5,8 @@ extends EditorPlugin
 ## the synth page with its preset browser, patch panels and scopes, the
 ## Flavor page with its named knobs, and the
 ## Loops page with its grid, loop and sound browsers, and the Sequencer
-## with its scenes, timeline and tracks, and the Pseudo-Speech page), the
+## with its scenes, timeline and tracks, the Pseudo-Speech page, and the
+## Creature page, a prototype of creature speech), the
 ## .mid importer, and the Audio Kit dock, which
 ## plays whatever recipe, recipe stream, song, pattern, cue map or patch is in
 ## the inspector.
@@ -18,6 +19,7 @@ var _flavor: AKFlavorLab
 var _loops: AKLoopLab
 var _seq: AKSequencerLab
 var _speech: AKSpeechLab
+var _creature: AKCreatureLab
 var _midi_import: EditorImportPlugin
 
 
@@ -73,6 +75,9 @@ func _enter_tree() -> void:
 	_speech.name = "Pseudo-Speech"
 	_speech.open_patch.connect(_open_patch_in_lab)
 	_screen.add_child(_speech)
+	_creature = AKCreatureLab.new()
+	_creature.name = "Creature"
+	_screen.add_child(_creature)
 	EditorInterface.get_editor_main_screen().add_child(_screen)
 	_make_visible(false)
 	_midi_import = preload("res://addons/audio_kit/editor/midi_import.gd").new()
@@ -101,6 +106,7 @@ func _exit_tree() -> void:
 		_loops.stop()
 		_seq.stop()
 		_speech.stop()
+		_creature.stop()
 		_screen.queue_free()
 		_screen = null
 		_lab = null
@@ -109,6 +115,7 @@ func _exit_tree() -> void:
 		_loops = null
 		_seq = null
 		_speech = null
+		_creature = null
 
 
 func _has_main_screen() -> bool:
