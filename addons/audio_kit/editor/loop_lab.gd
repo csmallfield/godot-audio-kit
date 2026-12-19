@@ -1,11 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 ## The Sound Lab's Loops tab: write a loop on a grid while it plays.
 ##
-##   Left      the project's loops (res://audio/loops/) and the sound
-##             library (the kit-made sounds beside the project's own)
+##   Left      the project's loops (res://audio/loops/), the sound library
+##             (the kit-made sounds beside the project's own), the drum
+##             library (kits and sounds from sampled drum machines) and the
+##             drum patterns (beats by piece name, to start a loop from)
 ##   Toolbar   name, New (synth, sample or percussive), Type, Instrument
-##             (patches, samples or kits) and Open, Bars, Division, Swing,
-##             Play/Stop, Tempo, Save
+##             (patches, samples or kits) and Open, the kit steppers (the
+##             previous, next or a random kit of the drum library on this
+##             loop), Bars, Division, Swing, Play/Stop, Tempo, Save
 ##   Grid      AKLoopGrid: notes with length and velocity, selection, undo
 ##   Tools     octave, transpose, duplicate, double, halve, velocity ramp
 ##             and randomise, Context (play other loops with this one)
@@ -49,6 +52,10 @@ var loops: AKLoopBrowser
 var sounds: AKSoundBrowser
 ## The drum library (the Drums tab).
 var drums: AKDrumBrowser
+## The drum patterns (the Patterns tab).
+var patterns: AKPatternBrowser
+## The drum library kit on the loop, not yet copied into the project ({} = none).
+var tried_kit := {}
 var live: AKLive
 var player: AudioStreamPlayer
 var audition_player: AudioStreamPlayer
@@ -108,6 +115,13 @@ var _imp_lane: OptionButton
 var _imp_section: OptionButton
 var _imp_bars: SpinBox
 var _shown_kind := ""
+var _kit_steps: Array[Button] = []
+# The beat by piece name as it was before kits were swapped, so trying kit after kit
+# never loses a piece one of them lacked: valid while the loop's notes are as `place` left them.
+var _swap_named: Array = []
+var _swap_hash := 0
+var _swap_loop: AKLoop
+var _swap_kit: AKKit
 
 
 func _init() -> void:
@@ -162,6 +176,8 @@ func set_save_dir(dir: String) -> void:
 	loops.refresh()
 	sounds.project_dir = save_dir
 	sounds.refresh()
+	drums.project_dir = save_dir
+	patterns.set_project_dir(save_dir)
 
 
 ## The Sound Lab passes the editor's undo history here.
@@ -207,6 +223,8 @@ func save_loop() -> String:
 		base = "loop"
 	var path := save_dir + "loops/" + base + ".tres"
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	if not _keep_tried_kit():
+		return ""
 	loop.resource_name = base
 	if ResourceSaver.save(loop, path) != OK:
 		_say("Couldn't save %s" % path)
@@ -288,7 +306,157 @@ func set_instrument(v: Variant) -> void:
 	if not ok:
 		_say("Not a %s instrument: %s" % [loop.kind, v])
 		return
+	if inst is AKKit and loop.instrument is AKKit and inst != loop.instrument:
+		_swap_kit_to(inst)
+		return
 	_commit(loop, {instrument = inst}, "Instrument")
+
+
+# ------------------------------------------------------------------ drum patterns and kits
+
+## Open a drum pattern as a new, unsaved beat on the kit in use (the open drum loop's, else
+## the punch kit), at the pattern's tempo when the Patterns tab's Tempo is ticked. Pieces the
+## kit lacks play on the nearest it has, and come back on a kit that has them.
+func open_pattern(p: AKDrumPattern, kit: AKKit = null) -> AKLoop:
+	if p == null:
+		return null
+	if kit == null:
+		kit = loop.instrument as AKKit if loop and loop.kind == "percussive" else null
+	var l := p.to_loop(kit)
+	loop_path = ""
+	if patterns.use_tempo and p.bpm > 0.0:
+		bpm = clampf(p.bpm, 20.0, 400.0)
+		if _tempo:
+			_tempo.set_value_no_signal(bpm)
+	_set_loop(l)
+	_remember_swap(p.named_notes())
+	var lacks := p.missing(l.instrument)
+	_say("Pattern %s on %s%s" % [p.name, _kit_label(l.instrument),
+		": no %s on this kit" % ", ".join(lacks) if not lacks.is_empty() else " (Save keeps it as a loop)"])
+	return l
+
+
+## Keep the open drum loop as one of the project's patterns (patterns/<name>.json), with
+## the tab's tempo and, when given, a style. Returns the path ("" when nothing was saved).
+func save_pattern(style := "") -> String:
+	if loop == null or loop.kind != "percussive" or not loop.instrument is AKKit:
+		_say("A drum loop can be saved as a pattern: this one is a %s loop" % (loop.kind if loop else "?"))
+		return ""
+	var title := _name.text.strip_edges() if _name else String(loop.resource_name)
+	var p := AKDrumPattern.from_loop(loop, title if title != "" else "pattern")
+	if _swap_valid():
+		# Pieces a tried kit lacked are still part of the beat.
+		p = AKDrumPattern.from_named(_swap_named, p.name, loop.bars, loop.beats_per_bar, loop.division, loop.swing)
+	p.bpm = bpm
+	p.style = style if style != "" else (patterns.selected().style if patterns.selected() else "")
+	var path := patterns.library.save(p)
+	if path == "":
+		_say("Couldn't save the pattern")
+		return ""
+	AK.refresh_editor_files()
+	patterns.refresh()
+	patterns.select_pattern(patterns.library.find(p.name))
+	_say("Saved pattern %s" % path)
+	return path
+
+
+## Play the loop on a drum library kit, straight from the library folder (nothing is copied
+## until the loop is saved or the kit is used in the project). False when the loop isn't a
+## drum loop or the kit won't load.
+func try_kit(e: Dictionary) -> bool:
+	if loop == null or loop.kind != "percussive" or e.get("type", "") != "kit":
+		return false
+	var kit := drums.kit_of(e)
+	if kit == null or kit.piece_count() == 0:
+		_say("Couldn't load %s" % e.get("name", "?"))
+		return false
+	if kit != loop.instrument:
+		_swap_kit_to(kit)
+	tried_kit = e
+	return true
+
+
+## Step through the drum library's kits (those the Drums tab's search and filters leave) on
+## this loop: `by` +1 or -1, or 0 for a random one. Returns the entry tried ({} = none).
+func step_kit(by: int) -> Dictionary:
+	if loop == null or loop.kind != "percussive":
+		_say("The kit steppers are for drum loops")
+		return {}
+	var kits := drums.kit_entries()
+	if kits.is_empty():
+		_say("No kits to step through: add your drum library in the Drums tab (Library folders…), or loosen its search")
+		return {}
+	var at := -1
+	var cur := _library_id(loop.instrument)
+	for i in kits.size():
+		if kits[i].id == cur:
+			at = i
+	var i := randi() % kits.size() if by == 0 else posmod((at if at >= 0 else (-1 if by > 0 else 0)) + by, kits.size())
+	if by == 0 and kits.size() > 1 and i == at:
+		i = (i + 1) % kits.size()
+	var e: Dictionary = kits[i]
+	if not try_kit(e):
+		return {}
+	drums.select_entry(e)
+	return e
+
+
+## The drum library entry a kit came from ("" when it isn't from there).
+func _library_id(inst: Resource) -> String:
+	if inst and inst.has_meta(AKDrumLibrary.LIBRARY_META):
+		return String((inst.get_meta(AKDrumLibrary.LIBRARY_META) as Dictionary).get("id", ""))
+	return ""
+
+
+func _kit_label(inst: Resource) -> String:
+	return String(inst.resource_name) if inst and inst.resource_name != "" else "the kit"
+
+
+## Put the loop on another kit, each note on the piece of the same name (or the nearest the
+## kit has): one undoable step, heard on the notes not yet sounding.
+func _swap_kit_to(kit: AKKit) -> void:
+	var named := _swap_named if _swap_valid() else AKDrumPattern.loop_named_notes(loop)
+	var placed := AKDrumPattern.place(named, kit)
+	tried_kit = {}
+	_commit(loop, {instrument = kit, notes = placed.notes}, "Kit")
+	_remember_swap(named)
+	var lacks: PackedStringArray = placed.missing
+	_say("%s%s" % [_kit_label(kit), ": no %s on this kit" % ", ".join(lacks) if not lacks.is_empty() else
+		(" (from the drum library: Save copies it into the project)" if _library_id(kit) != "" and kit.resource_path == "" else "")])
+
+
+func _remember_swap(named: Array) -> void:
+	_swap_named = named
+	_swap_loop = loop
+	_swap_kit = loop.instrument as AKKit
+	_swap_hash = loop.notes.hash()
+
+
+func _swap_valid() -> bool:
+	return loop != null and _swap_loop == loop and _swap_kit == loop.instrument and _swap_hash == loop.notes.hash() and not _swap_named.is_empty()
+
+
+## A drum library kit on the loop is copied into the project before the loop is saved, so
+## the saved loop plays without the library. False when the copy failed.
+func _keep_tried_kit() -> bool:
+	var kit := loop.instrument as AKKit if loop else null
+	if kit == null or kit.resource_path != "" or _library_id(kit) == "":
+		return true
+	var e := drums.library.get_entry(_library_id(kit))
+	var path := drums.library.copy_kit(e, save_dir) if not e.is_empty() else ""
+	var copy := load(path) as AKKit if path != "" else null
+	if copy == null:
+		_say("Couldn't copy the kit %s into the project, so the loop isn't saved" % _kit_label(kit))
+		return false
+	var keep := _swap_valid()
+	loop.instrument = copy
+	if keep:
+		_swap_kit = copy
+	tried_kit = {}
+	sounds.rescan()
+	_fill_instruments()
+	_rebuild_panels()
+	return true
 
 
 func set_bars(n: int) -> void:
@@ -1059,7 +1227,24 @@ func _build() -> void:
 	drums.project_dir = save_dir
 	drums.audition.connect(_play_buffer)
 	drums.activated.connect(use_drum_entry)
+	# While a drum loop plays, a click on a kit puts the loop on it.
+	drums.try_kit = func(e: Dictionary) -> bool: return _playing and try_kit(e)
 	left.add_child(drums)
+	patterns = AKPatternBrowser.new()
+	patterns.name = "Patterns"
+	patterns.library.project_dir = save_dir
+	patterns.pattern_selected.connect(func(p: AKDrumPattern) -> void: open_pattern(p))
+	patterns.pattern_activated.connect(func(p: AKDrumPattern) -> void:
+		if loop == null or String(loop.resource_name) != p.file_name():
+			open_pattern(p)
+		play())
+	patterns.save_requested.connect(func() -> void: save_pattern())
+	patterns.delete_requested.connect(func(p: AKDrumPattern) -> void:
+		if patterns.library.remove(p):
+			AK.refresh_editor_files()
+			patterns.refresh()
+			_say("Deleted pattern %s" % p.name))
+	left.add_child(patterns)
 
 	var centre := VBoxContainer.new()
 	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1090,6 +1275,11 @@ func _build() -> void:
 			set_instrument(_inst_paths[i]))
 	bar.add_child(_instrument)
 	_button(bar, "Open", _open_instrument)
+	for spec: Array in [["◀", -1, "The previous kit of the drum library on this loop (those the Drums tab's search and filters leave)"],
+			["▶", 1, "The next kit of the drum library on this loop"], ["Rnd", 0, "A random kit of the drum library on this loop"]]:
+		var kb := _button(bar, spec[0], step_kit.bind(spec[1]))
+		kb.tooltip_text = spec[2]
+		_kit_steps.append(kb)
 	_bars = _option(bar, "Bars", BARS.map(func(b: int) -> String: return "%d bar%s" % [b, "" if b == 1 else "s"]),
 		func(i: int) -> void: set_bars(BARS[i]))
 	_division = _option(bar, "Division", AKLoop.DIVISIONS.map(func(d: int) -> String: return "1/%d" % d),
@@ -1323,6 +1513,8 @@ func _sync_toolbar() -> void:
 	_division.select(AKLoop.DIVISIONS.find(loop.division))
 	_swing.set_value_no_signal(loop.swing)
 	_category.select(maxi(0, CATEGORIES.find(loop.category)))
+	for kb in _kit_steps:
+		kb.visible = loop.kind == "percussive"
 	if _shown_inst != loop.instrument or _shown_kind != loop.kind:
 		_fill_instruments()
 	_quiet = false

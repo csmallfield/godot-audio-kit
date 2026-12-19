@@ -77,7 +77,7 @@ A patch from eighteen knobs and five switches named for what you hear (Lean ↔ 
 ## Loops
 
 ```
-[Loops|Sounds|Drums] [name] New Type Instrument Open  Bars Division Swing  Play 120bpm category Save
+[Loops|Sounds|Drums|Patterns] [name] New Type Instrument Open ◀ ▶ Rnd  Bars Division Swing  Play 120bpm category Save
 search  [all]  Oct- Oct+  -1st +1st  Duplicate Double Halve  Ramp up/down Humanize  Undo Redo  Context
                Guides: Scale Root Fold | [x] Chord Root Type [Cm9      ] C Eb G Bb D
 beat_a · perc  +----+------------------------------------------------+
@@ -91,6 +91,16 @@ bass_a · synth |kick|#     #           #     #                       |
 A loop is a few bars of notes for one instrument: a patch (**synth**), a sample played at pitch (**sample**) or a drum kit with a row per piece (**percussive**). The data and the sound library are described in `docs/loops.md`.
 
 **Toolbar.** Type a name; **New** offers synth, sample or percussive (a new loop starts with the pluck preset, the library's epiano, or the punch kit). **Type** changes the kind of the open loop. **Instrument** lists patches (the kit's presets, the bank and yours) for a synth loop, sounds (the kit-made library and the project's own files) for a sample loop, and kits for a percussive loop; **Open** takes a patch to the Synth page. **Bars** (1, 2, 4, 8), **Division** (16, 32, 12 or 24 cells a bar: only the grid and the snap, never the notes), **Swing**, **Play**/Stop, **Tempo**, a category for the browser, and **Save** (to `res://audio/loops/<name>.tres`).
+
+**Drum patterns.** The **Patterns** tab on the left lists the kit's 190 drum patterns and your own (`docs/loops.md`, Drum patterns): grooves by style, breaks, fills, and variations such as half-time, intros and build-ups. Search matches names, styles, tags and pieces (`ghost notes`, `2 bars`, `cowbell`, `1 beat`); the style menu counts what the search leaves; **all / kit / yours** picks whose. A click opens a pattern as a new, unsaved beat on the kit in use (the open drum loop's, else punch) at the pattern's tempo (untick **Tempo** to keep yours); a double-click also plays it. It's then an ordinary loop: edit it and **Save**. **Save loop as pattern** keeps the open drum loop as one of yours in `res://audio/patterns/`, under the loop's name and the tab's tempo, in the style of the pattern selected; **Delete** removes one of yours.
+
+**Trying kits.** A drum loop keeps its beat when its kit changes: every note moves to the piece of the same name, wherever that is in the new kit, and a piece the kit lacks plays on the nearest it has (a clap on the snare) or drops out, the status line saying which. Nothing is lost while you compare: a kit that has the piece plays it again. Three ways to change kit:
+
+- **Instrument** lists the shipped kits and the project's.
+- **◀ ▶ Rnd** beside it put the previous, the next or a random kit of the drum library on the loop, from the kits the **Drums** tab's search and filters leave (set Machine to "Roland TR-808" and step through its kits; clear it and **Rnd** picks from all 2,431).
+- With the loop playing, a **click on a kit in the Drums tab** puts the loop on it, heard on the next notes. (Stopped, a click plays the kit's own short beat, as before.)
+
+Library kits play straight from the library folder: nothing is copied while you try them. **Save** copies the kit in use into the project (as **Use in project** does) so the saved loop plays without the library; a double-click in the Drums tab copies it at once. Each change of kit is one undo step.
 
 **Guides.** Two tints on the piano rows help you stay in key; neither changes the notes, and neither is saved with the loop.
 

@@ -291,6 +291,49 @@ pieces = [
 
 **Choke groups, exactly.** When the loop is unrolled, each hit of a grouped piece gets the time to the next hit (strictly later) of any piece in its group in the same section, written as a fifth value on the pattern event (`[beat, length, midi, velocity, cut_beats]`). The sequencer turns it into seconds through the tempo map and renders the note with the `_cut_s` override: `AK.cut` fades the sound over 3 ms (`AK.CHOKE_FADE_S`) into the cut and stops it there. Baked and live playback render notes through the same overrides, so they cut identically. Hits at the same instant don't cut each other, and nothing cuts across a section boundary: the last open hat of a section rings into the next.
 
+## Drum patterns
+
+A drum pattern is a beat written by piece name instead of kit row, so it plays on any kit. The kit ships 190 of them in `addons/audio_kit/library/patterns/` (text, original, Apache-2.0); yours are saved to `res://audio/patterns/`. The Loops page's **Patterns** tab browses them (`docs/sound_lab.md`).
+
+```json
+{"name": "Boom bap", "style": "hip-hop", "bpm": 90, "swing": 0.58, "bars": 1, "division": 16,
+ "tags": ["swung"], "about": "Kick, snare, kick-kick, snare: the 90s head-nod.",
+ "lanes": {"kick":       "X... ...x ..X. ....",
+           "snare":      ".... X... .... X...",
+           "closed_hat": "x.x. x.x. x.x. x.x."}}
+```
+
+| Key | What it is |
+| --- | --- |
+| `name`, `style`, `tags`, `about` | For the browser: `style` is its menu, the rest is searched |
+| `bpm`, `swing` | A tempo it sits well at; swing as on `AKLoop` |
+| `bars`, `beats_per_bar`, `division` | Length and grid, as on `AKLoop` (`division` 16, 32, 12 or 24 cells a bar) |
+| `lanes` | Piece name → step string, `division` cells a bar: `X` 1.0, `x` 0.75, `o` 0.5, `1`–`9` ninths (a ghost note is `2`), `.` a rest; spaces and `\|` only group. A string shorter than the pattern repeats to fill it |
+| `hits` | What the grid can't say: `[tick, piece, velocity]` or `[tick, piece, velocity, length]`, 96 ticks a beat (a flam's grace note, an odd velocity) |
+
+A file holds one pattern, or `{"patterns": [...]}` with many; keys beside `patterns` (`style`, `bpm`, `swing`, `division`, `bars`, `beats_per_bar`, `tags`) are what its patterns start from.
+
+```gdscript
+var lib := AKDrumPatterns.new()
+lib.load_all()                                        # the kit's and res://audio/patterns/
+var p := lib.find("Boom bap")                         # or lib.filter("ghost notes", "breaks")
+var loop := p.to_loop(AKLibrary.kit("boom"))          # an ordinary percussive AKLoop
+lib.save(AKDrumPattern.from_loop(my_loop, "My beat")) # res://audio/patterns/my_beat.json
+```
+
+**Piece names** are the kits' own, which follow the General MIDI drum map: `kick`, `snare`, `clap`, `rim`, `closed_hat`, `open_hat`, `pedal_hat`, `tom_low`, `tom_mid`, `tom_high`, `crash`, `ride`, `ride_bell`, `cowbell`, `shaker`, `tambourine`, `clave`, `conga`, `conga_low`, `bongo`, `bongo_low`. The drum library's kits use the same names (`docs/drums.md`).
+
+**On a kit without a piece.** `AKDrumPattern.row_for(kit, piece)` gives the row that plays a piece: its own, else the nearest by `AKDrumPattern.FALLBACKS` (a clap on the snare, an open hat or ride on the closed hat, a cowbell on an agogo, clave or rim, congas on toms), else a numbered sibling (`snare_2`); −1 when the kit has nothing close, and those notes are left out (`pattern.missing(kit)` lists them). Where two pieces land on one row at one tick, the louder stays.
+
+**Changing a loop's kit** goes by the same names: `AKDrumPattern.place(AKDrumPattern.loop_named_notes(loop), new_kit)` gives the loop's notes on the new kit's rows. The Loops page does this whenever a drum loop's kit changes, and keeps the beat as it was by name while you try kit after kit, so a clap that one machine lacked is back on the next that has one. Once you edit the notes, the swap goes by what's on the grid.
+
+**The shipped patterns.** 79 grooves by style (rock, pop, funk, disco, hip-hop, trap, house, garage, techno, electro, drum & bass, dubstep, reggae, latin, shuffle, metal, experimental), 42 breaks (funk, soul, hip-hop, trip-hop, jungle, big beat and club breaks, one and two bars), 40 fills (one beat, two beats and a bar; snare, toms, rolls, triplets, 32nds; tagged by length and feel) and 29 variations (half-time, double-time, intros, build-ups, breakdowns, endings). They are written for this kit, not transcribed from records. A test fails if one doesn't fill its bars, names a piece the kits don't use or shares a name. `addons/audio_kit/tools/patterns_listen.gd` renders any of them on any kit to `out/patterns/`:
+
+```bash
+godot --headless --path . -s res://addons/audio_kit/tools/patterns_listen.gd -- --style breaks --kits punch,boom
+godot --headless --path . -s res://addons/audio_kit/tools/patterns_listen.gd -- --pattern salsa --root "D:/12_library/gak/processed_drums" --machine "Linn"
+```
+
 ## The kit-made library
 
 `addons/audio_kit/library/` holds 128 one-shots made from the kit's own voices, shipped as recipes (text, original, Apache-2.0; nothing binary). Each is rendered on demand and cached by its bake key, so it behaves like a sample. Every sound ends with a DC block and a peak normalise to −3 dBFS, so sounds of one kind sit at one level; kits balance them with each piece's `gain_db`.
@@ -337,6 +380,7 @@ keys.notes = [[0, 192, 57, 0.6], [0, 192, 60, 0.6], [0, 192, 64, 0.6]]   # an A 
 
 - Stereo is two channels at most: files with more are folded to mono when read. Recipe sources are mono.
 - Notes don't carry across notes: each note is its own cached render (as for songs since phase 3), so a synth loop's glide or legato between notes doesn't carry. Nor does the loop's tempo reach the patch: its arpeggiator plays each note alone, and its tempo-synced LFOs and delay follow the patch's own `tempo_bpm`.
+- Drum patterns use the divisions loops have (16, 32, 12 or 24 cells a bar), so meters like 5/4 and 7/8 need `hits`. A kit whose pieces are unnamed or numbered (`other_3`) plays only the pieces a pattern can find by name.
 - Choke groups act within a loop and a section (an arrangement clip's stretch of a section), not across loops or section boundaries.
 - Velocity changes the level and, with layers, the take; there's no velocity low-pass.
 - The OGG path relies on Godot's Vorbis playback; it is pinned by a test against a reference decode, so a Godot change that moved it would show.
