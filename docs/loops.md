@@ -324,7 +324,11 @@ lib.load_all()                                        # the kit's and res://audi
 var p := lib.find("Boom bap")                         # or lib.filter("ghost notes", "breaks")
 var loop := p.to_loop(AKLibrary.kit("boom"))          # an ordinary percussive AKLoop
 lib.save(AKDrumPattern.from_loop(my_loop, "My beat")) # res://audio/patterns/my_beat.json
+var got := lib.query({style = "jazz", meter = "3/4", sort = "tempo"})   # {items, counts}
+lib.set_favourite(p, true)                            # kept in a user file, not in the pattern
 ```
+
+`query(filter)` takes `query` (search words), `source`, `favourites`, `style`, `meter`, `length` ("2 bars"), `tag` and `sort` (`style`, `name`, `tempo`, `meter`, `length`), and returns the matching patterns with `counts`: for each of style, meter, length and tag, how many patterns each value would leave given the other filters.
 
 **Piece names** are the kits' own, which follow the General MIDI drum map: `kick`, `snare`, `clap`, `rim`, `closed_hat`, `open_hat`, `pedal_hat`, `tom_low`, `tom_mid`, `tom_high`, `crash`, `ride`, `ride_bell`, `cowbell`, `shaker`, `tambourine`, `clave`, `conga`, `conga_low`, `bongo`, `bongo_low`. The drum library's kits use the same names (`docs/drums.md`).
 

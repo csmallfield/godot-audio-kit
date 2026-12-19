@@ -556,3 +556,106 @@ func test_the_loops_page_sets_the_meter() -> String:
 	u.free()
 	_done(lab)
 	return err
+
+
+# ------------------------------------------------------------------ filters, sorting, favourites
+
+func test_filters_count_and_sort() -> String:
+	var lib := AKDrumPatterns.new()
+	lib.project_dir = TMP + "none/"
+	lib.user_path = TMP + "filters_user.json"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(lib.user_path))
+	lib.load_all()
+	var all := lib.query({})
+	if all.items.size() != lib.patterns.size():
+		return "an empty filter should list everything"
+	# Each menu counts what its choices would leave, given the other filters.
+	var jazz := lib.query({style = "jazz"})
+	if jazz.items.size() != int(all.counts.style.get("jazz", 0)) or jazz.items.any(func(p: AKDrumPattern) -> bool: return p.style != "jazz"):
+		return "style jazz: %d listed, the menu said %s" % [jazz.items.size(), all.counts.style.get("jazz")]
+	# With jazz chosen, the style menu still counts the other styles, and meter counts jazz only.
+	if int(jazz.counts.style.get("rock", 0)) != int(all.counts.style.get("rock", 0)):
+		return "the style menu should keep counting other styles"
+	var jazz_meters := 0
+	for m: String in jazz.counts.meter:
+		jazz_meters += int(jazz.counts.meter[m])
+	if jazz_meters != jazz.items.size() or not jazz.counts.meter.has("3/4"):
+		return "meter counts under jazz: %s" % [jazz.counts.meter]
+	var seven := lib.query({meter = "7/8"})
+	if seven.items.is_empty() or seven.items.any(func(p: AKDrumPattern) -> bool: return p.meter_text() != "7/8"):
+		return "meter 7/8 lists %d" % seven.items.size()
+	var two := lib.query({length = "2 bars", style = "breaks"})
+	if two.items.is_empty() or two.items.any(func(p: AKDrumPattern) -> bool: return p.bars != 2 or p.style != "breaks"):
+		return "two-bar breaks: %d" % two.items.size()
+	var ghost := lib.query({tag = "ghost notes", query = "funk"})
+	if ghost.items.is_empty() or ghost.items.any(func(p: AKDrumPattern) -> bool: return not p.tags.has("ghost notes")):
+		return "tag ghost notes with a search: %d" % ghost.items.size()
+	# Sorting.
+	var by_tempo: Array = lib.query({style = "house", sort = "tempo"}).items
+	for i in range(1, by_tempo.size()):
+		if by_tempo[i].bpm < by_tempo[i - 1].bpm:
+			return "sort by tempo is out of order at %s" % by_tempo[i].name
+	var by_meter: Array = lib.query({style = "odd meters", sort = "meter"}).items
+	if by_meter[0].meter_text() != "5/8" or by_meter[by_meter.size() - 1].meter_text() != "7/4":
+		return "sort by meter should run from 5/8 to 7/4: %s .. %s" % [by_meter[0].meter_text(), by_meter[by_meter.size() - 1].meter_text()]
+	var by_name: Array = lib.query({sort = "name"}).items
+	if by_name[0].name.naturalnocasecmp_to(by_name[1].name) > 0:
+		return "sort by name"
+	# Favourites live in the user file and come back.
+	var p := lib.find("Boom bap")
+	lib.set_favourite(p, true)
+	lib.set_favourite(lib.find("Jazz swing"), true)
+	var fresh := AKDrumPatterns.new()
+	fresh.project_dir = lib.project_dir
+	fresh.user_path = lib.user_path
+	fresh.load_all()
+	var favs: Array = fresh.query({favourites = true}).items
+	if favs.size() != 2 or not fresh.is_favourite(fresh.find("Boom bap")):
+		return "favourites didn't come back: %d" % favs.size()
+	fresh.set_favourite(fresh.find("Boom bap"), false)
+	if fresh.query({favourites = true}).items.size() != 1:
+		return "un-favouriting"
+	return ""
+
+
+func test_the_patterns_tab_filters() -> String:
+	var lab := _lab("filters")
+	var b := lab.patterns
+	b.library.user_path = TMP + "tab_user.json"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(b.library.user_path))
+	b.refresh()
+	var total := b.shown().size()
+	var err := ""
+	b.set_facet("style", "odd meters")
+	b.set_facet("meter", "7/8")
+	if b.shown().is_empty() or b.shown().any(func(p: AKDrumPattern) -> bool: return p.meter_text() != "7/8" or p.style != "odd meters"):
+		err = "style and meter together list %d" % b.shown().size()
+	# The meter menu, under odd meters, offers the odd meters with their counts.
+	if err == "":
+		var ob: OptionButton = b._facets["meter"]
+		var labels := []
+		for i in ob.item_count:
+			labels.append(ob.get_item_text(i))
+		if not labels.any(func(t: String) -> bool: return t.begins_with("5/4 (")) or not ob.get_item_text(ob.selected).begins_with("7/8 ("):
+			err = "the meter menu: %s" % [labels]
+	if err == "":
+		b.set_sort("tempo")
+		var s := b.shown()
+		if s[0].bpm > s[s.size() - 1].bpm:
+			err = "sorted by tempo, the slowest should come first"
+	if err == "":
+		# A favourite is marked in the list, and the ♥ box lists only favourites.
+		b._list.select(0)
+		var p := b.selected()
+		b.toggle_favourite()
+		if not b.library.is_favourite(p) or not b._list.get_item_text(0).begins_with("♥ ") or not b._fav_btn.text.begins_with("♥"):
+			err = "toggle_favourite: '%s'" % b._list.get_item_text(0)
+		else:
+			b.clear_filters()
+			if b.shown().size() != total:
+				err = "Clear should list everything again: %d of %d" % [b.shown().size(), total]
+			b.set_favourites_only(true)
+			if b.shown().size() != 1 or b.shown()[0] != p:
+				err = "the favourites box should list the one favourite: %d" % b.shown().size()
+	_done(lab)
+	return err
