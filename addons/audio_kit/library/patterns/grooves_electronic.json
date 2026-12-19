@@ -92,7 +92,7 @@
      "lanes": {"kick":       "X... .... X... ..x.",
                "rim":        ".... X... .... X...",
                "closed_hat": "x.x. x.xx x.x. x.x."}},
-    {"name": "Chillhop", "style": "downtempo", "bpm": 82, "swing": 0.6, "bars": 1, "division": 16, "tags": ["swung", "shaker"],
+    {"name": "Chillhop", "style": "lo-fi", "bpm": 82, "swing": 0.6, "bars": 1, "division": 16, "tags": ["swung", "shaker"],
      "about": "A swung boom bap softened with a shaker.",
      "lanes": {"kick":       "X... ..x. ..X. ....",
                "snare":      ".... X... .... X...",
