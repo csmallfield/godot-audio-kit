@@ -199,6 +199,15 @@ func _track_strip(ti: int) -> void:
 	fader.tooltip_text = "Level (dB)"
 	fader.value_changed.connect(func(v: float) -> void: set_track(ti, "gain_db", snappedf(v, 0.1), true))
 	row.add_child(fader)
+	var num := Label.new()
+	num.name = "level_db"
+	num.text = _db_text(fader.value)
+	num.add_theme_font_size_override("font_size", int(11 * AKUiScale.factor()))
+	fader.value_changed.connect(func(v: float) -> void: num.text = _db_text(v))
+	if arrangement.automation_index(name + ".gain_db") >= 0:
+		# A level lane on the timeline plays in the fader's place there.
+		num.text += " · lane"
+		num.tooltip_text = "This track's level has an automation lane: the timeline plays the lane, the scenes play this fader"
 	var col := VBoxContainer.new()
 	row.add_child(col)
 	var ms := HBoxContainer.new()
@@ -211,6 +220,8 @@ func _track_strip(ti: int) -> void:
 	fxb.name = "fx"
 	fxb.pressed.connect(func() -> void: show_fx(ti))
 	col.add_child(fxb)
+	box.add_child(num)
+	box.move_child(num, 2)
 	box.add_child(_slider("Pan", -1.0, 1.0, float(t.get("pan", 0.0)), func(v: float) -> void: set_track(ti, "pan", v, true)))
 	box.add_child(_slider("Send", 0.0, 1.0, float(t.get("send", 0.0)), func(v: float) -> void: set_track(ti, "send", v, true)))
 	var ir: Array = t.get("intensity", [0.0, 0.0])
@@ -252,6 +263,11 @@ func _master_strip() -> void:
 	box.add_child(_slider("Damp", 0.0, 1.0, float(rv.get("damp", 0.5)), func(v: float) -> void: set_reverb("damp", v, true)))
 	box.add_child(_slider("Width", 0.0, 1.0, float(rv.get("width", 1.0)), func(v: float) -> void: set_reverb("width", v, true)))
 	box.add_child(_slider("Return", -24.0, 6.0, float(rv.get("return_db", 0.0)), func(v: float) -> void: set_reverb("return_db", v, true)))
+
+
+## A fader's level as text: "-3.0 dB".
+static func _db_text(v: float) -> String:
+	return "%s%.1f dB" % ["+" if v > 0.05 else "", snappedf(v, 0.1) + 0.0]
 
 
 func _slider(text: String, lo: float, hi: float, v: float, f: Callable) -> AKParamSlider:

@@ -96,6 +96,7 @@ func _bake(a: AKArrangement, values: Dictionary, passes := 4) -> AKBuffer:
 	var ref := AKSong.new()
 	ref.tempo = b.tempo
 	ref.mix = s.mix
+	ref.group_mix = s.group_mix
 	ref.lane_groups = s.lane_groups
 	ref.group_fx = s.group_fx
 	ref.reverb = b.reverb

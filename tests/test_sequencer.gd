@@ -176,9 +176,9 @@ func test_scenes_compile_to_sections() -> String:
 	var race_kicks := s.events().filter(func(e: Dictionary) -> bool: return e.lane == "drums.kick" and e.section == "race")
 	if race_kicks.size() != 4 or absf(float(race_kicks[2].time_s) - 6.0) > 1e-9:
 		return "race kicks: %s" % [race_kicks.map(func(e: Dictionary) -> float: return e.time_s)]
-	# Track settings become the song's mix and intensity lanes.
-	if s.mix.get("bass", {}).get("gain_db", 0.0) != -2.0 or s.mix.get("bass", {}).get("pan", 0.0) != -0.2 or s.mix.get("chords", {}).get("send", -1.0) != 0.25:
-		return "mix: %s" % [s.mix]
+	# Track settings become the song's group mix and intensity lanes.
+	if s.mix_of("bass").get("gain_db", 0.0) != -2.0 or s.mix_of("bass").get("pan", 0.0) != -0.2 or s.mix_of("chords").get("send", -1.0) != 0.25:
+		return "mix: %s" % [s.group_mix]
 	if s.intensity_lanes.get("chords", []) != [0.2, 0.6]:
 		return "intensity lanes: %s" % [s.intensity_lanes]
 	# Mute and solo.
@@ -531,6 +531,8 @@ func test_gate_a_minute_arranged_in_the_tab() -> String:
 	var ref := AKSong.new()
 	ref.tempo = a.tempo
 	ref.mix = a.to_song("scenes").mix
+	ref.group_mix = a.to_song("scenes").group_mix
+	ref.lane_groups = a.to_song("scenes").lane_groups
 	ref.intensity_lanes = a.to_song("scenes").intensity_lanes
 	ref.reverb = a.reverb
 	ref.master_fx = a.master_fx

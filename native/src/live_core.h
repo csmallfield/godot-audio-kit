@@ -35,6 +35,36 @@ struct Smooth {
 	}
 };
 
+// A value drawn over the timeline (automation): straight lines between points
+// (frame, value), held before the first and after the last. Frames rise
+// strictly. AKAutomation.value_at is the same sum, so a bake matches.
+struct Curve {
+	std::vector<int64_t> f;
+	std::vector<double> v;
+	size_t at = 0;
+	bool empty() const { return f.empty(); }
+	inline double eval(int64_t frame) {
+		const size_t n = f.size();
+		if (frame <= f[0]) {
+			return v[0];
+		}
+		if (frame >= f[n - 1]) {
+			return v[n - 1];
+		}
+		if (at + 1 >= n || f[at] > frame) {
+			at = 0;
+		}
+		while (f[at + 1] <= frame) {
+			at++;
+		}
+		const double a = v[at], b = v[at + 1];
+		if (a == b) {
+			return a;
+		}
+		return a + (b - a) * ((double)(frame - f[at]) / (double)(f[at + 1] - f[at]));
+	}
+};
+
 struct LiveBuf {
 	std::vector<float> l, r;
 };
@@ -113,14 +143,34 @@ struct LiveCore {
 	// effects; the send is taken before it), and optional ducking under
 	// another bus (dry only). `peak_l/r` hold the loudest dry sample of the
 	// last block, after everything (for meters).
+	//
+	// After the fader and before the inserts: a balance (`pan`, -1..1, dry
+	// only: left or right turned down) and a send level (`send`, scales what
+	// goes to the reverb), so a track's mix moves under notes already sounding.
+	// Automation: `c_gain` (dB), `c_pan` and `c_send` are curves on the
+	// timeline applied on top of those, and `fx_events` retune one insert
+	// each at an exact frame (sorted by frame; `fx_next` is the next due).
+	struct FxEvent {
+		int64_t frame = 0;
+		int index = 0;
+		Fx fx;
+	};
 	struct Bus {
 		Smooth gain;
+		Smooth pan, send;
+		Curve c_gain, c_pan, c_send;
+		std::vector<FxEvent> fx_events;
+		size_t fx_next = 0;
 		int duck_source = -1;
 		Ducker duck;
 		FxChain fx;
 		float peak_l = 0.0f, peak_r = 0.0f;
 		std::vector<float> dl, dr, sl, sr;
-		Bus() { gain.reset(1.0); }
+		Bus() {
+			gain.reset(1.0);
+			pan.reset(0.0);
+			send.reset(1.0);
+		}
 	};
 	float out_peak_l = 0.0f, out_peak_r = 0.0f;
 	std::map<int, Bus> buses;

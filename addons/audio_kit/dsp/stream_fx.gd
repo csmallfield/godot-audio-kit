@@ -460,6 +460,44 @@ static func process(specs: Array, l: PackedFloat32Array, r: PackedFloat32Array, 
 	return [ol, orr]
 
 
+## As `process`, with settings that change on the way (AKAutomation.fx_events):
+## at sample `events.frames[i]`, effect `events.indices[i]` of the running chain
+## takes the compiled settings `events.compiled[i]` and keeps its running state.
+static func process_events(specs: Array, l: PackedFloat32Array, r: PackedFloat32Array, sr: int, events: Dictionary) -> Array:
+	var frames: PackedInt64Array = events.get("frames", PackedInt64Array())
+	if frames.is_empty():
+		return process(specs, l, r, sr)
+	var indices: PackedInt32Array = events.indices
+	var evs: Array = events.compiled
+	var nn := AKDsp.nat()
+	var compiled := []
+	for s in specs:
+		compiled.append(compile(s))
+	if nn and nn.has_method(&"fx_process_events"):
+		return nn.fx_process_events(compiled, l, r, sr, frames, indices, evs)
+	var cur := compiled.filter(func(c: Dictionary) -> bool: return int(c.get("type", 0)) > 0)
+	var chain := Chain.new(cur, sr)
+	var ol := l.duplicate()
+	var orr := r.duplicate()
+	var io := PackedFloat64Array([0.0, 0.0])
+	var next := 0
+	for i in ol.size():
+		var changed := false
+		while next < frames.size() and frames[next] <= i:
+			if indices[next] >= 0 and indices[next] < cur.size():
+				cur[indices[next]] = evs[next]
+				changed = true
+			next += 1
+		if changed:
+			chain = chain.retuned(cur, sr)
+		io[0] = ol[i]
+		io[1] = orr[i]
+		chain.tick(io)
+		ol[i] = io[0]
+		orr[i] = io[1]
+	return [ol, orr]
+
+
 ## The tail an effect chain adds (delay lines ring on): a little room so
 ## a recipe doesn't cut it off.
 static func tail_s(specs: Array) -> float:

@@ -92,6 +92,7 @@ func _ref(a: AKArrangement, sections: Array) -> AKSong:
 	var ref := AKSong.new()
 	ref.tempo = a.tempo
 	ref.mix = s.mix
+	ref.group_mix = s.group_mix
 	ref.lane_groups = s.lane_groups
 	ref.group_fx = s.group_fx
 	ref.reverb = a.reverb

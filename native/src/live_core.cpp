@@ -120,8 +120,27 @@ void LiveCore::seek(int64_t f) {
 	}
 	for (auto &kv : buses) {
 		kv.second.duck.env = 0.0;
-		kv.second.gain.v = kv.second.gain.target;
-		kv.second.fx.setup(sr);
+		Bus &b = kv.second;
+		b.gain.v = b.gain.target;
+		b.pan.v = b.pan.target;
+		b.send.v = b.send.target;
+		b.fx.setup(sr);
+		// Each automated insert takes the settings it has at the new position:
+		// its last event at or before it.
+		std::vector<int> last(b.fx.fx.size(), -1);
+		b.fx_next = 0;
+		while (b.fx_next < b.fx_events.size() && b.fx_events[b.fx_next].frame <= frame) {
+			const int idx = b.fx_events[b.fx_next].index;
+			if (idx >= 0 && idx < (int)last.size()) {
+				last[idx] = (int)b.fx_next;
+			}
+			b.fx_next++;
+		}
+		for (size_t i = 0; i < last.size(); i++) {
+			if (last[i] >= 0) {
+				b.fx.fx[i].retune(b.fx_events[last[i]].fx);
+			}
+		}
 	}
 	hits.erase(std::remove_if(hits.begin(), hits.end(), [](const Hit &h) { return h.once; }), hits.end());
 }
@@ -239,8 +258,57 @@ void LiveCore::render(float *out_l, float *out_r, int n) {
 					b.sr[i] = (float)(b.sr[i] * g);
 				}
 			}
+			if (!b.c_gain.empty()) {
+				for (int i = 0; i < n; i++) {
+					const double g = std::pow(10.0, b.c_gain.eval(f0 + i) / 20.0);
+					b.dl[i] = (float)(b.dl[i] * g);
+					b.dr[i] = (float)(b.dr[i] * g);
+					b.sl[i] = (float)(b.sl[i] * g);
+					b.sr[i] = (float)(b.sr[i] * g);
+				}
+			}
+			if (b.pan.v != 0.0 || b.pan.target != 0.0) {
+				for (int i = 0; i < n; i++) {
+					const double p = b.pan.tick();
+					if (p > 0.0) {
+						b.dl[i] = (float)(b.dl[i] * (1.0 - p));
+					} else if (p < 0.0) {
+						b.dr[i] = (float)(b.dr[i] * (1.0 + p));
+					}
+				}
+			}
+			if (!b.c_pan.empty()) {
+				for (int i = 0; i < n; i++) {
+					const double p = b.c_pan.eval(f0 + i);
+					if (p > 0.0) {
+						b.dl[i] = (float)(b.dl[i] * (1.0 - p));
+					} else if (p < 0.0) {
+						b.dr[i] = (float)(b.dr[i] * (1.0 + p));
+					}
+				}
+			}
+			if (b.send.v != 1.0 || b.send.target != 1.0) {
+				for (int i = 0; i < n; i++) {
+					const double g = b.send.tick();
+					b.sl[i] = (float)(b.sl[i] * g);
+					b.sr[i] = (float)(b.sr[i] * g);
+				}
+			}
+			if (!b.c_send.empty()) {
+				for (int i = 0; i < n; i++) {
+					const double g = b.c_send.eval(f0 + i);
+					b.sl[i] = (float)(b.sl[i] * g);
+					b.sr[i] = (float)(b.sr[i] * g);
+				}
+			}
 			if (!b.fx.empty()) {
 				for (int i = 0; i < n; i++) {
+					while (b.fx_next < b.fx_events.size() && b.fx_events[b.fx_next].frame <= f0 + i) {
+						const FxEvent &e = b.fx_events[b.fx_next++];
+						if (e.index >= 0 && e.index < (int)b.fx.fx.size()) {
+							b.fx.fx[e.index].retune(e.fx);
+						}
+					}
 					double l = b.dl[i];
 					double r = b.dr[i];
 					b.fx.tick(l, r);

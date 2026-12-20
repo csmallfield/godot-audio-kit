@@ -76,7 +76,9 @@ Named numbers a game sets, beyond intensity.
 - A kit or instrument override per track, so one change moves every loop on it.
 - Numbers on the mixer's faders, and mixer changes that reach sounding notes.
 
-**Gate:** an automation lane's curve is heard live as baked; a track's kit override plays every drum loop on it with that kit without changing the loops.
+**Gate** (`tests/test_automation.gd`): a bake hears a level, a pan, a send and an effect-setting lane; live playback with all four matches the bake (90 dB SNR or better), sequenced and scheduled whole, from part-way in, and round a looped range; a fader and a pan moved while one long note sounds reach that note; a track's instrument plays every loop of its kind on it, on the timeline and in the scenes, without changing the loops; the Sequencer page draws, moves, removes and clears lane points, shows the faders' numbers, and its timeline with a lane plays live as it bakes.
+
+**Status:** built on `sequencer-automation`. The gate passes; live against bake with four lanes measures 147 dB. How it's built: a track's level, pan and send moved from each note to the track's bus in the live mixer (`AKSong.group_mix`; a bake still adds them per note), which is what lets a mixer move reach sounding notes, and a lane is a curve on top of that bus, worked out per sample from the same points in the native mixer and in the bake. Effect settings change every 256 samples while they move. Left out: curved segments (lanes are straight lines), lanes on the master chain and the shared reverb, and lanes in the scenes (parameters do that job there).
 
 ## Order
 

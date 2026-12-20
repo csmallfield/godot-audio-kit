@@ -17,7 +17,7 @@
 ##
 ## Track keys: name, gain_db, pan, send (reverb, 0..1), mute, solo,
 ## intensity ([from, to]: the track fades in between these music
-## intensities), fx (the track's insert chain: effect specs as in a patch's
+## intensities), instrument (see Instruments), fx (the track's insert chain: effect specs as in a patch's
 ## `effects`, run on the track's mixed lanes, live and baked alike), color. A track plays
 ## one clip at a time: where clips overlap on a track, the one that starts
 ## later plays, and the earlier one resumes (in phase) after it. A clip plays its loop from `offset_bars`, repeating,
@@ -60,6 +60,22 @@
 ## reached, switching through the transitions. `parameter_values` ({name:
 ## value}) are the values a bake is made at, and where live playback starts.
 ##
+## Automation. `automation` are lanes drawn over the timeline, each moving one
+## thing on one track as the timeline plays (not the scenes):
+##
+##   automation = [{target = "bass.gain_db", points = [[0.0, -12.0], [8.0, 0.0]]},
+##                 {target = "pad.fx1.cutoff_hz", points = [[4.0, 400.0], [12.0, 9000.0]]}]
+##
+## `target` is "<track>.gain_db" (the track's level: the lane takes the fader's
+## place), "<track>.pan", "<track>.send", or "<track>.fx<n>.<setting>" as a
+## parameter link's. `points` are [bar, value], straight lines between, held
+## before the first and after the last (settings named *_hz move evenly in
+## ratio). Where a lane and a parameter link move the same setting, the lane wins.
+##
+## Instruments. A track's `instrument` (the path of an AKKit, an AKPatch or an
+## AKSample) plays every loop of its kind on the track in place of the loop's
+## own: change the drum machine once, not in every drum loop.
+##
 ## Audio clips. A clip or a scene cell can hold a sound instead of a loop: its
 ## `loop` is then an AKSample (or the path of one, or of a .wav/.aif/.ogg,
 ## which the editor keeps an AKSample beside). The sound plays as recorded
@@ -84,6 +100,8 @@ extends Resource
 @export var transitions: Array[Dictionary] = []
 ## Numbers a game sets: {name, min, max, default, links, scenes}.
 @export var parameters: Array[Dictionary] = []
+## Lanes over the timeline: {target, points = [[bar, value], ...]}.
+@export var automation: Array[Dictionary] = []
 ## The parameters' values for bakes and for where live playback starts ({name: value}).
 @export var parameter_values: Dictionary = {}
 @export var reverb: Dictionary = {room = 0.5, damp = 0.5, width = 1.0, quality = &"full", return_db = 0.0}
@@ -300,6 +318,107 @@ func link_targets() -> Array:
 	return out
 
 
+## An automation lane's target taken apart: {kind = "gain" | "pan" | "send",
+## track}, or {kind = "fx", track, index (from 0), key}; {} when it names
+## nothing here.
+func automation_target(target: String) -> Dictionary:
+	for k: String in ["pan", "send"]:
+		if target.ends_with("." + k):
+			var tn := target.trim_suffix("." + k)
+			return {kind = k, track = tn} if track_index(tn) >= 0 else {}
+	return link_target(target)
+
+
+## What a lane can move, for menus: [{target, label, min, max, value (what the
+## track has now), ratio (true: drawn and moved evenly in ratio)}]: each
+## track's level, pan and send, and every setting of its inserts that can move
+## as it plays.
+func automation_targets() -> Array:
+	var out := []
+	for t in tracks:
+		var tn := String(t.get("name", ""))
+		out.append({target = tn + ".gain_db", label = "%s level (dB)" % tn, min = -48.0, max = 12.0, value = float(t.get("gain_db", 0.0)), ratio = false})
+		out.append({target = tn + ".pan", label = "%s pan" % tn, min = -1.0, max = 1.0, value = float(t.get("pan", 0.0)), ratio = false})
+		out.append({target = tn + ".send", label = "%s reverb send" % tn, min = 0.0, max = 1.0, value = float(t.get("send", 0.0)), ratio = false})
+		var fx: Array = t.get("fx", [])
+		for i in fx.size():
+			var type := String(fx[i].get("type", ""))
+			var keys: Dictionary = AKStreamFx.MOD_KEYS.get(type, {})
+			for k in keys:
+				var now := float(fx[i].get(k, AKStreamFx.DEFAULTS.get(type, {}).get(k, keys[k][0])))
+				out.append({target = "%s.fx%d.%s" % [tn, i + 1, k], label = "%s %s %s" % [tn, type, String(k).replace("_", " ")],
+					min = float(keys[k][0]), max = float(keys[k][1]), value = now, ratio = String(k).ends_with("_hz")})
+	return out
+
+
+## The lane on `target`: its index in `automation`, or -1.
+func automation_index(target: String) -> int:
+	for i in automation.size():
+		if String(automation[i].get("target", "")) == target:
+			return i
+	return -1
+
+
+## Put the timeline's automation lanes into a compiled song (bars to seconds).
+## A level lane takes the track's fader's place, a pan lane its pan, and a send
+## lane its send.
+func _compile_automation(song: AKSong) -> void:
+	for a: Dictionary in automation:
+		var tg := automation_target(String(a.get("target", "")))
+		var pts: Array = a.get("points", [])
+		if tg.is_empty() or pts.is_empty():
+			continue
+		var sorted := pts.duplicate()
+		sorted.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
+		var out := []
+		for p: Array in sorted:
+			out.append([tempo.bar_to_seconds(maxf(0.0, float(p[0]))), float(p[1])])
+		var lane := {group = String(tg.track), kind = String(tg.kind), points = out}
+		var gm: Dictionary = song.group_mix.get(String(tg.track), {})
+		match String(tg.kind):
+			"gain":
+				gm["gain_db"] = 0.0
+			"pan":
+				gm["pan"] = 0.0
+			"send":
+				gm["send"] = 1.0
+			"fx":
+				lane["index"] = int(tg.index)
+				lane["key"] = String(tg.key)
+		song.group_mix[String(tg.track)] = gm
+		song.group_automation.append(lane)
+
+
+## A track's `instrument` (null for none).
+func track_instrument(track_name: String) -> Resource:
+	var ti := track_index(track_name)
+	if ti < 0:
+		return null
+	var v: Variant = tracks[ti].get("instrument")
+	if v is Resource:
+		return v
+	if (v is String or v is StringName) and String(v) != "" and ResourceLoader.exists(String(v)):
+		return load(String(v))
+	return null
+
+
+## `l` as track `track_name` plays it: with the track's instrument in place of
+## its own when that suits the loop's kind (a kit for a drum loop, a patch
+## for a synth loop, a sample for a sample loop), else `l` itself.
+func track_loop(l: AKLoop, track_name: String) -> AKLoop:
+	if l == null:
+		return null
+	var inst := track_instrument(track_name)
+	if inst == null or inst == l.instrument:
+		return l
+	if not ((l.kind == "percussive" and inst is AKKit) or (l.kind == "synth" and inst is AKPatch) or (l.kind == "sample" and inst is AKSample)):
+		return l
+	var d: AKLoop = l.duplicate()
+	d.instrument = inst
+	d.resource_name = l.lane_name()
+	return d
+
+
 ## Put the parameters into a compiled song: its `parameters` for live moves,
 ## and their current values into its levels and inserts, as a bake hears them.
 func _compile_parameters(song: AKSong, lanes: Dictionary) -> void:
@@ -438,12 +557,12 @@ func _compile_transitions(song: AKSong, lanes: Dictionary) -> void:
 						if not _audible(tn):
 							continue
 						var fv: Variant = fill.get(tn, fill.get(StringName(tn)))
-						var l := source_loop(fv) if fv != null else null
+						var l := _played(fv, tn) if fv != null else null
 						var phase := 0.0
 						if l == null and bool(r.get("keep", true)):
 							# What the scene was playing carries on from bar k of it.
 							var cv: Variant = clips.get(tn, clips.get(StringName(tn)))
-							l = loop_of(cv)
+							l = track_loop(loop_of(cv), tn)
 							phase = tempo.beats_at_bar(float(k)) - tempo.beats_at_bar(0.0)
 						if l == null:
 							continue
@@ -461,6 +580,13 @@ func _compile_transitions(song: AKSong, lanes: Dictionary) -> void:
 func source_loop(v: Variant, at_bar := 0.0) -> AKLoop:
 	var l := loop_of(v)
 	return l if l else audio_loop(v, {}, 0.0, at_bar)
+
+
+## What a cell or a fill plays on a track: its loop with the track's
+## instrument, or its sound as a loop.
+func _played(v: Variant, track_name: String, at_bar := 0.0) -> AKLoop:
+	var l := loop_of(v)
+	return track_loop(l, track_name) if l else audio_loop(v, {}, 0.0, at_bar)
 
 
 ## How long a loop or a sound is in bars, for a new clip (at least 1).
@@ -761,7 +887,7 @@ func to_song(mode := "timeline") -> AKSong:
 				var tn := String(t.get("name", ""))
 				var clips: Dictionary = s.get("clips", {})
 				var lv: Variant = clips.get(tn, clips.get(StringName(tn)))
-				var l := source_loop(lv, start)
+				var l := _played(lv, tn, start)
 				if l == null or not _audible(tn):
 					continue
 				var p := l.to_pattern(beats, tn, 0.0, 0.0, -1.0, tn)
@@ -782,7 +908,7 @@ func to_song(mode := "timeline") -> AKSong:
 				var tn := String(c.get("track", ""))
 				if track_index(tn) < 0 or not _audible(tn):
 					continue
-				var l := loop_of(c.get("loop"))
+				var l := track_loop(loop_of(c.get("loop")), tn)
 				var cb := float(c.get("bar", 0.0))
 				if l == null and sample_of(c.get("loop")) != null:
 					if bool(c.get("repeat", false)):
@@ -821,16 +947,20 @@ func to_song(mode := "timeline") -> AKSong:
 			song.sections.append({name = String(sec.name), bars = float(sec.bars), patterns = pats})
 	for lane in lanes:
 		var t: Dictionary = tracks[track_index(lanes[lane])]
+		# The track's level, pan and send are its group's (live: one fader on
+		# one bus, so a move is heard under notes already sounding).
 		var m := {gain_db = float(t.get("gain_db", 0.0)), pan = float(t.get("pan", 0.0))}
 		if t.has("send"):
 			m["send"] = float(t.send)
-		song.mix[lane] = m
+		song.group_mix[String(lanes[lane])] = m
 		song.lane_groups[lane] = String(lanes[lane])
 		if t.has("intensity"):
 			song.intensity_lanes[lane] = (t.intensity as Array).duplicate()
 		var fx: Array = t.get("fx", [])
 		if not fx.is_empty():
 			song.group_fx[String(lanes[lane])] = fx.duplicate(true)
+	if mode != "scenes":
+		_compile_automation(song)
 	_compile_parameters(song, lanes)
 	_songs[k] = song
 	return song
@@ -865,9 +995,13 @@ func describe() -> Dictionary:
 			_describe_loop(r.fill[t], loops)
 		if sample_of(r.get("stinger")) != null:
 			_describe_loop(r.get("stinger"), loops)
+	for t in tracks:
+		var inst := track_instrument(String(t.get("name", "")))
+		if inst:
+			loops["instrument:" + String(t.get("name", ""))] = AK._hashable(inst)
 	return {tempo = {bpm = tempo.bpm, beats_per_bar = tempo.beats_per_bar, offset_s = tempo.offset_s, changes = tempo.changes},
 		tracks = tracks, scenes = scenes, timeline = timeline, markers = markers, length_bars = length_bars,
-		stingers = stingers, transitions = transitions, parameters = parameters, parameter_values = parameter_values, reverb = reverb, master_fx = master_fx, intensity = intensity, loops = loops}
+		stingers = stingers, transitions = transitions, parameters = parameters, parameter_values = parameter_values, automation = automation, reverb = reverb, master_fx = master_fx, intensity = intensity, loops = loops}
 
 
 func _describe_loop(v: Variant, into: Dictionary) -> void:
