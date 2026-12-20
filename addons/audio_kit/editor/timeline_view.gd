@@ -11,6 +11,10 @@
 ##   Double-click a clip     edit its loop (the Loops tab)
 ##   Drop audio files        from the FileSystem dock onto a track: an audio clip
 ##
+## A linked scene block ({scene, bar, bars}) is drawn as one clip per track
+## the scene plays, with a pale stripe and the scene's name; they select, move
+## and resize together, and the Sequencer unlinks them.
+##
 ## A clip whose `loop` is a sound (AKArrangement.is_audio) is an audio clip:
 ## drawn with its waveform, as long as the sound when placed; its left edge
 ## skips into the sound.
@@ -109,11 +113,25 @@ func y_to_track(y: float) -> int:
 	return i if i >= 0 and i < arrangement.tracks.size() else -1
 
 
-## Where clip `ci` is drawn.
+## Where clip `ci` is drawn (a linked block: its first track's part).
 func clip_rect(ci: int) -> Rect2:
+	var rs := clip_rects(ci)
+	return rs[0] if not rs.is_empty() else Rect2()
+
+
+## Where each part of timeline entry `ci` is drawn: one rectangle for a clip,
+## one per track for a linked scene block (on the first track, when its scene
+## is gone or empty, so it can still be selected and deleted).
+func clip_rects(ci: int) -> Array[Rect2]:
 	var c: Dictionary = _clips()[ci]
-	var ti := arrangement.track_index(String(c.track))
-	return Rect2(bar_to_x(float(c.bar)), track_y(ti) + 2.0, float(c.bars) * bar_px, TRACK_H - 4.0)
+	var out: Array[Rect2] = []
+	for part in arrangement.clip_parts(c):
+		var ti := arrangement.track_index(String(part.get("track", "")))
+		if ti >= 0:
+			out.append(Rect2(bar_to_x(float(c.bar)), track_y(ti) + 2.0, float(c.bars) * bar_px, TRACK_H - 4.0))
+	if out.is_empty() and AKArrangement.is_block(c) and not arrangement.tracks.is_empty():
+		out.append(Rect2(bar_to_x(float(c.bar)), track_y(0) + 2.0, float(c.bars) * bar_px, TRACK_H - 4.0))
+	return out
 
 
 ## Bars a snap step takes ("off": none).
@@ -134,11 +152,9 @@ func snap_bar(bar: float) -> float:
 func clip_at(pos: Vector2) -> int:
 	var cs := _clips()
 	for i in range(cs.size() - 1, -1, -1):
-		var c: Dictionary = cs[i]
-		if arrangement.track_index(String(c.track)) < 0:
-			continue
-		if clip_rect(i).has_point(pos):
-			return i
+		for r in clip_rects(i):
+			if r.has_point(pos):
+				return i
 	return -1
 
 
@@ -172,7 +188,7 @@ func _gui_input(event: InputEvent) -> void:
 				var ci := clip_at(mb.position)
 				if ci >= 0:
 					_drag = {}
-					open_loop.emit(_loop_path(arrangement.timeline[ci].get("loop")), ci)
+					open_loop.emit(_loop_path(arrangement.timeline[ci].get("loop", "")), ci)
 			elif mb.pressed:
 				_press(mb.position, mb.alt_pressed)
 			else:
@@ -220,6 +236,9 @@ func _press(pos: Vector2, alt: bool) -> void:
 	selected_clip = ci
 	selection_changed.emit()
 	var r := clip_rect(ci)
+	for part_r in clip_rects(ci):
+		if part_r.has_point(pos):
+			r = part_r
 	var mode := "move"
 	if r.end.x - pos.x <= EDGE_PX:
 		mode = "end"
@@ -248,7 +267,7 @@ func _motion(pos: Vector2) -> void:
 		"move":
 			c["bar"] = maxf(0.0, snap_bar(float(o.bar) + d))
 			var ti := y_to_track(clampf(pos.y, tracks_top(), tracks_top() + arrangement.tracks.size() * TRACK_H - 1.0))
-			if ti >= 0:
+			if ti >= 0 and not AKArrangement.is_block(c):
 				c["track"] = String(arrangement.tracks[ti].name)
 		"end":
 			var step := maxf(snap_bars(), 1.0 / maxf(1.0, float(arrangement.tempo.beats_per_bar)))
@@ -258,7 +277,8 @@ func _motion(pos: Vector2) -> void:
 			var nb := clampf(snap_bar(float(o.bar) + d), 0.0, end - 0.25)
 			c["bar"] = nb
 			c["bars"] = end - nb
-			c["offset_bars"] = maxf(0.0, float(o.get("offset_bars", 0.0)) + nb - float(o.bar))
+			if not AKArrangement.is_block(c):   # a linked scene always plays from its start
+				c["offset_bars"] = maxf(0.0, float(o.get("offset_bars", 0.0)) + nb - float(o.bar))
 	queue_redraw()
 
 
@@ -449,31 +469,44 @@ func _draw() -> void:
 	# Clips.
 	var cs := _clips()
 	for ci in cs.size():
-		var c: Dictionary = cs[ci]
-		var ti := arrangement.track_index(String(c.track))
-		if ti < 0:
-			continue
-		var r := clip_rect(ci)
-		var col := Color.from_hsv(fposmod(ti * 0.13 + 0.55, 1.0), 0.45, 0.75)
-		draw_rect(r, col)
-		# Loop repeats inside the clip.
-		var l := AKArrangement.loop_of(c.get("loop"))
-		if l:
-			var lb := float(l.bars)
-			var k := ceilf(float(c.get("offset_bars", 0.0)) / lb) * lb - float(c.get("offset_bars", 0.0))
-			while k < float(c.bars) - 1e-6:
-				if k > 1e-6:
-					var xr := r.position.x + k * bar_px
-					draw_line(Vector2(xr, r.position.y), Vector2(xr, r.end.y), Color(0, 0, 0, 0.35), 1.0)
-				k += lb
-		elif AKArrangement.is_audio(c.get("loop")):
-			_draw_sound(c, r)
-		var name := _loop_path(c.get("loop")).get_file().get_basename().trim_suffix(".sample")
-		if name == "" and c.get("loop") is Resource:
-			name = String((c.loop as Resource).resource_name)
-		draw_string(font, r.position + Vector2(4, 15), name, HORIZONTAL_ALIGNMENT_LEFT, maxf(1.0, r.size.x - 6.0), fs, Color(0.08, 0.08, 0.1))
-		if ci == selected_clip:
-			draw_rect(r.grow(1.0), Color.WHITE, false, 2.0)
+		var entry: Dictionary = cs[ci]
+		var block := AKArrangement.is_block(entry)
+		var parts := arrangement.clip_parts(entry)
+		if parts.is_empty() and block and nt > 0:
+			var gone := Rect2(bar_to_x(float(entry.bar)), track_y(0) + 2.0, float(entry.bars) * bar_px, TRACK_H - 4.0)
+			draw_rect(gone, Color(0.35, 0.35, 0.38))
+			draw_string(font, gone.position + Vector2(4, 15), "%s (no such scene)" % entry.scene, HORIZONTAL_ALIGNMENT_LEFT, maxf(1.0, gone.size.x - 6.0), fs, Color(0.85, 0.85, 0.85))
+			if ci == selected_clip:
+				draw_rect(gone.grow(1.0), Color.WHITE, false, 2.0)
+		for c: Dictionary in parts:
+			var ti := arrangement.track_index(String(c.get("track", "")))
+			if ti < 0:
+				continue
+			var r := Rect2(bar_to_x(float(entry.bar)), track_y(ti) + 2.0, float(entry.bars) * bar_px, TRACK_H - 4.0)
+			var col := Color.from_hsv(fposmod(ti * 0.13 + 0.55, 1.0), 0.45, 0.75)
+			draw_rect(r, col)
+			# Loop repeats inside the clip.
+			var l := AKArrangement.loop_of(c.get("loop"))
+			if l:
+				var lb := float(l.bars)
+				var k := ceilf(float(c.get("offset_bars", 0.0)) / lb) * lb - float(c.get("offset_bars", 0.0))
+				while k < float(c.bars) - 1e-6:
+					if k > 1e-6:
+						var xr := r.position.x + k * bar_px
+						draw_line(Vector2(xr, r.position.y), Vector2(xr, r.end.y), Color(0, 0, 0, 0.35), 1.0)
+					k += lb
+			elif AKArrangement.is_audio(c.get("loop")):
+				_draw_sound(c, r)
+			var name := _loop_path(c.get("loop")).get_file().get_basename().trim_suffix(".sample")
+			if name == "" and c.get("loop") is Resource:
+				name = String((c.loop as Resource).resource_name)
+			if block:
+				# A linked scene: a pale stripe along the top, and whose it is.
+				draw_rect(Rect2(r.position, Vector2(r.size.x, 3.0)), Color(1, 1, 1, 0.85))
+				name = "%s: %s" % [entry.scene, name]
+			draw_string(font, r.position + Vector2(4, 16 if block else 15), name, HORIZONTAL_ALIGNMENT_LEFT, maxf(1.0, r.size.x - 6.0), fs, Color(0.08, 0.08, 0.1))
+			if ci == selected_clip:
+				draw_rect(r.grow(1.0), Color.WHITE, false, 2.0)
 	if playhead_bar >= 0.0:
 		var px := bar_to_x(playhead_bar)
 		draw_line(Vector2(px, MARK_H), Vector2(px, bottom), Color(1, 0.9, 0.3), 2.0)

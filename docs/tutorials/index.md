@@ -1870,9 +1870,9 @@ A game switching scenes gets the same fill and crash with no extra code (tutoria
 
 ![The finished timeline: four sections, a fill before each change, and the voice on its own track](images/song_timeline.png)
 
-1. In the **Scenes** view, right-click a scene's name to select it, set **Paint into bars** (4 in the Scenes picture) and click **Paint scene**. Do it four times:
+1. In the **Scenes** view, right-click a scene's name to select it, set the bars after **Paint into bars** (4 in the Scenes picture) and click **Link scene**. Do it four times:
 
-| Scene | Paint into bars |
+| Scene | Bars |
 | --- | --- |
 | intro | 1 to 4 |
 | verse | 5 to 12 |
@@ -1880,7 +1880,7 @@ A game switching scenes gets the same fill and crash with no extra code (tutoria
 | outro | 21 to 24 |
 
 2. Add the fills from your transition. In the **Transitions** view, set **"To timeline" paints before bar** to **13** (6 in the Transitions picture) and click **To timeline** on the rule. Set it to **21** and click **To timeline** again.
-3. Click **Timeline**. The fill has replaced the drums in bars 12 and 20 (2) and nothing else: it only touches the tracks it has loops on.
+3. Click **Timeline**. Each scene is a set of clips with a pale stripe along the top, named for the scene: these are linked to it. The fill has replaced the drums in bars 12 and 20 (2) and nothing else: it only touches the tracks it has loops on.
 4. Add the section names (1). Click the strip above the bar numbers at bar 1, select the marker, type `intro` in the **marker name** box (3) and press Enter. Add `verse` at bar 5, `chorus` at bar 13 and `outro` at bar 21.
 5. Click **Play** and listen from the start. The song lasts about 55 seconds.
 
@@ -1888,7 +1888,9 @@ On the timeline the fill sits in the bar before each change, because a fixed son
 
 The voice track in the picture comes in the next step.
 
-To change the arrangement, drag clips, or drag a clip's right edge to make it longer or shorter. For a longer song, paint the verse and chorus again further along and move the outro to the end.
+Because the scenes are linked, the timeline follows them. Go back to **Scenes**, put another loop in a cell of **verse**, and every verse on the timeline plays it. **Paint scene** is the other choice: it copies the scene's loops onto the timeline as ordinary clips, which later changes to the scene don't reach. To change one linked block on its own, click it in the timeline and click **Unlink** in the row that appears.
+
+To change the arrangement, drag a block or a clip, or drag its right edge to make it longer or shorter. For a longer song, link the verse and chorus again further along and move the outro to the end.
 
 ### Step 9: a creature says the title, from a WAV file
 

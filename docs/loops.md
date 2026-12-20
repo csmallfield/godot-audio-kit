@@ -141,7 +141,7 @@ markers = [{name = "intro", bar = 0.0}, {name = "race", bar = 4.0}]
 | `tempo` | Bpm, meter, tempo changes (an `AKTempoMap`) |
 | `tracks` | `{name, gain_db, pan, send, mute, solo, intensity, fx, color}`; only `name` is needed |
 | `scenes` | `{name, bars, clips}`: `clips` maps a track name to a loop (path or resource); `bars` 0 = the longest loop's |
-| `timeline` | Clips `{track, loop, bar, bars, offset_bars}`: the loop plays from `offset_bars` into it, repeating, for `bars`. `loop` may be a sound instead: an audio clip (below) |
+| `timeline` | Clips `{track, loop, bar, bars, offset_bars}`: the loop plays from `offset_bars` into it, repeating, for `bars`. `loop` may be a sound instead: an audio clip (below). An entry `{scene, bar, bars}` is a linked scene block (below) |
 | `markers` | `{name, bar}`: where the timeline's sections start |
 | `length_bars` | The timeline's length; 0 = to the end of the last clip |
 | `transitions` | Rules for moving between scenes: when to leave, a fill on the way, a stinger on arrival (Transitions, below) |
@@ -173,6 +173,14 @@ transitions = [{from = "verse", to = "chorus", leave = "bar", bars = 1,
 - `to_song("scenes")` writes the rules into `AKSong.bridges` (`{from, to, leave, sections}`, a bridge section per bar of `from` the switch can leave at, named `verse>chorus@2`) and the stingers into `AKSong.stingers`. Bridges aren't part of the song played straight through or baked; `AKLive.song_queue` plays them. `section_started` fires for a bridge with its name, then for the scene.
 - Live, a switch through a bridge matches a bake of the same sequence (111 dB SNR or better in `tests/test_transitions.gd`).
 - On the timeline a change is known ahead, so the fill goes in the bars before it: `painted_transition(i, at_bar)` gives a new timeline with rule `i`'s fill over the bars before `at_bar`, touching only the fill's tracks. Stingers aren't painted.
+
+**Linked scenes.** A timeline entry `{scene = "verse", bar = 4.0, bars = 8.0}` is a linked block: it plays that scene's loops and sounds on their tracks over those bars, from the scene's start, exactly as painting the scene there would. It names the scene and holds none of its loops, so it goes on following the scene when the scene is edited.
+
+- `AKArrangement.is_block(entry)` tells a block from a clip. `clip_parts(entry)` gives what an entry plays as clips (the clip itself, or one per track for a block), and `flat_timeline()` the whole timeline that way, which is what compiles.
+- `linked(scene, from_bar, to_bar)` gives a new timeline with the scene linked over that range; clips there on the scene's tracks, and other blocks, are trimmed or split around it. `unlinked(i)` turns block `i` into ordinary clips, free of the scene.
+- A track still plays one thing at a time, and the one that starts later wins: a clip placed over a block (a fill from `with_clip` or `painted_transition`) plays in its place there, and the block carries on after, in phase. Placing it leaves the block whole.
+- A block whose scene is gone plays nothing. The Sequencer page renames a scene's blocks with it and removes them when the scene is deleted.
+- `painted()` remains the unlinked form: ordinary clips that keep what they were painted with.
 
 **Parameters.** `parameters` are named numbers a game sets while the music plays, each moving things in the mix.
 

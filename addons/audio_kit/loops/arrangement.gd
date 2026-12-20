@@ -39,6 +39,11 @@
 ## phase (`keep`, on unless false), and a bridge always leaves on a bar line.
 ## `stinger` (a recipe or a sound) plays as `to` starts.
 ##
+## Linked scenes. A timeline entry `{scene = "verse", bar, bars}` is a linked
+## block: it plays that scene's loops on their tracks over those bars, from
+## the scene's start, as painting the scene there would, and goes on doing so
+## when the scene is edited. `unlinked(i)` turns one into ordinary clips.
+##
 ## Parameters. `parameters` are named numbers a game sets while the music
 ## plays (AKLivePlayer.set_parameter), each moving things in the mix:
 ##
@@ -477,10 +482,118 @@ func scene_bars(si: int) -> float:
 	return bars
 
 
+## True when a timeline entry is a linked scene block, not a clip.
+static func is_block(c: Dictionary) -> bool:
+	return c.has("scene")
+
+
+## What a timeline entry plays, as clips: the clip itself, or for a linked
+## scene block one clip per track the scene has a loop or a sound on (a sound
+## repeating, as in the scene). A block whose scene is gone plays nothing.
+func clip_parts(c: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not is_block(c):
+		out.append(c)
+		return out
+	var si := scene_index(String(c.scene))
+	if si < 0:
+		return out
+	var clips: Dictionary = scenes[si].get("clips", {})
+	for t in tracks:
+		var tn := String(t.get("name", ""))
+		var lv: Variant = clips.get(tn, clips.get(StringName(tn)))
+		if lv == null or (loop_of(lv) == null and sample_of(lv) == null):
+			continue
+		var part := {track = tn, loop = lv, bar = float(c.get("bar", 0.0)), bars = float(c.get("bars", 1.0)), offset_bars = 0.0}
+		if loop_of(lv) == null:
+			part["repeat"] = true
+		out.append(part)
+	return out
+
+
+## The timeline as clips only, linked blocks expanded in place; each clip has
+## `_from`, the index of the timeline entry it came from.
+func flat_timeline() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for i in timeline.size():
+		for part in clip_parts(timeline[i]):
+			var d := part.duplicate()
+			d["_from"] = i
+			out.append(d)
+	return out
+
+
+## A new timeline with scene `si` linked over bars [from_bar, to_bar): clips
+## there on its tracks, and other blocks, are trimmed or split around it.
+func linked(si: int, from_bar: float, to_bar: float) -> Array[Dictionary]:
+	var keep_timeline := timeline
+	var cleared := painted(si, from_bar, to_bar).filter(func(c: Dictionary) -> bool:
+		return is_block(c) or not (float(c.get("bar", 0.0)) == from_bar and float(c.get("bars", 0.0)) == to_bar - from_bar and _in_scene(si, c)))
+	var out: Array[Dictionary] = []
+	for c: Dictionary in cleared:
+		if not is_block(c):
+			out.append(c)
+			continue
+		var b0 := float(c.get("bar", 0.0))
+		var b1 := b0 + float(c.get("bars", 1.0))
+		if b1 <= from_bar or b0 >= to_bar:
+			out.append(c)
+			continue
+		if b0 < from_bar:
+			var left: Dictionary = c.duplicate()
+			left["bars"] = from_bar - b0
+			out.append(left)
+		if b1 > to_bar:
+			var right: Dictionary = c.duplicate()
+			right["bar"] = to_bar
+			right["bars"] = b1 - to_bar
+			out.append(right)
+	timeline = keep_timeline
+	out.append({scene = String(scenes[si].get("name", "")), bar = from_bar, bars = to_bar - from_bar})
+	return out
+
+
+## True when `c` is the clip painting scene `si` would write on its track.
+func _in_scene(si: int, c: Dictionary) -> bool:
+	var clips: Dictionary = scenes[si].get("clips", {})
+	var tn := String(c.get("track", ""))
+	var lv: Variant = clips.get(tn, clips.get(StringName(tn)))
+	if lv == null:
+		return false
+	return (lv.resource_path if lv is Resource else String(lv)) == (c.loop.resource_path if c.get("loop") is Resource else String(c.get("loop", "")))
+
+
+## A new timeline with linked block `ci` as ordinary clips, free of its scene.
+func unlinked(ci: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for i in timeline.size():
+		if i != ci or not is_block(timeline[i]):
+			out.append(timeline[i].duplicate())
+			continue
+		for part in clip_parts(timeline[i]):
+			var d := part.duplicate()
+			var lv: Variant = d.loop
+			d["loop"] = lv.resource_path if lv is Resource and (lv as Resource).resource_path != "" else lv
+			out.append(d)
+	return out
+
+
 ## The stretches [from, to) in bars where clip `ci` sounds: its own span,
 ## less wherever a clip that starts later on the same track covers it (one
 ## clip per track at a time; the earlier one resumes, in phase, after).
-func clip_spans(ci: int) -> Array:
+## `tl` is the list of clips `ci` indexes (default: the flat timeline, with
+## `ci` a plain clip's index in `timeline`).
+func clip_spans(ci: int, tl: Array = []) -> Array:
+	if tl.is_empty():
+		tl = flat_timeline()
+		for k in tl.size():
+			if int(tl[k].get("_from", -1)) == ci:
+				ci = k
+				break
+	return _spans(tl, ci)
+
+
+func _spans(timeline: Array, ci: int) -> Array:
 	var c: Dictionary = timeline[ci]
 	var b0 := float(c.get("bar", 0.0))
 	var spans := [[b0, b0 + float(c.get("bars", 1.0))]]
@@ -555,7 +668,7 @@ func painted(si: int, from_bar: float, to_bar: float) -> Array[Dictionary]:
 	var clips: Dictionary = s.get("clips", {})
 	var out: Array[Dictionary] = []
 	for c in timeline:
-		if not clips.has(String(c.track)) and not clips.has(StringName(c.track)):
+		if is_block(c) or (not clips.has(String(c.track)) and not clips.has(StringName(c.track))):
 			out.append(c.duplicate())
 			continue
 		var b0 := float(c.get("bar", 0.0))
@@ -595,7 +708,7 @@ func with_clip(clip: Dictionary) -> Array[Dictionary]:
 	for c in timeline:
 		var b0 := float(c.get("bar", 0.0))
 		var b1 := b0 + float(c.get("bars", 1.0))
-		if String(c.track) != track or b1 <= from_bar or b0 >= to_bar:
+		if is_block(c) or String(c.track) != track or b1 <= from_bar or b0 >= to_bar:
 			out.append(c.duplicate())
 			continue
 		if b0 < from_bar:
@@ -657,14 +770,15 @@ func to_song(mode := "timeline") -> AKSong:
 			song.sections.append({name = String(s.get("name", "scene%d" % si)), bars = bars, patterns = pats})
 		_compile_transitions(song, lanes)
 	else:
+		var flat := flat_timeline()
 		for sec: Dictionary in timeline_sections():
 			var s0 := float(sec.bar)
 			var s1 := s0 + float(sec.bars)
 			var beat0 := tempo.beats_at_bar(s0)
 			var beats := tempo.beats_at_bar(s1) - beat0
 			var pats := []
-			for ci in timeline.size():
-				var c: Dictionary = timeline[ci]
+			for ci in flat.size():
+				var c: Dictionary = flat[ci]
 				var tn := String(c.get("track", ""))
 				if track_index(tn) < 0 or not _audible(tn):
 					continue
@@ -676,7 +790,7 @@ func to_song(mode := "timeline") -> AKSong:
 					else:
 						# Played once: each stretch of the clip that sounds starts in the
 						# section it begins in and runs on across markers, cut at its end.
-						for sp in clip_spans(ci):
+						for sp in _spans(flat, ci):
 							var a0 := float(sp[0])
 							if a0 < s0 or a0 >= s1:
 								continue
@@ -694,7 +808,7 @@ func to_song(mode := "timeline") -> AKSong:
 						continue
 				if l == null:
 					continue
-				for sp in clip_spans(ci):
+				for sp in _spans(flat, ci):
 					var from := maxf(s0, float(sp[0]))
 					var to := minf(s1, float(sp[1]))
 					if to <= from:

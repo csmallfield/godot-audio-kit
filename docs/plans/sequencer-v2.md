@@ -66,7 +66,9 @@ Named numbers a game sets, beyond intensity.
 - A scene placed on the timeline is a linked block: editing the scene updates every place it's used. **Unlink** turns one block into ordinary clips.
 - Paint remains as the unlinked form.
 
-**Gate:** editing a cell of a linked scene changes the timeline's compiled song; unlinking freezes it.
+**Gate** (`tests/test_linked_scenes.gd`): a block sounds exactly as the painted scene does; editing a cell of the scene changes the linked timeline's song, in every block of it, and not a painted one; unlinking gives clips that sound the same and no longer follow; a clip or a transition's fill placed over a block plays there and leaves it whole; linking trims what was there; the Sequencer page links, shows, renames, deletes and unlinks blocks through its own controls; the timeline plays live as it bakes.
+
+**Status:** built on `sequencer-linked-scenes`. The gate passes; live against bake measures 149 dB.
 
 ### 5. Automation and polish
 
