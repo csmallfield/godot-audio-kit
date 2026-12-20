@@ -122,6 +122,7 @@ var _take_menu: OptionButton
 var _audio_row: HBoxContainer
 var _trans_box: VBoxContainer
 var _trans_paint: SpinBox
+var _game_box: VBoxContainer
 const LEAVE := ["", "bar", "section", "beat", "now"]
 const LEAVE_LABELS := ["as asked", "next bar", "end of scene", "next beat", "now"]
 var _audio_ctl := {}
@@ -518,6 +519,246 @@ func set_clip(ci: int, key: String, value: Variant) -> void:
 	commit({timeline = tl}, "Clip " + key)
 
 
+# ------------------------------------------------------------------ game parameters
+
+func _params_copy() -> Array[Dictionary]:
+	return _typed(arrangement.parameters)
+
+
+## Add a parameter a game can set (0 to 1 until changed). Returns its index.
+func add_parameter(parameter_name := "") -> int:
+	var ps := _params_copy()
+	var n := parameter_name.strip_edges() if parameter_name.strip_edges() != "" else "param %d" % (ps.size() + 1)
+	while arrangement.parameter_index(n) >= 0:
+		n += "+"
+	ps.append({name = n, min = 0.0, max = 1.0, default = 0.0, links = [], scenes = []})
+	commit({parameters = ps}, "Add parameter")
+	return ps.size() - 1
+
+
+func delete_parameter(pi: int) -> void:
+	if pi < 0 or pi >= arrangement.parameters.size():
+		return
+	var ps := _params_copy()
+	var vals := arrangement.parameter_values.duplicate()
+	vals.erase(String(ps[pi].get("name", "")))
+	ps.remove_at(pi)
+	commit({parameters = ps, parameter_values = vals}, "Delete parameter")
+
+
+## Set a parameter's name, min, max or default.
+func set_parameter_key(pi: int, key: String, value: Variant) -> void:
+	if pi < 0 or pi >= arrangement.parameters.size():
+		return
+	var ps := _params_copy()
+	var props := {}
+	if key == "name":
+		var n := String(value).strip_edges()
+		if n == "" or (arrangement.parameter_index(n) >= 0 and arrangement.parameter_index(n) != pi):
+			_say("A parameter needs a name of its own")
+			return
+		var vals := arrangement.parameter_values.duplicate()
+		var old := String(ps[pi].get("name", ""))
+		if vals.has(old):
+			vals[n] = vals[old]
+			vals.erase(old)
+		props["parameter_values"] = vals
+		value = n
+	ps[pi][key] = value
+	props["parameters"] = ps
+	commit(props, "Parameter " + key)
+
+
+## Link a parameter to a track's level or an effect setting (AKArrangement.link_targets).
+func add_link(pi: int, target := "", at_min := -18.0, at_max := 0.0) -> int:
+	if pi < 0 or pi >= arrangement.parameters.size():
+		return -1
+	var ps := _params_copy()
+	var links: Array = (ps[pi].get("links", []) as Array).duplicate(true)
+	var t := target
+	if t == "":
+		var all := arrangement.link_targets()
+		t = String(all[0].target) if not all.is_empty() else ""
+	links.append({target = t, at_min = at_min, at_max = at_max})
+	ps[pi]["links"] = links
+	commit({parameters = ps}, "Add link")
+	return links.size() - 1
+
+
+## Set a link's target, at_min or at_max (null deletes the link).
+func set_link(pi: int, li: int, key: String, value: Variant) -> void:
+	if pi < 0 or pi >= arrangement.parameters.size():
+		return
+	var ps := _params_copy()
+	var links: Array = (ps[pi].get("links", []) as Array).duplicate(true)
+	if li < 0 or li >= links.size():
+		return
+	if value == null:
+		links.remove_at(li)
+	else:
+		links[li][key] = value
+	ps[pi]["links"] = links
+	commit({parameters = ps}, "Link " + key)
+
+
+## Have a parameter play `scene` while it is at or above `above`.
+func add_scene_rule(pi: int, above := 0.0, scene := "") -> int:
+	if pi < 0 or pi >= arrangement.parameters.size() or arrangement.scenes.is_empty():
+		return -1
+	var ps := _params_copy()
+	var rules: Array = (ps[pi].get("scenes", []) as Array).duplicate(true)
+	rules.append({above = above, scene = scene if scene != "" else String(arrangement.scenes[0].get("name", ""))})
+	ps[pi]["scenes"] = rules
+	commit({parameters = ps}, "Add scene rule")
+	return rules.size() - 1
+
+
+## Set a scene rule's above or scene (null deletes it).
+func set_scene_rule(pi: int, si: int, key: String, value: Variant) -> void:
+	if pi < 0 or pi >= arrangement.parameters.size():
+		return
+	var ps := _params_copy()
+	var rules: Array = (ps[pi].get("scenes", []) as Array).duplicate(true)
+	if si < 0 or si >= rules.size():
+		return
+	if value == null:
+		rules.remove_at(si)
+	else:
+		rules[si][key] = value
+	ps[pi]["scenes"] = rules
+	commit({parameters = ps}, "Scene rule " + key)
+
+
+## Rehearse a parameter: set its value as a game would. The music playing
+## follows at once; the value is also what a bake is made at.
+func set_parameter(parameter_name: String, value: float) -> void:
+	if arrangement.parameter_index(parameter_name) < 0:
+		return
+	var vals := arrangement.parameter_values.duplicate()
+	vals[parameter_name] = value
+	commit({parameter_values = vals}, "Parameter value", true)
+
+
+func _build_game() -> void:
+	if _game_box == null or arrangement == null:
+		return
+	for c in _game_box.get_children():
+		_game_box.remove_child(c)
+		c.queue_free()
+	if arrangement.parameters.is_empty():
+		var hint := Label.new()
+		hint.text = "No parameters. A parameter is a number your game sets while the music plays (speed, danger, health): link it to a track's level or an effect's setting, or have it choose the scene."
+		hint.modulate = Color(0.7, 0.7, 0.7)
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_game_box.add_child(hint)
+	var targets := arrangement.link_targets()
+	for pi in arrangement.parameters.size():
+		var p: Dictionary = arrangement.parameters[pi]
+		var pname := String(p.get("name", ""))
+		var box := VBoxContainer.new()
+		box.name = "param_%d" % pi
+		_game_box.add_child(box)
+		var row := HFlowContainer.new()
+		box.add_child(row)
+		var ne := LineEdit.new()
+		ne.name = "name"
+		ne.text = pname
+		ne.custom_minimum_size = AKUiScale.px(110, 0)
+		ne.tooltip_text = "The name a game uses: $Music.set_parameter(\"%s\", value)" % pname
+		ne.text_submitted.connect(func(t: String) -> void: set_parameter_key(pi, "name", t))
+		row.add_child(ne)
+		for spec: Array in [["min", "from"], ["max", "to"], ["default", "starts at"]]:
+			var key: String = spec[0]
+			var sp := _spin(row, spec[1], float(p.get(key, 0.0)), -100000, 100000, 0.01, func(v: float) -> void: set_parameter_key(pi, key, v))
+			sp.name = key
+			sp.custom_minimum_size = AKUiScale.px(76, 0)
+		var lo := float(p.get("min", 0.0))
+		var hi := float(p.get("max", 1.0))
+		var vl := Label.new()
+		vl.text = "  Try it:"
+		row.add_child(vl)
+		var sl := HSlider.new()
+		sl.name = "value"
+		sl.min_value = minf(lo, hi)
+		sl.max_value = maxf(lo, hi)
+		sl.step = absf(hi - lo) / 200.0 if hi != lo else 0.01
+		sl.value = arrangement.parameter_value(pname)
+		sl.custom_minimum_size = AKUiScale.px(220, 0)
+		sl.tooltip_text = "Move it as the game would: the music playing follows. Where you leave it is what a bake uses."
+		row.add_child(sl)
+		var vt := Label.new()
+		vt.name = "value_text"
+		vt.text = "%.2f" % sl.value
+		vt.custom_minimum_size = AKUiScale.px(44, 0)
+		row.add_child(vt)
+		sl.value_changed.connect(func(v: float) -> void:
+			vt.text = "%.2f" % v
+			set_parameter(pname, v))
+		_button(row, "x", func() -> void: delete_parameter(pi)).tooltip_text = "Delete this parameter"
+		var links: Array = p.get("links", [])
+		for li in links.size():
+			var l: Dictionary = links[li]
+			var lrow := HFlowContainer.new()
+			lrow.name = "link_%d" % li
+			box.add_child(lrow)
+			var ml := Label.new()
+			ml.text = "      moves"
+			lrow.add_child(ml)
+			var ob := OptionButton.new()
+			ob.name = "target"
+			var sel := -1
+			for ti in targets.size():
+				ob.add_item(String(targets[ti].label))
+				if String(targets[ti].target) == String(l.get("target", "")):
+					sel = ti
+			if sel < 0:
+				ob.add_item("(missing) " + String(l.get("target", "")))
+				sel = ob.item_count - 1
+			ob.select(sel)
+			ob.item_selected.connect(func(i: int) -> void:
+				if i < targets.size():
+					set_link(pi, li, "target", String(targets[i].target)))
+			lrow.add_child(ob)
+			var a := _spin(lrow, "from", float(l.get("at_min", 0.0)), -100000, 100000, 0.01, func(v: float) -> void: set_link(pi, li, "at_min", v))
+			a.name = "at_min"
+			a.tooltip_text = "Its value when the parameter is at its lowest"
+			a.custom_minimum_size = AKUiScale.px(90, 0)
+			var b := _spin(lrow, "to", float(l.get("at_max", 0.0)), -100000, 100000, 0.01, func(v: float) -> void: set_link(pi, li, "at_max", v))
+			b.name = "at_max"
+			b.tooltip_text = "Its value when the parameter is at its highest"
+			b.custom_minimum_size = AKUiScale.px(90, 0)
+			_button(lrow, "x", func() -> void: set_link(pi, li, "target", null)).tooltip_text = "Remove this link"
+		var rules: Array = p.get("scenes", [])
+		var snames := arrangement.scene_names()
+		for si in rules.size():
+			var r: Dictionary = rules[si]
+			var srow := HFlowContainer.new()
+			srow.name = "scene_%d" % si
+			box.add_child(srow)
+			var ab := _spin(srow, "      at or above", float(r.get("above", 0.0)), -100000, 100000, 0.01, func(v: float) -> void: set_scene_rule(pi, si, "above", v))
+			ab.name = "above"
+			ab.custom_minimum_size = AKUiScale.px(76, 0)
+			var pl := Label.new()
+			pl.text = "plays"
+			srow.add_child(pl)
+			var so := OptionButton.new()
+			so.name = "scene"
+			for sn in snames:
+				so.add_item(String(sn))
+			so.select(maxi(0, snames.find(String(r.get("scene", "")))))
+			so.item_selected.connect(func(i: int) -> void: set_scene_rule(pi, si, "scene", String(snames[i])))
+			srow.add_child(so)
+			_button(srow, "x", func() -> void: set_scene_rule(pi, si, "scene", null)).tooltip_text = "Remove this rule"
+		var arow := HFlowContainer.new()
+		box.add_child(arow)
+		var pad := Label.new()
+		pad.text = "     "
+		arow.add_child(pad)
+		_button(arow, "+ Link", func() -> void: add_link(pi)).tooltip_text = "Have this parameter move a track's level or a setting of one of its effects"
+		_button(arow, "+ Scene", func() -> void: add_scene_rule(pi)).tooltip_text = "Have this parameter choose the scene: each rule plays its scene while the value is at or above its number"
+		box.add_child(HSeparator.new())
+
+
 # ------------------------------------------------------------------ transitions
 
 ## Add a rule for moving between scenes (from any to any until set).
@@ -708,6 +949,13 @@ static func _typed(a: Array) -> Array[Dictionary]:
 
 
 func _after_edit() -> void:
+	if _last_props.size() == 1 and String(_last_props[0]) == "parameter_values":
+		# A parameter moved, as a game would move it: the music follows, and
+		# nothing is rebuilt (the slider being dragged stays).
+		if live and playing != "":
+			for p: Dictionary in arrangement.parameters:
+				live.set_parameter(String(p.name), arrangement.parameter_value(String(p.name)), 0.05)
+		return
 	_sync_takes()
 	_sync_audio()
 	if armed_track != "" and arrangement.track_index(armed_track) < 0:
@@ -720,6 +968,8 @@ func _after_edit() -> void:
 	_build_tracks()
 	if _trans_box and (_trans_box.get_child_count() == 0 or _last_props.is_empty() or _last_props.has("transitions") or _last_props.has("scenes") or _last_props.has("tracks")):
 		_build_transitions()
+	if _game_box and (_game_box.get_child_count() == 0 or _last_props.is_empty() or _last_props.has("parameters") or _last_props.has("scenes") or _last_props.has("tracks")):
+		_build_game()
 	if playing == "":
 		return
 	if _last_props.has("master_fx"):
@@ -808,7 +1058,15 @@ func stop() -> void:
 	timeline_view.playhead_bar = -1.0
 
 
+## Start live playback from the arrangement's own parameter values.
+func _reset_parameters() -> void:
+	if live:
+		for p: Dictionary in arrangement.parameters:
+			live.set_parameter(String(p.get("name", "")), arrangement.parameter_value(String(p.get("name", ""))))
+
+
 func _prepare() -> void:
+	_reset_parameters()
 	_start_output()
 	along.ids.clear()
 	var m := AKCueMap.new()
@@ -852,6 +1110,8 @@ func _song_copy(s: AKSong) -> AKSong:
 	c.master_fx = s.master_fx.duplicate(true)
 	c.stingers = s.stingers.duplicate(true)
 	c.bridges = s.bridges.duplicate(true)
+	c.parameters = s.parameters.duplicate(true)
+	c.base_group_fx = s.base_group_fx.duplicate(true)
 	c.intensity_lanes = s.intensity_lanes.duplicate(true)
 	c.lane_groups = s.lane_groups.duplicate(true)
 	c.group_fx = s.group_fx.duplicate(true)
@@ -1329,6 +1589,7 @@ func _set_arrangement(a: AKArrangement) -> void:
 	_sync_toolbar()
 	_build_tracks()
 	_build_transitions()
+	_build_game()
 	tempo_changed.emit(a.tempo.bpm)
 
 
@@ -1652,6 +1913,19 @@ func _build() -> void:
 	_trans_box = VBoxContainer.new()
 	_trans_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	trscroll.add_child(_trans_box)
+
+	var gv := VBoxContainer.new()
+	gv.name = "Game"
+	_views.add_child(gv)
+	var grow := HFlowContainer.new()
+	gv.add_child(grow)
+	_button(grow, "+ Parameter", func() -> void: add_parameter()).tooltip_text = "A number your game sets while the music plays"
+	var gscroll := ScrollContainer.new()
+	gscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	gv.add_child(gscroll)
+	_game_box = VBoxContainer.new()
+	_game_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gscroll.add_child(_game_box)
 
 	var tracks_head := HBoxContainer.new()
 	centre.add_child(tracks_head)

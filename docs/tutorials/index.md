@@ -1712,7 +1712,7 @@ A loop is one beat in one project. A pattern is a beat you can start from again,
 
 ## 14. A whole song, start to finish
 
-The other tutorials each cover one page. This one uses them together: you make a 24-bar synthwave track called `night_drive`. The drums come from the pattern library and play on a drum machine from the drum library, the bass is a sound you dial in on the Flavor page, the chords and lead use the kit's presets, and a creature says the song's name from a WAV file you drop onto the timeline as an audio clip. You arrange it into an intro, verse, chorus and outro, mix it with effects, and export it. It takes about an hour and a half, and you can stop after any step and come back.
+The other tutorials each cover one page. This one uses them together: you make a 24-bar synthwave track called `night_drive`. The drums come from the pattern library and play on a drum machine from the drum library, the bass is a sound you dial in on the Flavor page, the chords and lead use the kit's presets, and a creature says the song's name from a WAV file you drop onto the timeline as an audio clip. You arrange it into an intro, verse, chorus and outro, mix it with effects, export it, and then make it follow a game. It takes about an hour and a half, and you can stop after any step and come back.
 
 If you haven't done tutorials 3 and 4 yet, do those first: this one moves faster through the Loops and Sequencer pages.
 
@@ -1941,9 +1941,30 @@ Untick **Loop bars** and play the whole song once more. Listen for the sections:
 2. In the **Timeline** view, click **Bake**. The song is written to `res://audio/renders/night_drive.wav`, an ordinary audio file that plays on an **AudioStreamPlayer** without the Audio Kit.
 3. **Stems** writes one WAV per track, plus the reverb, if you want to mix in another program.
 
-To have the music follow a game instead, play the scenes live and switch them from code: tutorial 4, Step 6. The markers you added let a game jump to a section by name.
+To have the music follow a game instead, play the scenes live (tutorial 4, Step 6) and drive them with a parameter: the next step. The markers you added let a game jump to a section by name.
 
-### Step 12: change any part
+### Step 12: let a game drive it
+
+![One parameter that opens a filter, raises the bass and chooses the scene](images/song_game.png)
+
+A game doesn't play a song from start to finish: it changes the music as things happen. A **parameter** is a number the game sets, and you decide here what it moves. This step makes one called `energy`.
+
+1. First give it something to move. In the **Mixer**, click the chords' **FX** button and add a **filter** after **Add:**. It's a low-pass: it removes the top of the sound, more as its cutoff goes down.
+2. Click **Game** (7), then **+ Parameter** (1). Type `energy` in the name box and press Enter. It runs **from 0 to 1** and **starts at 0** (2).
+3. Click **+ Link** (6). In the new row (4), choose **chords filter cutoff hz** in the menu, and set **from 500** and **to 12000**. At energy 0 the chords are muffled; at 1 they're fully open.
+4. Click **+ Link** again, choose **bass level (dB)**, and set **from -9** and **to 0**. The bass comes up with the energy.
+5. Click **+ Scene** twice (5). Set the first rule to **at or above 0** plays **verse**, and the second to **at or above 0.6** plays **chorus**.
+6. Go to **Scenes** and click **verse** to play it. Come back to **Game** and drag the **Try it** slider (3) slowly to the right. The chords brighten and the bass rises as you drag. When you pass 0.6, the fill from Step 7 plays on the next bar and the chorus starts with its crash. Drag back below 0.6 and it returns to the verse.
+
+In a game, one line does what the slider does:
+
+```gdscript
+$Music.set_parameter("energy", player.speed / player.top_speed)
+```
+
+Call it as often as you like, every frame if you want: the music glides to each new value. Where you leave the slider is the value a bake uses, so put it back at 0 before you bake the song in Step 11, or bake it wherever you like the sound.
+
+### Step 13: change any part
 
 Every part of the song is a file you can replace without rebuilding the rest.
 

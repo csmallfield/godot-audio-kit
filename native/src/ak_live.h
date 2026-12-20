@@ -49,6 +49,11 @@ public:
 	// A bus's insert chain: compiled effect specs (AKStreamFx.compile), run on
 	// its dry signal after the fader; an empty array removes it. Starts clean.
 	void set_bus_fx(int id, const Array &compiled);
+	// Change the settings of a bus's insert chain as it runs: the same effects
+	// in the same order take `compiled`'s settings and keep their running
+	// state (delay lines, filter states), so a knob can move without a click.
+	// False, and nothing changed, when the chain's shape differs.
+	bool retune_bus_fx(int id, const Array &compiled);
 	// {bus id: [peak_l, peak_r], "out": [peak_l, peak_r]} of the last block.
 	Dictionary get_peaks() const;
 	void clear();

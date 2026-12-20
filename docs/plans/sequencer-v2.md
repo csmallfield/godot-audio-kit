@@ -52,11 +52,14 @@ A table per arrangement of what happens between scenes.
 
 Named numbers a game sets, beyond intensity.
 
-- An arrangement declares parameters (name, range, default). A parameter can drive a track's level, a track or master effect's setting, or which scene plays (ranges of the value mapped to scenes, switched through the phase 2 rules).
+- An arrangement declares parameters (name, range, default). A parameter can drive a track's level, a setting of a track's insert, or which scene plays (ranges of the value mapped to scenes, switched through the phase 2 rules).
 - `AKLivePlayer.set_parameter(name, value, glide_s)`.
-- A **Game** panel in the Sequencer: a slider per parameter and the scene buttons, to rehearse the game's behaviour by ear, and to record a rehearsal as a cue sheet.
+- A **Game** view in the Sequencer: a slider per parameter, to rehearse the game's behaviour by ear.
+- The native core gains `AKLiveStream.retune_bus_fx`, which gives a bus's inserts new settings while keeping their running state, so an effect setting can move without a click.
 
-**Gate:** a parameter sweep moves a filter and fades a track live as its bake does at fixed values; a parameter crossing a scene boundary switches through the matching transition.
+**Gate** (`tests/test_parameters.gd`): a bake is the song at the parameters' values; live at a value matches that bake, whether the value was there from the start or set by the game (90 dB SNR or better); a sweep retunes the insert in place with no restart and no dropout, and ends where the bake at the new value is; a parameter crossing into another scene's range switches on the bar through the matching transition; the Sequencer page edits parameters and rehearses them through its own controls.
+
+**Status:** built on `sequencer-parameters`. The gate passes; live against bake measures 141 dB. Left out: links to the master chain and the shared reverb (a master chain change restarts playback, and reverb zones already move the reverb), and recording a rehearsal as a cue sheet.
 
 ### 4. Linked scenes
 

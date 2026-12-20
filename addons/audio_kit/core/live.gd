@@ -39,6 +39,16 @@ var _bus_fx := {}
 var _probe_song: AKSong
 var _music_song: AKSong
 var _music_intensity := 1.0
+## Game parameters: name -> {value, target, rate (per second, 0 = there)}.
+var _params := {}
+var _param_frame := -1
+## The scene each parameter last asked for, so it only asks on a change.
+var _param_scene := {}
+## How many times a parameter retuned an insert chain in place, and how many
+## times it had to set one afresh (the chain restarts: the native core is too
+## old, or a setting changed a buffer's size).
+var parameter_retunes := 0
+var parameter_restarts := 0
 
 ## Game triggers. A pooled cue (pool()) plays one of a few variants rendered
 ## up front, picked at random without repeating, at the nearest prepared
@@ -204,7 +214,7 @@ func _apply_group_fx(song: AKSong, fresh: bool) -> void:
 	var want := {}
 	if song:
 		for g in song.group_fx:
-			var fx := song.fx_of(g)
+			var fx := song.fx_at(String(g), _parameter_values(song)) if not song.parameters.is_empty() else song.fx_of(g)
 			if fx.is_empty():
 				continue
 			var compiled := []
@@ -237,11 +247,125 @@ func levels() -> Dictionary:
 ## AKSong.intensity_lanes); its lanes fade in and out over about `glide_s`.
 func set_music_intensity(x: float, glide_s := 1.0) -> void:
 	_music_intensity = clampf(x, 0.0, 1.0)
+	_apply_bus_levels(glide_s)
+
+
+## Each music bus's fader: its intensity fade times what the parameters add to
+## its group's level (against what the song was compiled with).
+func _apply_bus_levels(glide_s: float) -> void:
 	var song := _seq_song if _seq_song else _music_song
 	if song == null:
 		return
+	var values := _parameter_values(song)
+	var done := {}
 	for lane in song.intensity_lanes:
-		stream.set_bus_gain(lane_bus(lane), song.intensity_gain(lane, _music_intensity), glide_s)
+		var g := song.group_of(lane)
+		stream.set_bus_gain(lane_bus(lane), song.intensity_gain(lane, _music_intensity) * _parameter_gain(song, g, values), glide_s)
+		done[g] = true
+	for g: String in song.parameter_groups():
+		if not done.has(g):
+			stream.set_bus_gain(lane_bus(g, song), _parameter_gain(song, g, values), glide_s)
+
+
+func _parameter_gain(song: AKSong, group: String, values: Dictionary) -> float:
+	if song.parameters.is_empty():
+		return 1.0
+	return AKDsp.db_to_gain(song.parameter_gain_db(group, values) - song.parameter_gain_db(group, {}))
+
+
+## The parameters' values now, for `song` ({name: value}).
+func _parameter_values(song: AKSong) -> Dictionary:
+	var out := {}
+	for p: Dictionary in song.parameters:
+		var n := String(p.name)
+		out[n] = float(_params[n].value) if _params.has(n) else float(p.get("value", p.get("default", 0.0)))
+	return out
+
+
+## Set a game parameter of the song (AKSong.parameters, from an arrangement's
+## parameters): the levels and effect settings linked to it move there over
+## `glide_s`, and a parameter with scenes switches to the one for its value on
+## the next bar, through the song's transitions. Values keep across songs, so
+## set one before or after starting the music. Call update() every frame
+## while one glides (AKLivePlayer does).
+func set_parameter(parameter_name: String, value: float, glide_s := 0.0) -> void:
+	var cur := get_parameter(parameter_name)
+	var st: Dictionary = _params.get(parameter_name, {value = cur, target = cur, rate = 0.0})
+	st.target = value
+	if glide_s <= 0.0 or is_equal_approx(cur, value):
+		st.value = value
+		st.rate = 0.0
+	else:
+		st.rate = absf(value - float(st.value)) / glide_s
+	_params[parameter_name] = st
+	_param_frame = stream.get_frame()
+	_apply_parameters()
+
+
+## A parameter's value now (mid-glide, where the glide has got to).
+func get_parameter(parameter_name: String) -> float:
+	if _params.has(parameter_name):
+		return float(_params[parameter_name].value)
+	var song := _seq_song if _seq_song else _music_song
+	if song:
+		for p: Dictionary in song.parameters:
+			if String(p.name) == parameter_name:
+				return float(p.get("value", p.get("default", 0.0)))
+	return 0.0
+
+
+## Move gliding parameters on by the time since the last call.
+func _advance_parameters() -> void:
+	var now: int = stream.get_frame()
+	var dt := float(now - _param_frame) / AK.sample_rate if _param_frame >= 0 else 0.0
+	_param_frame = now
+	var moved := false
+	for n in _params:
+		var st: Dictionary = _params[n]
+		if float(st.rate) <= 0.0:
+			continue
+		st.value = move_toward(float(st.value), float(st.target), float(st.rate) * maxf(dt, 0.0))
+		if is_equal_approx(float(st.value), float(st.target)):
+			st.value = st.target
+			st.rate = 0.0
+		moved = true
+	if moved:
+		_apply_parameters()
+
+
+## Put the parameters' values on the mix: bus levels, insert settings (retuned
+## in place when the native core can), and the scene a parameter asks for.
+func _apply_parameters() -> void:
+	var song := _seq_song if _seq_song else _music_song
+	if song == null or song.parameters.is_empty():
+		return
+	var values := _parameter_values(song)
+	_apply_bus_levels(0.03)
+	for g: String in song.base_group_fx:
+		var compiled := []
+		for spec in song.fx_at(g, values):
+			compiled.append(AKStreamFx.compile(spec))
+		var bus := lane_bus(g, song)
+		if compiled.is_empty() or (_bus_fx.has(bus) and var_to_str(_bus_fx[bus]) == var_to_str(compiled)):
+			continue
+		if _bus_fx.has(bus) and stream.has_method(&"retune_bus_fx") and stream.retune_bus_fx(bus, compiled):
+			parameter_retunes += 1
+		else:
+			stream.set_bus_fx(bus, compiled)
+			parameter_restarts += 1
+		_bus_fx[bus] = compiled
+	if _seq_song == song and not _seq_inst.is_empty() and _seq_follow == &"loop":
+		for p: Dictionary in song.parameters:
+			if (p.get("scenes", []) as Array).is_empty():
+				continue
+			var want := AKSong.scene_at(p, float(values[String(p.name)]))
+			if want == "" or _param_scene.get(String(p.name), "") == want:
+				continue
+			_param_scene[String(p.name)] = want
+			var heading := int(_seq_then) if _seq_then >= 0 else (int(_seq_queue) if _seq_queue >= 0 else int(_seq_inst.si))
+			if heading < _seq_sections and String(_seq_layout[heading].name) == want:
+				continue
+			song_queue(want, &"bar")
 
 
 func get_music_intensity() -> float:
@@ -507,6 +631,12 @@ func song_play(song: AKSong, follow: StringName = &"song", section := "", delay_
 	_seq_pan.clear()
 	_seq_queue = -1
 	_seq_then = -1
+	_param_scene.clear()
+	for p: Dictionary in song.parameters:
+		# The scene the song starts on is the caller's choice: a parameter only
+		# switches when its value moves to another scene's range.
+		_param_scene[String(p.name)] = AKSong.scene_at(p, float(_parameter_values(song)[String(p.name)]))
+	_apply_bus_levels(0.0)
 	var now: int = stream.get_frame() + roundi(maxf(0.0, delay_s) * AK.sample_rate)
 	_seq_origin = now
 	_apply_group_fx(song, true)
@@ -649,6 +779,7 @@ func song_position() -> Dictionary:
 ## Render and schedule what the next `lookahead_s` needs. Cheap when nothing
 ## is due; call it every frame.
 func update() -> void:
+	_advance_parameters()
 	if _seq_song == null:
 		return
 	var now: int = stream.get_frame()

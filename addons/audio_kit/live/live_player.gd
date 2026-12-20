@@ -80,7 +80,11 @@ func setup() -> bool:
 	live = AKLive.new()
 	live.lookahead_s = lookahead_s
 	live.prepare([], cue_map if cue_map else AKCueMap.new())
-	live.section_started.connect(func(n: String, _f: int) -> void: section_started.emit(n))
+	live.section_started.connect(func(n: String, _f: int) -> void:
+		# A parameter can switch scenes too: keep current_scene true.
+		if arrangement_mode == "scenes" and arrangement and arrangement.scene_index(n) >= 0:
+			current_scene = n
+		section_started.emit(n))
 	for cue in pools:
 		var spec: Variant = pools[cue]
 		if spec is Dictionary:
@@ -222,6 +226,20 @@ func song_stop(quantize: StringName = &"bar") -> void:
 func set_music_intensity(x: float, glide_s := 1.0) -> void:
 	if live:
 		live.set_music_intensity(x, glide_s)
+
+
+## Set one of the arrangement's parameters (AKArrangement.parameters) from
+## game state: the track levels and effect settings linked to it move there
+## over `glide_s`, and a parameter with scenes switches scene when its value
+## crosses into another's range, on the next bar and through the transitions.
+##   $Music.set_parameter("speed", car.speed / car.top_speed, 0.1)
+func set_parameter(parameter_name: String, value: float, glide_s := 0.1) -> void:
+	if live:
+		live.set_parameter(parameter_name, value, glide_s)
+
+
+func get_parameter(parameter_name: String) -> float:
+	return live.get_parameter(parameter_name) if live else 0.0
 
 
 func set_lane_gain(lane: StringName, db: float, glide_s := 0.2) -> void:
