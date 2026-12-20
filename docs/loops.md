@@ -145,6 +145,7 @@ markers = [{name = "intro", bar = 0.0}, {name = "race", bar = 4.0}]
 | `markers` | `{name, bar}`: where the timeline's sections start |
 | `length_bars` | The timeline's length; 0 = to the end of the last clip |
 | `transitions` | Rules for moving between scenes: when to leave, a fill on the way, a stinger on arrival (Transitions, below) |
+| `parameters`, `parameter_values` | Numbers a game sets that move levels, effect settings and the scene; and their values for bakes (Parameters, below) |
 | `stingers`, `reverb`, `master_fx`, `intensity` | As on `AKSong` |
 
 **Compiling.** Scenes: one section per scene, each loop repeating to fill it. Timeline: sections cut at the markers (before the first, "start"); each clip contributes the part of its loop that falls in the section, so a clip crossing a marker carries on in phase. A track plays one clip at a time: where clips overlap, the one that starts later plays and the earlier one resumes after it (`clip_spans`). Tracks become lanes named for the track (a synth or sample loop on "bass" is lane `bass`; a drum loop on "drums" is `drums.kick`, `drums.snare` ...). A track's `gain_db`, `pan` and `send` become the song's `mix` for its lanes, its `intensity` range `intensity_lanes`; muted tracks, and with any solo the others, are left out. A track's lanes form one group (`AKSong.lane_groups`) and its `fx` become the group's insert chain (`AKSong.group_fx`): see Track effects below. Compiled songs are cached by a hash of the arrangement and its loops (`key()`), so call `to_song` freely, but don't modify what it returns: copy it.
@@ -172,6 +173,30 @@ transitions = [{from = "verse", to = "chorus", leave = "bar", bars = 1,
 - `to_song("scenes")` writes the rules into `AKSong.bridges` (`{from, to, leave, sections}`, a bridge section per bar of `from` the switch can leave at, named `verse>chorus@2`) and the stingers into `AKSong.stingers`. Bridges aren't part of the song played straight through or baked; `AKLive.song_queue` plays them. `section_started` fires for a bridge with its name, then for the scene.
 - Live, a switch through a bridge matches a bake of the same sequence (111 dB SNR or better in `tests/test_transitions.gd`).
 - On the timeline a change is known ahead, so the fill goes in the bars before it: `painted_transition(i, at_bar)` gives a new timeline with rule `i`'s fill over the bars before `at_bar`, touching only the fill's tracks. Stingers aren't painted.
+
+**Parameters.** `parameters` are named numbers a game sets while the music plays, each moving things in the mix.
+
+```gdscript
+parameters = [{name = "speed", min = 0.0, max = 1.0, default = 0.0,
+	links = [{target = "chords.fx1.cutoff_hz", at_min = 400.0, at_max = 12000.0},
+		{target = "lead.gain_db", at_min = -60.0, at_max = 0.0}],
+	scenes = [{above = 0.0, scene = "cruise"}, {above = 0.8, scene = "chase"}]}]
+parameter_values = {"speed": 0.0}
+```
+
+| Key | What it is |
+| --- | --- |
+| `name`, `min`, `max`, `default` | What the game calls it, its range, and where it starts |
+| `links` | `{target, at_min, at_max, curve}`: what it moves, and that thing's value at the parameter's min and max |
+| `scenes` | `{above, scene}`: the scene to play while the value is at or above `above` (the highest one reached wins) |
+
+- A link's `target` is `"<track>.gain_db"`, added to the track's level (−60 is as good as silent), or `"<track>.fx<n>.<setting>"`, a setting of the track's nth insert counted from 1. `link_targets()` lists every target the tracks offer; the settings are those an effect can change as it runs (`AKStreamFx.MOD_KEYS`).
+- Between the ends a link moves along a line, or evenly in ratio for settings named `*_hz` when both ends are above 0, which is how pitch and brightness are heard. `curve = "lin"` or `"exp"` says otherwise.
+- `parameter_values` are the values a bake is made at and where live playback starts (a missing one is the parameter's default). `to_song` puts them into the song's levels and inserts, and the rules into `AKSong.parameters` for live moves.
+- Live, `AKLive.set_parameter(name, value, glide_s)` (or `AKLivePlayer.set_parameter`) moves the levels on the tracks' buses and retunes the inserts in place, keeping their running state, so a filter sweeps without a click or a restart. That needs a native core with `AKLiveStream.retune_bus_fx`; an older one restarts the insert instead (`AKLive.parameter_restarts` counts those).
+- A parameter with `scenes` switches when its value moves into another scene's range: on the next bar, through the transitions. The scene the music was started on stays until then.
+- Live at a value matches a bake at that value (141 dB SNR in `tests/test_parameters.gd`), and after a sweep the music is where the bake at the new value is.
+- Not linked in this phase: the master chain and the shared reverb.
 
 **Audio clips.** A clip's or a scene cell's `loop` can be a sound instead of a loop: an `AKSample` (or its path), a `.wav`/`.aif`/`.ogg`, or a kit-made sound's recipe. `AKArrangement.is_audio(v)` tells which, `sample_of(v)` gives the sound, and `source_bars(v)` its length in whole bars at the arrangement's tempo.
 
@@ -221,6 +246,7 @@ $Music.play_timeline("intro")            # or the fixed piece, from a marker
 ```
 
 - A switch follows the arrangement's `transitions`: the rule for the two scenes sets when it leaves, plays its fill on the way and its stinger on arrival, with no extra code. `section_started` fires for the bridge (`"menu>race@1"`) and then for the scene.
+- `$Music.set_parameter("speed", 0.7, 0.1)` sets one of the arrangement's `parameters` from game state: the levels and effect settings linked to it glide there over the last argument's seconds, and a parameter with scenes switches scene when its value crosses into another's range. Call it as often as you like. Values set before the music starts are kept. `get_parameter(name)` reads one back, mid-glide included.
 - `play_scene` starts the scenes (`to_song("scenes")`) on the first call and queues a switch after that; `current_scene` and `arrangement_mode` say what's playing; `section_started` fires when a scene starts sounding. With `autoplay_song`, the player starts on `autoplay_scene` (or the first scene; "timeline" plays the timeline).
 - While an arrangement plays, its `reverb` and `master_fx` are the mixer's; the player's `cue_map` still gives `trigger()` its sounds and the ducking.
 - `audio_output = false` keeps the player silent while code pulls the stream (`live.render_playing`), as the tests do.

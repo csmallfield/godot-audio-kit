@@ -52,6 +52,18 @@ extends Resource
 ## `from` is in phase); empty for none. Bridges aren't part of the song played
 ## straight through or baked. An arrangement writes these from its transitions.
 @export var bridges: Array[Dictionary] = []
+## Game parameters (AKLive.set_parameter): named numbers that move the mix
+## while the song plays. [{name, min, max, default, value, links, scenes}]:
+## `links` are [{kind = "gain", group, at_min, at_max, curve, baked_db}] (a
+## group's level in dB; `baked_db` is what `value` already put into `mix`) and
+## [{kind = "fx", group, index, key, at_min, at_max, curve}] (a setting of the
+## group's insert `index`, counted from 0); `scenes` are [{above, scene}]: the
+## section to play while the parameter is at or above `above`. `value` is what
+## `mix` and `group_fx` were made with, so a bake is the song at those values.
+## An arrangement writes these from its parameters.
+@export var parameters: Array[Dictionary] = []
+## `group_fx` before the parameters moved its settings: what links start from.
+@export var base_group_fx: Dictionary = {}
 ## Lanes mixed together before effects: lane name -> group (an
 ## arrangement's track). Live, a group shares one bus (one fader, one meter).
 @export var lane_groups: Dictionary = {}
@@ -300,6 +312,74 @@ func render(with_stems := false, master := true, send_bus: AKBuffer = null) -> D
 ## The group a lane is mixed in (its own name when it's in none).
 func group_of(lane: Variant) -> String:
 	return String(lane_groups.get(String(lane), lane_groups.get(StringName(lane), String(lane))))
+
+
+## A parameter link's value when its parameter `p` is at `v`: from `at_min` at
+## the parameter's min to `at_max` at its max, along a line ("lin") or, for
+## frequencies and times, evenly in ratio ("exp": the default for settings
+## named *_hz, when both ends are above 0).
+static func link_value(link: Dictionary, p: Dictionary, v: float) -> float:
+	var lo := float(p.get("min", 0.0))
+	var hi := float(p.get("max", 1.0))
+	var t := clampf((v - lo) / (hi - lo), 0.0, 1.0) if hi != lo else 0.0
+	var a := float(link.get("at_min", 0.0))
+	var b := float(link.get("at_max", 0.0))
+	var curve := String(link.get("curve", ""))
+	if curve == "":
+		curve = "exp" if String(link.get("key", "")).ends_with("_hz") else "lin"
+	if curve == "exp" and a > 0.0 and b > 0.0:
+		return a * pow(b / a, t)
+	return lerpf(a, b, t)
+
+
+## The section a parameter with `scenes` asks for at `v` ("" = none).
+static func scene_at(p: Dictionary, v: float) -> String:
+	var best := ""
+	var best_above := -INF
+	for s: Dictionary in p.get("scenes", []):
+		var above := float(s.get("above", 0.0))
+		if v >= above and above >= best_above:
+			best_above = above
+			best = String(s.get("scene", ""))
+	return best
+
+
+## What the parameters add to a group's level in dB, at `values` ({name: value};
+## a parameter missing there is at the value the song was made with).
+func parameter_gain_db(group: String, values: Dictionary) -> float:
+	var db := 0.0
+	for p: Dictionary in parameters:
+		var v := float(values.get(String(p.name), p.get("value", p.get("default", 0.0))))
+		for l: Dictionary in p.get("links", []):
+			if String(l.get("kind", "")) == "gain" and String(l.get("group", "")) == group:
+				db += link_value(l, p, v)
+	return db
+
+
+## A group's insert effects with the parameters at `values`.
+func fx_at(group: String, values: Dictionary) -> Array:
+	var base: Variant = base_group_fx.get(group, fx_of(group))
+	var out := []
+	for spec: Dictionary in (base if base is Array else []):
+		out.append(spec.duplicate(true))
+	for p: Dictionary in parameters:
+		var v := float(values.get(String(p.name), p.get("value", p.get("default", 0.0))))
+		for l: Dictionary in p.get("links", []):
+			if String(l.get("kind", "")) == "fx" and String(l.get("group", "")) == group:
+				var i := int(l.get("index", -1))
+				if i >= 0 and i < out.size():
+					out[i][String(l.key)] = link_value(l, p, v)
+	return out
+
+
+## The groups a parameter moves (levels and effects).
+func parameter_groups() -> Array:
+	var out := []
+	for p: Dictionary in parameters:
+		for l: Dictionary in p.get("links", []):
+			if not out.has(String(l.get("group", ""))):
+				out.append(String(l.get("group", "")))
+	return out
 
 
 ## A group's insert effects ([] for none).

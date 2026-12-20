@@ -39,6 +39,22 @@
 ## phase (`keep`, on unless false), and a bridge always leaves on a bar line.
 ## `stinger` (a recipe or a sound) plays as `to` starts.
 ##
+## Parameters. `parameters` are named numbers a game sets while the music
+## plays (AKLivePlayer.set_parameter), each moving things in the mix:
+##
+##   parameters = [{name = "speed", min = 0.0, max = 1.0, default = 0.0,
+##       links = [{target = "chords.fx1.cutoff_hz", at_min = 400.0, at_max = 12000.0},
+##                {target = "lead.gain_db", at_min = -60.0, at_max = 0.0}],
+##       scenes = [{above = 0.0, scene = "cruise"}, {above = 0.8, scene = "chase"}]}]
+##
+## A link's `target` is "<track>.gain_db" (added to the track's level; -60 is
+## as good as silent) or "<track>.fx<n>.<setting>" (a setting of the track's nth
+## insert, counted from 1); it goes from `at_min` at the parameter's min to
+## `at_max` at its max (settings named *_hz evenly in ratio; `curve` = "lin"
+## or "exp" says otherwise). `scenes` play the scene whose `above` the value has
+## reached, switching through the transitions. `parameter_values` ({name:
+## value}) are the values a bake is made at, and where live playback starts.
+##
 ## Audio clips. A clip or a scene cell can hold a sound instead of a loop: its
 ## `loop` is then an AKSample (or the path of one, or of a .wav/.aif/.ogg,
 ## which the editor keeps an AKSample beside). The sound plays as recorded
@@ -61,6 +77,10 @@ extends Resource
 @export var stingers: Array[Dictionary] = []
 ## Rules for moving between scenes: {from, to, leave, bars, fill, keep, stinger, stinger_gain_db}.
 @export var transitions: Array[Dictionary] = []
+## Numbers a game sets: {name, min, max, default, links, scenes}.
+@export var parameters: Array[Dictionary] = []
+## The parameters' values for bakes and for where live playback starts ({name: value}).
+@export var parameter_values: Dictionary = {}
 @export var reverb: Dictionary = {room = 0.5, damp = 0.5, width = 1.0, quality = &"full", return_db = 0.0}
 @export var master_fx: Array[Dictionary] = [{type = &"dcblock"}, {type = &"loudness", target_lufs = -16.0}, {type = &"limit", ceiling_db = -1.5}]
 ## The music intensity baked renders use (tracks with an `intensity` range follow it).
@@ -219,6 +239,103 @@ func audio_loop(v: Variant, opts := {}, play_bars := 0.0, at_bar := 0.0) -> AKLo
 		_audio_loops.clear()
 	_audio_loops[k] = l
 	return l
+
+
+func parameter_index(parameter_name: String) -> int:
+	for i in parameters.size():
+		if String(parameters[i].get("name", "")) == parameter_name:
+			return i
+	return -1
+
+
+## A parameter's value: `parameter_values`', else its default, within its range.
+func parameter_value(parameter_name: String) -> float:
+	var i := parameter_index(parameter_name)
+	if i < 0:
+		return 0.0
+	var p: Dictionary = parameters[i]
+	var lo := minf(float(p.get("min", 0.0)), float(p.get("max", 1.0)))
+	var hi := maxf(float(p.get("min", 0.0)), float(p.get("max", 1.0)))
+	return clampf(float(parameter_values.get(parameter_name, parameter_values.get(StringName(parameter_name), p.get("default", lo)))), lo, hi)
+
+
+## A link's target taken apart: {kind = "gain", track} or {kind = "fx", track,
+## index (from 0), key}, or {} when it names nothing here.
+func link_target(target: String) -> Dictionary:
+	if target.ends_with(".gain_db"):
+		var tn := target.trim_suffix(".gain_db")
+		return {kind = "gain", track = tn} if track_index(tn) >= 0 else {}
+	var at := target.rfind(".fx")
+	if at < 0:
+		return {}
+	var rest := target.substr(at + 3)
+	var dot := rest.find(".")
+	if dot <= 0 or not rest.substr(0, dot).is_valid_int():
+		return {}
+	var tn2 := target.substr(0, at)
+	var ti := track_index(tn2)
+	var idx := rest.substr(0, dot).to_int() - 1
+	if ti < 0 or idx < 0 or idx >= (tracks[ti].get("fx", []) as Array).size():
+		return {}
+	return {kind = "fx", track = tn2, index = idx, key = rest.substr(dot + 1)}
+
+
+## The targets a link can have, for menus: [{target, label}], a level per
+## track and every setting of each track's inserts that can move as it plays.
+func link_targets() -> Array:
+	var out := []
+	for t in tracks:
+		var tn := String(t.get("name", ""))
+		out.append({target = tn + ".gain_db", label = "%s level (dB)" % tn})
+		var fx: Array = t.get("fx", [])
+		for i in fx.size():
+			var type := String(fx[i].get("type", ""))
+			for k in AKStreamFx.MOD_KEYS.get(type, {}):
+				out.append({target = "%s.fx%d.%s" % [tn, i + 1, k], label = "%s %s %s" % [tn, type, String(k).replace("_", " ")]})
+	return out
+
+
+## Put the parameters into a compiled song: its `parameters` for live moves,
+## and their current values into its levels and inserts, as a bake hears them.
+func _compile_parameters(song: AKSong, lanes: Dictionary) -> void:
+	if parameters.is_empty():
+		return
+	song.base_group_fx = song.group_fx.duplicate(true)
+	for p: Dictionary in parameters:
+		var pname := String(p.get("name", ""))
+		if pname == "":
+			continue
+		var v := parameter_value(pname)
+		var links := []
+		for l: Dictionary in p.get("links", []):
+			var tg := link_target(String(l.get("target", "")))
+			if tg.is_empty():
+				continue
+			var out := {kind = tg.kind, group = String(tg.track), at_min = float(l.get("at_min", 0.0)), at_max = float(l.get("at_max", 0.0)), curve = String(l.get("curve", ""))}
+			if tg.kind == "fx":
+				out["index"] = int(tg.index)
+				out["key"] = String(tg.key)
+			links.append(out)
+		var scs := []
+		for s: Dictionary in p.get("scenes", []):
+			if scene_index(String(s.get("scene", ""))) >= 0:
+				scs.append({above = float(s.get("above", 0.0)), scene = String(s.scene)})
+		var entry := {name = pname, min = float(p.get("min", 0.0)), max = float(p.get("max", 1.0)), default = float(p.get("default", 0.0)), value = v, links = links, scenes = scs}
+		for l2: Dictionary in links:
+			if l2.kind == "gain":
+				l2["baked_db"] = AKSong.link_value(l2, entry, v)
+		song.parameters.append(entry)
+	var values := {}
+	for group in song.parameter_groups():
+		var db := song.parameter_gain_db(group, values)
+		if db != 0.0:
+			for lane in lanes:
+				if String(lanes[lane]) == group:
+					var m: Dictionary = song.mix.get(lane, {})
+					m["gain_db"] = float(m.get("gain_db", 0.0)) + db
+					song.mix[lane] = m
+		if song.base_group_fx.has(group):
+			song.group_fx[group] = song.fx_at(group, values)
 
 
 ## The rule for going from one scene to another: its index in `transitions`,
@@ -600,6 +717,7 @@ func to_song(mode := "timeline") -> AKSong:
 		var fx: Array = t.get("fx", [])
 		if not fx.is_empty():
 			song.group_fx[String(lanes[lane])] = fx.duplicate(true)
+	_compile_parameters(song, lanes)
 	_songs[k] = song
 	return song
 
@@ -635,7 +753,7 @@ func describe() -> Dictionary:
 			_describe_loop(r.get("stinger"), loops)
 	return {tempo = {bpm = tempo.bpm, beats_per_bar = tempo.beats_per_bar, offset_s = tempo.offset_s, changes = tempo.changes},
 		tracks = tracks, scenes = scenes, timeline = timeline, markers = markers, length_bars = length_bars,
-		stingers = stingers, transitions = transitions, reverb = reverb, master_fx = master_fx, intensity = intensity, loops = loops}
+		stingers = stingers, transitions = transitions, parameters = parameters, parameter_values = parameter_values, reverb = reverb, master_fx = master_fx, intensity = intensity, loops = loops}
 
 
 func _describe_loop(v: Variant, into: Dictionary) -> void:

@@ -19,6 +19,7 @@ void AKLiveStream::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_bus_gain", "id", "gain", "glide_s"), &AKLiveStream::set_bus_gain, DEFVAL(0.0));
 	ClassDB::bind_method(D_METHOD("set_bus_duck", "id", "source", "depth_db", "full", "attack_s", "release_s"), &AKLiveStream::set_bus_duck);
 	ClassDB::bind_method(D_METHOD("set_bus_fx", "id", "compiled"), &AKLiveStream::set_bus_fx);
+	ClassDB::bind_method(D_METHOD("retune_bus_fx", "id", "compiled"), &AKLiveStream::retune_bus_fx);
 	ClassDB::bind_method(D_METHOD("get_peaks"), &AKLiveStream::get_peaks);
 	ClassDB::bind_method(D_METHOD("cancel", "tag"), &AKLiveStream::cancel);
 	ClassDB::bind_method(D_METHOD("clear"), &AKLiveStream::clear);
@@ -125,6 +126,34 @@ void AKLiveStream::set_bus_fx(int id, const Array &compiled) {
 	chain.setup(core->sr);
 	std::lock_guard<std::mutex> g(core->mutex);
 	core->bus(id).fx = std::move(chain);
+}
+
+bool AKLiveStream::retune_bus_fx(int id, const Array &compiled) {
+	std::vector<ak::Fx> next;
+	for (int i = 0; i < compiled.size(); i++) {
+		ak::Fx f = fx_from(compiled[i]);
+		if (f.type != ak::Fx::NONE) {
+			next.push_back(f);
+		}
+	}
+	std::lock_guard<std::mutex> g(core->mutex);
+	ak::FxChain &chain = core->bus(id).fx;
+	if (chain.fx.size() != next.size()) {
+		return false;
+	}
+	for (size_t i = 0; i < next.size(); i++) {
+		if (chain.fx[i].type != next[i].type) {
+			return false;
+		}
+	}
+	// In place: nothing as large as a delay line is copied under the lock. An effect
+	// that can't take its new settings (a buffer would change size) is left as it was,
+	// and the caller sets the chain afresh.
+	bool ok = true;
+	for (size_t i = 0; i < next.size(); i++) {
+		ok = chain.fx[i].retune(next[i]) && ok;
+	}
+	return ok;
 }
 
 Dictionary AKLiveStream::get_peaks() const {
