@@ -21,7 +21,7 @@ Sound Lab is on `main`. Each module below walks through making one simple thing.
 | [11. The libraries](#11-the-libraries-find-a-patch-and-a-drum-kit) | A patch and a drum kit found in the libraries | Synth, Loops |
 | [12. Your own samples](#12-your-own-samples-wav-files-into-instruments-and-kits) | An instrument and a drum kit from your own WAV files | Loops |
 | [13. Drum patterns](#13-drum-patterns-one-beat-many-drum-machines) | A beat from the pattern library, tried on several drum machines | Loops |
-| [14. A whole song](#14-a-whole-song-start-to-finish) | A finished 24-bar track: drums, bass, chords and lead, arranged, mixed and exported | Loops, Sequencer |
+| [14. A whole song](#14-a-whole-song-start-to-finish) | A finished 24-bar track: a library drum machine, a Flavor bass, chords, a lead and a creature's voice, arranged, mixed and exported | Loops, Flavor, Creature, Sequencer |
 
 1. Get the latest: `git pull` on `main` in your `godot-audio-kit` folder.
 2. Build the native core, so instruments, loops, songs and voices play live: `cd native` then `scons` (about a minute the first time). The SFX page works without it; the Synth, Loops, Sequencer and Pseudo-Speech pages fall back to slower baked playback, the Flavor page can still build and save sounds but not play them, and matching a recording (tutorial 9) needs it.
@@ -1712,27 +1712,34 @@ A loop is one beat in one project. A pattern is a beat you can start from again,
 
 ## 14. A whole song, start to finish
 
-The other tutorials each cover one page. This one uses them together: you make a 24-bar synthwave track called `night_drive`, with drums from the pattern library, a bass, chords and a lead, arrange it into an intro, verse, chorus and outro, mix it with effects, and export a WAV. It takes about an hour, and you can stop after any step and come back.
+The other tutorials each cover one page. This one uses them together: you make a 24-bar synthwave track called `night_drive`. The drums come from the pattern library and play on a drum machine from the drum library, the bass is a sound you dial in on the Flavor page, the chords and lead use the kit's presets, and a creature says the song's name from a WAV file you drop onto the timeline. You arrange it into an intro, verse, chorus and outro, mix it with effects, and export it. It takes about an hour and a half, and you can stop after any step and come back.
 
-It uses only what comes with the Audio Kit, so it works without the outside libraries. The last step shows where to swap in a drum machine, a library patch or a sound of your own. If you haven't done tutorials 3 and 4 yet, do those first: this one moves faster through the Loops and Sequencer pages.
+If you haven't done tutorials 3 and 4 yet, do those first: this one moves faster through the Loops and Sequencer pages.
+
+Two steps use things that aren't in every setup, and each says what to do without them:
+
+- Step 1 uses the drum library (tutorial 11, Step 4). It isn't distributed with the Audio Kit.
+- Step 8 uses the **Creature** page, a prototype that is only there when you work in the `godot-audio-kit` project itself.
 
 The plan:
 
-| Section | Bars | Drums | Bass | Chords | Lead |
-| --- | --- | --- | --- | --- | --- |
-| intro | 1 to 4 | hats only | | yes | |
-| verse | 5 to 12 | sparse beat, a fill in bar 12 | yes | yes | |
-| chorus | 13 to 20 | full beat, a fill in bar 20 | yes | yes | yes |
-| outro | 21 to 24 | | | yes | yes |
+| Section | Bars | Drums | Bass | Chords | Lead | Voice |
+| --- | --- | --- | --- | --- | --- | --- |
+| intro | 1 to 4 | hats only | | yes | | bars 3 and 4 |
+| verse | 5 to 12 | sparse beat, a fill in bar 12 | yes | yes | | bars 11 and 12 |
+| chorus | 13 to 20 | full beat, a fill in bar 20 | yes | yes | yes | |
+| outro | 21 to 24 | | | yes | yes | |
 
 The song is in A minor at 104 bpm. The chords are A minor, F, C and G, one bar each, going round every four bars.
 
-### Step 1: four drum loops from the pattern library
+### Step 1: four drum loops, on a drum machine from the library
 
-1. On the **Loops** page, click **New** and choose **percussive**. In the instrument menu choose **electro · kit**, and set the tempo to **104**.
+1. On the **Loops** page, click **New** and choose **percussive**, and set the tempo to **104**.
 2. Click the **Patterns** tab. Untick **Tempo** under the list, so opening a pattern keeps your 104 bpm, and set the first filter to **synthwave**.
-3. Click **Synthwave intro hats** in the list. It opens on the electro kit. Type `drive_intro` in the name box and click **Save**.
-4. Do the same three more times:
+3. Click **Synthwave intro hats** in the list, then press **Play**.
+4. Click the **Drums** tab and type `Linndrum` in its search. With the loop still playing, click **Linn Linndrum 1**: the beat moves to that kit. The LinnDrum is the drum machine on a great many 80s records, which is why it suits this style. Try the other kits in the list, or **◀ ▶** in the toolbar, and stay on the one you like.
+5. Type `drive_intro` in the name box and click **Save**. Saving copies the kit into your project (`res://audio/kits/`), so the song plays without the library.
+6. Go back to the **Patterns** tab and make the other three loops. Each pattern opens on the kit the last loop used, so they all play on your drum machine:
 
 | Pattern | Save as | What it's for |
 | --- | --- | --- |
@@ -1740,11 +1747,26 @@ The song is in A minor at 104 bpm. The chords are A minor, F, C and G, one bar e
 | Endless summer | `drive_chorus` | A full beat with clap, open hat and tambourine, for the chorus |
 | Synthwave fill long tom run | `drive_fill` | One bar of toms, to lead into a new section |
 
-Press **Play** on each to hear it. Each loop is one bar long and repeats for as long as the song needs it. Type in **Search** if you'd rather find the patterns by name.
+Each loop is one bar long and repeats for as long as the song needs it.
 
-### Step 2: the bass
+Without the drum library, skip item 4 and choose **electro · kit** in the instrument menu before you save the first loop.
 
-1. Click **New** and choose **synth**. In the instrument menu choose **wavetable_bass · kit**. Set **Bars** to **4**.
+### Step 2: a bass sound on the Flavor page
+
+The Flavor page makes a sound from a few named knobs (tutorial 8). Here you make a short, heavy, slightly dark bass.
+
+1. Open the **Flavor** page. Check that **Body** is **Analogue**, and click **Reset** so every knob is at rest.
+2. Set three knobs, playing low notes after each (the bottom row of your computer keys, `Z X C V B N M`):
+    - **Lean ↔ Beefy** up to about **0.50**, for weight.
+    - **Murky ↔ Sparkly** down to about **−0.30**, to take the edge off the top.
+    - **Pluck ↔ Bloom** down to about **−0.40**, so each note starts with a snap and dies away quickly. Short notes leave room for the kick drum.
+3. Type `drive_bass_sound` in the name box and click **Save**. It's saved to `res://audio/patches/drive_bass_sound.tres`.
+
+These numbers are a starting point. Turn the knobs until you like it: the rest of the tutorial works with any sound you save under that name.
+
+### Step 3: the bass line
+
+1. Back on the **Loops** page, click **New** and choose **synth**. In the instrument menu choose **drive_bass_sound · yours**. Set **Bars** to **4**.
 2. Click **Oct-** once, so the rows run from C2 to C4.
 3. Fill each bar with eight eighth notes. Each note is two cells long: click a cell and drag one cell to the right. They start on cells 1, 3, 5, 7, 9, 11, 13 and 15.
 
@@ -1760,7 +1782,7 @@ Press **Play** on each to hear it. Each loop is one bar long and repeats for as 
 
 To save drawing, make bar 1, right-drag a box around its notes, press **Ctrl+D** to copy them after themselves, and move the copy to the new pitch with the arrow keys.
 
-### Step 3: the chords
+### Step 4: the chords
 
 ![The chord loop: four bars, three long notes in each](images/song_chords.png)
 
@@ -1779,7 +1801,7 @@ To save drawing, make bar 1, right-drag a box around its notes, press **Ctrl+D**
 
 The notes are chosen so each chord shares notes with the one before it, and the others move by a step or two. That keeps a pad smooth. To check your work, tick **Chord** in the guides and pick each chord in turn: its notes are tinted.
 
-### Step 4: the lead
+### Step 5: the lead
 
 1. Click **New** and choose **synth**, choose **saw_lead · kit**, and set **Bars** to **4**.
 2. Click **Oct+** once, so the rows run from C4 to C6.
@@ -1811,11 +1833,11 @@ The notes are chosen so each chord shares notes with the one before it, and the 
 
 If you have a MIDI keyboard, you can play the melody in instead: tutorial 5, Step 5.
 
-### Step 5: build the sections as scenes
+### Step 6: build the sections as scenes
 
 ![Five scenes: which loop each track plays in each section](images/song_scenes.png)
 
-1. Open the **Sequencer** page. Click **New**, type `night_drive` as the name and set the tempo to **104 bpm**. Your seven loops are in the list on the left (1).
+1. Open the **Sequencer** page. Click **New**, type `night_drive` as the name and set the tempo to **104 bpm**. Your loops are in the list on the left (1).
 2. A new arrangement has three tracks: drums, bass and chords. Click **+ Track**, and rename the new track to `lead` in **Tracks** (5).
 3. Click **+ Scene** (2) four times, so there are five scenes. Right-click each scene's name to select it, type its new name in the box beside **+ Scene** and press Enter: `intro`, `verse`, `chorus`, `fill` and `outro`.
 4. Fill the cells (3). Click a loop in the list, then click each cell it belongs in:
@@ -1833,9 +1855,9 @@ The **fill** scene has only drums on purpose. In the next step it replaces one b
 
 This is the place to decide whether the song works. If the chorus doesn't lift, try another chorus pattern, or double-click a cell to open its loop on the Loops page with the rest of the scene playing around it.
 
-### Step 6: lay the song out on the timeline
+### Step 7: lay the song out on the timeline
 
-![The finished timeline: four sections, with a fill before each change](images/song_timeline.png)
+![The finished timeline: four sections, a fill before each change, and the voice on its own track](images/song_timeline.png)
 
 1. Still in the **Scenes** view, right-click a scene's name to select it, set **Paint into bars** (4 in the last picture) and click **Paint scene**. Do it six times, in this order:
 
@@ -1852,23 +1874,62 @@ This is the place to decide whether the song works. If the chorus doesn't lift, 
 3. Add the section names (1). Click the strip above the bar numbers at bar 1, select the marker, type `intro` in the **marker name** box (3) and press Enter. Add `verse` at bar 5, `chorus` at bar 13 and `outro` at bar 21.
 4. Click **Play** and listen from the start. The song lasts about 55 seconds.
 
+The voice track in the picture comes in the next step.
+
 To change the arrangement, drag clips, or drag a clip's right edge to make it longer or shorter. For a longer song, paint the verse and chorus again further along and move the outro to the end.
 
-### Step 7: mix it
+### Step 8: a creature says the title, from a WAV file
+
+The Sequencer plays loops, not audio files. So to put any WAV file in a song, you make it the instrument of a **sample** loop that plays it once, and place that loop. This step does it with a line from the Creature page, and it works the same for any recording, sound effect or vocal.
+
+**Make the WAV.**
+
+1. Open the **Creature** page. Type `Night drive.` in the text box.
+2. Set **Voice** to **bleep**, the menu after **toward** to **-**, and **Language** to **even**. It replays after each change; try other voices and languages until you like one.
+3. Click **Save WAV**. The message says where it went: `res://out/creature/tab/bleep_even_1.wav`.
+
+**Bring it into the project's sounds.**
+
+4. The Sound Lab only lists sounds under `res://audio/`. In Godot's **FileSystem** dock, drag the WAV from `res://out/creature/tab/` into `res://audio/samples/` (make the folder if it isn't there), and rename it `night_drive_voice.wav`.
+
+A WAV from anywhere else gets in the same way: copy it into `res://audio/samples/`.
+
+**Make a loop that plays it.**
+
+![A sample loop: one note at the root plays the file once](images/song_voice.png)
+
+5. On the **Loops** page, click **New** and choose **sample**. Open the **Sounds** tab, set its folder menu to **project**, and double-click `night_drive_voice`. It becomes the loop's instrument (1).
+6. Set **Bars** to **2** (2). The line is under two seconds long, and two bars at this tempo last a little over four and a half, so it fits with room to spare.
+7. In the sample panel under the grid (4), type **60** in **Root** and leave the mode on **oneshot**. The root is the note that plays the file at its own pitch and speed, and 60 is C4. Oneshot plays the whole file however long the note is.
+8. Draw one note on the **C4** row, starting at cell 1 (3). Press **Play**: the creature says the line once every two bars. A note on another row plays it higher and faster, or lower and slower.
+9. Name it `drive_voice`, set the category to **fx** and click **Save** (5).
+
+**Drop it on the timeline.**
+
+10. On the **Sequencer** page, click **+ Track** and rename the new track `voice` (6 in the timeline picture).
+11. In the **Timeline** view, click `drive_voice` in the loop list (5), then click the **voice** track at bar **3**. A two-bar clip appears (4). Click the track again at bar **11**.
+12. Play from the start. The creature announces the song at the end of the intro, and again over the fill that leads into the chorus.
+
+Clicking a track places a clip only where the track is empty. To move a clip, drag it; to remove it, right-click it.
+
+Without the Creature page, use any short WAV of your own from item 4 on.
+
+### Step 9: mix it
 
 ![The mixer, with the chorus effect on the chords track](images/song_mixer.png)
 
-In the **Timeline** view, tick **Loop bars**, set it to **13** to **20** and press **Play**, so the chorus, where everything plays, goes round while you work. Then click **Mixer**.
+In the **Timeline** view, tick **Loop bars**, set it to **13** to **20** and press **Play**, so the chorus, where most parts play, goes round while you work. Then click **Mixer**.
 
 1. **Levels.** Leave the drums where they are and balance the rest against them with the faders (1): the bass a little below the drums, the lead a little lower than that, and the chords lowest, so they're felt more than heard.
-2. **Space.** **Send** (3) feeds a track into the shared reverb. Set the drums to **0.1**, the chords to **0.35** and the lead to **0.3**, and leave the bass at **0**: reverb on a bass makes a mix muddy.
+2. **Space.** **Send** (3) feeds a track into the shared reverb. Set the drums to **0.1**, the chords to **0.35**, the lead to **0.3** and the voice to **0.4**, and leave the bass at **0**: reverb on a bass makes a mix muddy.
 3. **Width.** Set the lead's **Pan** (4) to **0.2**, a little to the right, so it doesn't sit on top of the kick and bass in the middle.
 4. **Effects.** Click the chords' **FX** button (2), then **chorus** after **Add:**. The chorus effect (5) makes the pad wide and slowly moving. Then click the drums' **FX** and add a **compressor**, which evens out the hits.
 5. **The room.** On the **Master** strip (6), raise **Room** to **0.65** for a bigger space. The master's own effects (**FX (3)**) are already set up: they level the whole song to a standard loudness and stop it clipping.
+6. **The voice.** Set **Loop bars** to **1** to **12** and balance the voice's fader so the words are clear over the chords without jumping out.
 
 Untick **Loop bars** and play the whole song once more. Listen for the sections: the intro should feel empty, and the chorus should feel bigger than the verse. If the chorus is too crowded, lower the chords.
 
-### Step 8: save and export
+### Step 10: save and export
 
 1. Click **Save**. The arrangement is saved to `res://audio/arrangements/night_drive.tres`.
 2. In the **Timeline** view, click **Bake**. The song is written to `res://audio/renders/night_drive.wav`, an ordinary audio file that plays on an **AudioStreamPlayer** without the Audio Kit.
@@ -1876,14 +1937,14 @@ Untick **Loop bars** and play the whole song once more. Listen for the sections:
 
 To have the music follow a game instead, play the scenes live and switch them from code: tutorial 4, Step 6. The markers you added let a game jump to a section by name.
 
-### Step 9: make it yours
+### Step 11: change any part
 
 Every part of the song is a file you can replace without rebuilding the rest.
 
-- **Another drum machine.** Open `drive_chorus` on the Loops page, press **Play**, and try kits from the drum library with **◀ ▶ Rnd** (tutorial 13, Step 3). **Save** copies the kit into the project. Then open the other three drum loops, choose the same kit in the instrument menu, where it's now listed as **yours**, and save each.
-- **A bass of your own.** Make one on the Flavor page (tutorial 8) or the Synth page (tutorial 2) and save it. Open `drive_bass`, choose it in the instrument menu and save.
-- **A pad from the patch library.** On the Synth page, find a pad in the **Library** and click **Use in project** (tutorial 11, Step 3). Open `drive_chords` and choose it.
-- **Your own samples.** A WAV file can be an instrument or a drum (tutorial 12).
+- **Another drum machine.** Open a drum loop on the Loops page, press **Play**, and try kits with **◀ ▶ Rnd** (tutorial 13, Step 3). **Save** copies the new kit into the project. Then open the other three drum loops, choose the same kit in the instrument menu, where it's listed as **yours**, and save each.
+- **Another bass.** Open `drive_bass_sound` on the Flavor page, from its menu of saved sounds, turn the knobs and **Save** again. Every loop that uses it follows.
+- **A pad from the patch library.** On the Synth page, find a pad in the **Library** and click **Use in project** (tutorial 11, Step 3). Open `drive_chords` and choose it in the instrument menu.
+- **Another line.** Save a new WAV from the Creature page, bring it in as in Step 8, and pick it as the instrument of `drive_voice`.
 
 The arrangement picks up each change the next time it plays, because it refers to the loops and each loop refers to its instrument.
 
@@ -1892,6 +1953,7 @@ The arrangement picks up each change the next time it plays, because it refers t
 - Finish a rough version of every step before polishing any of them. A song with four plain parts tells you more than one perfect drum loop.
 - Sections sound different mostly because of what's missing. Try the verse without the chords, or the last chorus with the lead an octave higher (open `drive_lead`, click **Duplicate**, click **+1 st** twelve times to move the copy up an octave, save it under a new name and place it).
 - If two parts fight, change one of them before reaching for the mixer: move it an octave, or make it play less.
+- The drum sounds copied from the drum library have no stated licence, so keep a song that uses them to personal projects (tutorial 11, Tips).
 - **Undo** works on every page, and each page has its own history.
 
 ## MIDI keyboards and MIDI files in Sound Lab
