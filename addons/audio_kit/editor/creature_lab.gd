@@ -10,6 +10,8 @@
 ##   Language knobs the language's own values, reset when the language changes
 ##   Copy        the settings as one line of text, to paste into a note or a message
 ##   Save WAV    writes the line to res://out/creature/tab/
+##   Save to sounds  writes it to res://audio/samples/creature/, where the Loops and
+##               Sequencer pages list it as a sound
 @tool
 class_name AKCreatureLab
 extends VBoxContainer
@@ -20,6 +22,7 @@ const Languages := preload("res://tools/creature/languages.gd")
 
 const AUTO_DELAY_S := 0.5
 const SAVE_DIR := "res://out/creature/tab/"
+const SOUNDS_DIR := "res://audio/samples/creature/"
 const LINES := ["The birch canoe slid on the smooth planks.",
 	"Four hours of steady work faced us. Where did you come from?",
 	"Hey! Get out of here, you stupid thing. I told you twice.",
@@ -195,22 +198,30 @@ func copy_settings() -> void:
 	_status.text = "Copied: " + describe()
 
 
-func save_wav() -> String:
+func save_wav(dir := SAVE_DIR) -> String:
 	if last.is_empty():
 		render()
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SAVE_DIR))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
 	var who := _a.get_item_text(_a.selected)
 	if _b.get_item_text(_b.selected) != "-" and _blend.get_value() > 0.0:
 		who += "_" + _b.get_item_text(_b.selected) + str(roundi(_blend.get_value() * 100.0))
 	var path := ""
 	while path == "" or FileAccess.file_exists(path):
 		_saves += 1
-		path = SAVE_DIR + "%s_%s_%d.wav" % [who, _lang.get_item_text(_lang.selected), _saves]
+		path = dir + "%s_%s_%d.wav" % [who, _lang.get_item_text(_lang.selected), _saves]
 	(last.buf as AKBuffer).save_wav(path)
 	var txt := FileAccess.open(path.get_basename() + ".txt", FileAccess.WRITE)
 	if txt:
 		txt.store_line(describe())
 	_status.text = "Saved %s (settings beside it in a .txt)" % path
+	return path
+
+
+## Save the line among the project's sounds, so the Loops and Sequencer pages list it.
+func save_to_sounds() -> String:
+	var path := save_wav(SOUNDS_DIR)
+	AK.refresh_editor_files()
+	_status.text = "Saved %s: it's in the Sounds lists of the Loops and Sequencer pages" % path
 	return path
 
 
@@ -325,7 +336,7 @@ func _build() -> void:
 	row.add_child(_lang)
 	var brow := HBoxContainer.new()
 	add_child(brow)
-	for b: Array in [["Play", play], ["Stop", stop], ["Copy settings", copy_settings], ["Save WAV", func() -> void: save_wav()], ["Reset voice knobs", reset_voice]]:
+	for b: Array in [["Play", play], ["Stop", stop], ["Copy settings", copy_settings], ["Save WAV", func() -> void: save_wav()], ["Save to sounds", func() -> void: save_to_sounds()], ["Reset voice knobs", reset_voice]]:
 		var btn := Button.new()
 		btn.text = b[0]
 		btn.pressed.connect(b[1])

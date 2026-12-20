@@ -64,6 +64,9 @@ var voice_path := ""
 var voice_source := ""
 ## Where your voices are listed from and saved to (tests point it elsewhere).
 var user_voice_dir := AKSpeech.USER_VOICE_DIR
+## Where Save WAV writes a spoken line: among the project's sounds, so the
+## Loops and Sequencer pages list it.
+var sounds_dir := "res://audio/samples/speech/"
 
 var _voices: Array[Dictionary] = []
 var _text: TextEdit
@@ -192,6 +195,39 @@ func refresh_voices() -> void:
 		_voice.select(0)
 		_use_voice(0)
 	_refresh_sounds()
+
+
+## Write the line as spoken to sounds_dir (<voice>_<first words>.wav, numbered
+## when that's taken) and return its path ("" when there's nothing to save).
+## It then shows in the Sounds lists, ready to drop on the Sequencer's timeline.
+func save_wav() -> String:
+	var buf := _last_buf if _last_buf and _rendered_key == line.key() else render()
+	if buf == null or buf.frames() == 0:
+		_say("Nothing to save: type a line first")
+		return ""
+	DirAccess.make_dir_recursive_absolute(sounds_dir)
+	var words := String(line.display_text if line.display_text != "" else line.source_text).to_lower().strip_edges()
+	var slug := ""
+	for ch in words:
+		if (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9"):
+			slug += ch
+		elif slug != "" and not slug.ends_with("_"):
+			slug += "_"
+		if slug.length() >= 24:
+			break
+	var voice_name := voice_path.get_file().get_basename() if voice_path != "" else "voice"
+	var base := "%s_%s" % [voice_name.validate_filename(), slug.trim_suffix("_") if slug != "" else "line"]
+	var path := sounds_dir + base + ".wav"
+	var n := 1
+	while FileAccess.file_exists(path):
+		n += 1
+		path = sounds_dir + "%s_%d.wav" % [base, n]
+	if AK.save_wav(buf, path) != OK:
+		_say("Couldn't save %s" % path)
+		return ""
+	AK.refresh_editor_files()
+	_say("Saved %s: it's in the Sounds lists of the Loops and Sequencer pages" % path)
+	return path
 
 
 ## Compile and bake the line: the buffer, or an empty one.
@@ -717,6 +753,11 @@ func _build() -> void:
 	s.text = "Stop"
 	s.pressed.connect(stop)
 	row.add_child(s)
+	var w := Button.new()
+	w.text = "Save WAV"
+	w.tooltip_text = "Write the line as spoken to res://audio/samples/speech/, where the Loops and Sequencer pages list it as a sound"
+	w.pressed.connect(func() -> void: save_wav())
+	row.add_child(w)
 	_auto = CheckBox.new()
 	_auto.text = "Replay when edited"
 	_auto.button_pressed = true

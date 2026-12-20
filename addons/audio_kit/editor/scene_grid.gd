@@ -16,6 +16,8 @@ signal edit(property: String, value: Variant, label: String)
 signal launch(scene: int)
 signal open_loop(path: String, scene: int, track: String)
 signal selection_changed()
+## Audio files dropped on a cell: the Sequencer puts the first there.
+signal files_dropped(paths: PackedStringArray, scene: int, track: int)
 
 const NAME_W := 96.0
 const HEAD_H := 28.0
@@ -149,6 +151,28 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
+func _can_drop_data(at_position: Vector2, data: Variant) -> bool:
+	if arrangement == null or not data is Dictionary or String((data as Dictionary).get("type", "")) != "files":
+		return false
+	var at := cell_at(at_position / ui_scale)
+	if int(at[0]) < 0 or int(at[1]) < 0:
+		return false
+	for f in (data as Dictionary).get("files", []):
+		if AKArrangement.is_audio(String(f)):
+			return true
+	return false
+
+
+func _drop_data(at_position: Vector2, data: Variant) -> void:
+	var at := cell_at(at_position / ui_scale)
+	var paths := PackedStringArray()
+	for f in (data as Dictionary).get("files", []):
+		if AKArrangement.is_audio(String(f)):
+			paths.append(String(f))
+	if int(at[0]) >= 0 and int(at[1]) >= 0 and not paths.is_empty():
+		files_dropped.emit(paths, int(at[0]), int(at[1]))
+
+
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(ui_scale, ui_scale))
 	draw_rect(Rect2(Vector2.ZERO, size / ui_scale), Color(0.12, 0.13, 0.15))
@@ -180,7 +204,8 @@ func _draw() -> void:
 				draw_string(font, r.position + Vector2(r.size.x * 0.5 - 3, 19), "-", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.5, 0.5, 0.5))
 			else:
 				draw_rect(r, Color.from_hsv(fposmod(ti * 0.13 + 0.55, 1.0), 0.45, 0.75 if si == playing_scene else 0.6))
-				draw_string(font, r.position + Vector2(6, 19), p.get_file().get_basename(), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 8, fs, Color(0.08, 0.08, 0.1))
+				var audio := AKArrangement.is_audio(p)
+				draw_string(font, r.position + Vector2(6, 19), ("♪ " if audio else "") + p.get_file().get_basename().trim_suffix(".sample"), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 8, fs, Color(0.08, 0.08, 0.1))
 
 
 static func _bars_text(b: float) -> String:

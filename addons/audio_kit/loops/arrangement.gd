@@ -22,6 +22,14 @@
 ## one clip at a time: where clips overlap on a track, the one that starts
 ## later plays, and the earlier one resumes (in phase) after it. A clip plays its loop from `offset_bars`, repeating,
 ## for `bars`; a clip that crosses a marker carries on in phase.
+##
+## Audio clips. A clip or a scene cell can hold a sound instead of a loop: its
+## `loop` is then an AKSample (or the path of one, or of a .wav/.aif/.ogg,
+## which the editor keeps an AKSample beside). The sound plays as recorded
+## from the clip's start, once (cut, with a short fade, where the clip ends),
+## or again and again with `repeat`. Clip keys for audio: gain_db, fade_in_s,
+## fade_out_s, start_s (skip into the sound), repeat. In a scene the sound
+## starts again on every pass.
 @icon("res://addons/audio_kit/icons/palette.svg")
 class_name AKArrangement
 extends Resource
@@ -41,6 +49,9 @@ extends Resource
 @export_range(0.0, 1.0) var intensity := 1.0
 
 static var _songs := {}
+## Sounds read from audio files with no AKSample beside them, and sounds as loops (audio_loop).
+static var _file_samples := {}
+static var _audio_loops := {}
 
 
 func _init() -> void:
@@ -81,16 +92,139 @@ static func loop_of(v: Variant) -> AKLoop:
 	return null
 
 
-## A scene's length in bars: its `bars`, or its longest loop's (at least 1).
+## The sound of an audio clip or cell: an AKSample, the path of one, or the
+## path of a .wav/.aif/.ogg (the AKSample saved beside it when there is one,
+## else the file read now, which only works where the file itself is: the
+## editor), or the path of a recipe (a kit-made sound). Null when `v` isn't a sound.
+static func sample_of(v: Variant) -> AKSample:
+	if v is AKSample:
+		return v
+	if not (v is String or v is StringName) or String(v) == "":
+		return null
+	var p := String(v)
+	if AKAudioFile.is_audio_ext(p.get_extension()):
+		var beside := p.get_basename() + ".sample.tres"
+		if ResourceLoader.exists(beside):
+			return load(beside) as AKSample
+		if not _file_samples.has(p):
+			var s := AKSample.new()
+			s.source = p
+			s.resource_name = p.get_file().get_basename()
+			_file_samples[p] = s if s.import_source(true) == "" else null
+		return _file_samples[p]
+	if p.get_extension().to_lower() in ["tres", "res"] and ResourceLoader.exists(p):
+		var r: Resource = load(p)
+		if r is AKRecipe:   # a kit-made sound: the recipe as a sample
+			if not _file_samples.has(p):
+				var rs := AKSample.from_recipe(r)
+				rs.resource_name = p.get_file().get_basename()
+				_file_samples[p] = rs
+			return _file_samples[p]
+		return r as AKSample
+	return null
+
+
+## True when a clip's or cell's `loop` is a sound, not a loop.
+static func is_audio(v: Variant) -> bool:
+	if v is AKSample:
+		return true
+	if v is AKLoop or v == null:
+		return false
+	var p := String(v)
+	if AKAudioFile.is_audio_ext(p.get_extension()):
+		return true
+	return p.ends_with(".sample.tres") or (loop_of(v) == null and sample_of(v) != null)
+
+
+## How many bars a sound lasts from `at_bar` at the arrangement's tempo, after
+## skipping `start_s` of it.
+func audio_bars(v: Variant, at_bar := 0.0, start_s := 0.0) -> float:
+	var s := sample_of(v)
+	if s == null:
+		return 0.0
+	var secs := maxf(0.0, s.seconds() - maxf(0.0, start_s))
+	return tempo.seconds_to_bar(tempo.bar_to_seconds(at_bar) + secs) - at_bar
+
+
+## A sound as a loop of one note, so it plays through everything a loop does.
+## `opts` are a clip's audio keys (gain_db, fade_in_s, fade_out_s, start_s,
+## repeat). With `play_bars` > 0 and no repeat the sound is cut there (with at
+## least a 10 ms fade); else the loop is as long as the sound, in whole bars,
+## and repeats. Null when `v` isn't a sound or nothing of it is left to play.
+func audio_loop(v: Variant, opts := {}, play_bars := 0.0, at_bar := 0.0) -> AKLoop:
+	var base := sample_of(v)
+	if base == null:
+		return null
+	var total := base.seconds()
+	var skip := clampf(float(opts.get("start_s", 0.0)), 0.0, total)
+	var left := total - skip
+	if left <= 1e-4:
+		return null
+	var repeat := bool(opts.get("repeat", false)) or play_bars <= 0.0
+	var bar_beats := tempo.beats_per_bar_at(at_bar)
+	var whole := maxf(1.0, ceilf(audio_bars(base, at_bar, skip) - 1e-6))
+	var bars := whole if repeat else maxf(whole, ceilf(play_bars - 1e-6))
+	var fade_out := maxf(0.0, float(opts.get("fade_out_s", 0.0)))
+	var cut := 0.0
+	if not repeat:
+		var play_s := tempo.bar_to_seconds(at_bar + play_bars) - tempo.bar_to_seconds(at_bar)
+		if play_s < left - 1e-4:
+			cut = play_s
+			fade_out = maxf(fade_out, 0.01)
+	var k := str([base.get_instance_id(), base.describe(), skip, cut, bars, bar_beats, fade_out,
+		float(opts.get("gain_db", 0.0)), float(opts.get("fade_in_s", 0.0))])
+	if _audio_loops.has(k):
+		return _audio_loops[k]
+	var st: Array = base.stereo_samples()
+	var s := AKSample.new()
+	s.recipe = base.source_recipe()
+	s.data = st[0] if s.recipe == null else PackedFloat32Array()
+	s.data_r = st[1] if s.recipe == null else PackedFloat32Array()
+	s.data_rate = int(st[2]) if s.recipe == null else 0
+	s.resource_name = base.resource_name
+	s.root_note = 60.0
+	s.mode = "oneshot"
+	s.reverse = base.reverse
+	s.start_s = base.start_s + skip
+	s.end_s = base.start_s + skip + cut if cut > 0.0 else base.end_s
+	s.gain_db = base.gain_db + float(opts.get("gain_db", 0.0))
+	s.fade_in_s = minf(maxf(0.0, float(opts.get("fade_in_s", 0.0))), cut if cut > 0.0 else left)
+	s.fade_out_s = minf(fade_out, cut if cut > 0.0 else left)
+	var l := AKLoop.new()
+	l.kind = "sample"
+	l.resource_name = base.resource_name if base.resource_name != "" else "audio"
+	l.instrument = s
+	l.set_bar_beats(bar_beats)
+	l.bars = int(bars)
+	l.notes = [[0, l.length_ticks(), 60, 1.0]]
+	if _audio_loops.size() > 256:
+		_audio_loops.clear()
+	_audio_loops[k] = l
+	return l
+
+
+## What a scene cell plays: its loop, or its sound as a loop (`audio_loop`).
+func source_loop(v: Variant, at_bar := 0.0) -> AKLoop:
+	var l := loop_of(v)
+	return l if l else audio_loop(v, {}, 0.0, at_bar)
+
+
+## How long a loop or a sound is in bars, for a new clip (at least 1).
+func source_bars(v: Variant, at_bar := 0.0) -> float:
+	var l := loop_of(v)
+	if l:
+		return float(l.bars)
+	return maxf(1.0, ceilf(audio_bars(v, at_bar) - 1e-6)) if sample_of(v) else 1.0
+
+
+## A scene's length in bars: its `bars`, or its longest loop's or sound's (at least 1).
 func scene_bars(si: int) -> float:
 	var s: Dictionary = scenes[si]
 	if float(s.get("bars", 0.0)) > 0.0:
 		return float(s.bars)
 	var bars := 1.0
 	for t in s.get("clips", {}):
-		var l := loop_of(s.clips[t])
-		if l:
-			bars = maxf(bars, l.bars)
+		bars = maxf(bars, source_bars(s.clips[t]))
 	return bars
 
 
@@ -192,9 +326,12 @@ func painted(si: int, from_bar: float, to_bar: float) -> Array[Dictionary]:
 			out.append(right)
 	for t in clips:
 		var lv: Variant = clips[t]
-		if loop_of(lv) == null:
+		if loop_of(lv) == null and sample_of(lv) == null:
 			continue
-		out.append({track = String(t), loop = lv.resource_path if lv is Resource else String(lv), bar = from_bar, bars = to_bar - from_bar, offset_bars = 0.0})
+		var clip := {track = String(t), loop = lv.resource_path if lv is Resource else String(lv), bar = from_bar, bars = to_bar - from_bar, offset_bars = 0.0}
+		if loop_of(lv) == null:
+			clip["repeat"] = true   # as in the scene: the sound again on every pass
+		out.append(clip)
 	return out
 
 
@@ -262,7 +399,7 @@ func to_song(mode := "timeline") -> AKSong:
 				var tn := String(t.get("name", ""))
 				var clips: Dictionary = s.get("clips", {})
 				var lv: Variant = clips.get(tn, clips.get(StringName(tn)))
-				var l := loop_of(lv)
+				var l := source_loop(lv, start)
 				if l == null or not _audible(tn):
 					continue
 				var p := l.to_pattern(beats, tn, 0.0, 0.0, -1.0, tn)
@@ -282,9 +419,31 @@ func to_song(mode := "timeline") -> AKSong:
 				if track_index(tn) < 0 or not _audible(tn):
 					continue
 				var l := loop_of(c.get("loop"))
+				var cb := float(c.get("bar", 0.0))
+				if l == null and sample_of(c.get("loop")) != null:
+					if bool(c.get("repeat", false)):
+						l = audio_loop(c.get("loop"), c, 0.0, cb)
+					else:
+						# Played once: each stretch of the clip that sounds starts in the
+						# section it begins in and runs on across markers, cut at its end.
+						for sp in clip_spans(ci):
+							var a0 := float(sp[0])
+							if a0 < s0 or a0 >= s1:
+								continue
+							var o := c.duplicate()
+							var lead := tempo.bar_to_seconds(a0) - tempo.bar_to_seconds(cb - float(c.get("offset_bars", 0.0)))
+							o["start_s"] = float(c.get("start_s", 0.0)) + maxf(0.0, lead)
+							if a0 > cb + 1e-6:
+								o["fade_in_s"] = maxf(float(c.get("fade_in_s", 0.0)), 0.005)
+							var al := audio_loop(c.get("loop"), o, float(sp[1]) - a0, a0)
+							if al == null:
+								continue
+							var pa := al.to_pattern(beats, tn, 0.0, tempo.beats_at_bar(a0) - beat0, minf(al.length_beats(), beats - (tempo.beats_at_bar(a0) - beat0)), tn)
+							_note_lanes(pa, tn, lanes)
+							pats.append(pa)
+						continue
 				if l == null:
 					continue
-				var cb := float(c.get("bar", 0.0))
 				for sp in clip_spans(ci):
 					var from := maxf(s0, float(sp[0]))
 					var to := minf(s1, float(sp[1]))
@@ -320,6 +479,8 @@ func _note_lanes(p: AKPattern, track_name: String, lanes: Dictionary) -> void:
 ## Forget compiled songs (they're also re-made whenever the hash changes).
 static func clear_cache() -> void:
 	_songs.clear()
+	_file_samples.clear()
+	_audio_loops.clear()
 
 
 ## Hash of everything that changes the compiled song in `mode`.
@@ -342,6 +503,9 @@ func describe() -> Dictionary:
 func _describe_loop(v: Variant, into: Dictionary) -> void:
 	var l := loop_of(v)
 	if l == null:
+		var s := sample_of(v)
+		if s:
+			into[s.resource_path if s.resource_path != "" else str(s.get_instance_id())] = s.describe()
 		return
 	var id: String = l.resource_path if l.resource_path != "" else str(l.get_instance_id())
 	into[id] = l.describe()

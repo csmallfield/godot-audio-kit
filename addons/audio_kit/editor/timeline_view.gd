@@ -9,6 +9,11 @@
 ##   Drag its left edge      start part-way into the loop
 ##   Right-click a clip      delete it; Delete removes the selected one
 ##   Double-click a clip     edit its loop (the Loops tab)
+##   Drop audio files        from the FileSystem dock onto a track: an audio clip
+##
+## A clip whose `loop` is a sound (AKArrangement.is_audio) is an audio clip:
+## drawn with its waveform, as long as the sound when placed; its left edge
+## skips into the sound.
 ##   Marker strip            click to add a marker, drag one to move it,
 ##                           right-click to remove it
 ##   Ruler                   click to move the playhead
@@ -23,6 +28,8 @@ signal edit(property: String, value: Variant, label: String)
 signal open_loop(path: String, clip: int)
 signal seek(bar: float)
 signal selection_changed()
+## Audio files dropped on `track` at `bar`: the Sequencer makes clips of them.
+signal files_dropped(paths: PackedStringArray, track: String, bar: float)
 
 const NAME_W := 96.0
 const MARK_H := 18.0
@@ -46,6 +53,7 @@ var playhead_bar := -1.0:
 
 var _drag := {}
 var _work: Array = []   # the timeline (or markers) while dragging
+var _peaks := {}         # sound path -> [peaks, seconds], for audio clips
 
 
 ## Pixels per layout unit: the editor's scale (2 on a Retina Mac, 1 on a
@@ -207,7 +215,7 @@ func _press(pos: Vector2, alt: bool) -> void:
 	var ci := clip_at(pos)
 	if ci < 0:
 		if pending_loop != "":
-			place_clip(String(arrangement.tracks[ti].name), pending_loop, maxf(0.0, floorf(x_to_bar(pos.x) / maxf(1e-6, snap_bars())) * snap_bars() if snap_bars() > 0.0 else x_to_bar(pos.x)))
+			place_clip(String(arrangement.tracks[ti].name), pending_loop, place_bar(pos.x))
 		return
 	selected_clip = ci
 	selection_changed.emit()
@@ -295,9 +303,8 @@ func _right(pos: Vector2) -> void:
 
 ## Put `loop` on `track_name` at `bar` (default length: the loop's bars).
 func place_clip(track_name: String, loop: String, bar: float, bars := 0.0, offset := 0.0) -> int:
-	var l := AKArrangement.loop_of(loop)
 	var tl := _timeline_copy()
-	tl.append({track = track_name, loop = loop, bar = bar, bars = bars if bars > 0.0 else float(l.bars if l else 1), offset_bars = offset})
+	tl.append({track = track_name, loop = loop, bar = bar, bars = bars if bars > 0.0 else arrangement.source_bars(loop, bar), offset_bars = offset})
 	selected_clip = tl.size() - 1
 	edit.emit("timeline", tl, "Add clip")
 	return selected_clip
@@ -322,6 +329,72 @@ func _markers_copy() -> Array[Dictionary]:
 	for m in arrangement.markers:
 		out.append(m.duplicate(true))
 	return out
+
+
+## Where a click or a drop at `x` puts a new clip: the start of the snap step it's in.
+func place_bar(x: float) -> float:
+	var s := snap_bars()
+	return maxf(0.0, floorf(x_to_bar(x) / s) * s if s > 0.0 else x_to_bar(x))
+
+
+func _can_drop_data(at_position: Vector2, data: Variant) -> bool:
+	if arrangement == null or not data is Dictionary or String((data as Dictionary).get("type", "")) != "files":
+		return false
+	var pos := at_position / ui_scale
+	if y_to_track(pos.y) < 0 or pos.x < NAME_W:
+		return false
+	for f in (data as Dictionary).get("files", []):
+		if AKArrangement.is_audio(String(f)):
+			return true
+	return false
+
+
+func _drop_data(at_position: Vector2, data: Variant) -> void:
+	var pos := at_position / ui_scale
+	var paths := PackedStringArray()
+	for f in (data as Dictionary).get("files", []):
+		if AKArrangement.is_audio(String(f)):
+			paths.append(String(f))
+	var ti := y_to_track(pos.y)
+	if ti >= 0 and not paths.is_empty():
+		files_dropped.emit(paths, String(arrangement.tracks[ti].name), place_bar(pos.x))
+
+
+## A sound's outline for drawing: [peaks (0..1), its length in seconds].
+func _sound_peaks(v: Variant) -> Array:
+	var key := _loop_path(v) if not v is Resource or (v as Resource).resource_path != "" else str((v as Resource).get_instance_id())
+	if _peaks.has(key):
+		return _peaks[key]
+	var out := [PackedFloat32Array(), 0.0]
+	var s := AKArrangement.sample_of(v)
+	if s:
+		var sm: Array = s.samples()
+		var d: PackedFloat32Array = sm[0]
+		var fr := s.frames_at(int(sm[1]), d.size())
+		var a := int(fr.start)
+		var n := int(fr.end) - a
+		var pk := PackedFloat32Array()
+		var cols := clampi(n / 64, 1, 600)
+		pk.resize(cols)
+		for i in cols:
+			var m := 0.0
+			var i0 := a + i * n / cols
+			var i1 := a + (i + 1) * n / cols
+			var step := maxi(1, (i1 - i0) / 48)
+			for j in range(i0, i1, step):
+				m = maxf(m, absf(d[j]))
+			pk[i] = m
+		out = [pk, float(n) / float(maxi(1, int(sm[1])))]
+	if _peaks.size() > 128:
+		_peaks.clear()
+	_peaks[key] = out
+	return out
+
+
+## Forget the sounds' outlines (after a sound's file or trim changed).
+func forget_peaks() -> void:
+	_peaks.clear()
+	queue_redraw()
 
 
 static func _loop_path(v: Variant) -> String:
@@ -393,10 +466,51 @@ func _draw() -> void:
 					var xr := r.position.x + k * bar_px
 					draw_line(Vector2(xr, r.position.y), Vector2(xr, r.end.y), Color(0, 0, 0, 0.35), 1.0)
 				k += lb
-		var name := _loop_path(c.get("loop")).get_file().get_basename()
+		elif AKArrangement.is_audio(c.get("loop")):
+			_draw_sound(c, r)
+		var name := _loop_path(c.get("loop")).get_file().get_basename().trim_suffix(".sample")
+		if name == "" and c.get("loop") is Resource:
+			name = String((c.loop as Resource).resource_name)
 		draw_string(font, r.position + Vector2(4, 15), name, HORIZONTAL_ALIGNMENT_LEFT, maxf(1.0, r.size.x - 6.0), fs, Color(0.08, 0.08, 0.1))
 		if ci == selected_clip:
 			draw_rect(r.grow(1.0), Color.WHITE, false, 2.0)
 	if playhead_bar >= 0.0:
 		var px := bar_to_x(playhead_bar)
 		draw_line(Vector2(px, MARK_H), Vector2(px, bottom), Color(1, 0.9, 0.3), 2.0)
+
+
+## An audio clip's waveform: the sound from where the clip starts in it, at
+## the timeline's scale, again at each repeat.
+func _draw_sound(c: Dictionary, r: Rect2) -> void:
+	var pk: Array = _sound_peaks(c.get("loop"))
+	var peaks: PackedFloat32Array = pk[0]
+	var secs: float = pk[1]
+	if peaks.is_empty() or secs <= 0.0:
+		return
+	var b0 := float(c.get("bar", 0.0))
+	var t0 := arrangement.tempo.bar_to_seconds(b0)
+	var skip := float(c.get("start_s", 0.0))
+	# What dragging the left edge in hid: that much of the sound (or of its pass).
+	var lead := t0 - arrangement.tempo.bar_to_seconds(b0 - float(c.get("offset_bars", 0.0)))
+	var period := 0.0
+	if bool(c.get("repeat", false)):
+		var al := arrangement.audio_loop(c.get("loop"), c, 0.0, b0)
+		period = arrangement.tempo.bar_to_seconds(b0 + (al.bars if al else 1)) - t0
+	var mid := r.position.y + r.size.y * 0.5
+	var half := r.size.y * 0.5 - 2.0
+	var col := Color(0.05, 0.05, 0.08, 0.55)
+	var x := 0.0
+	while x < r.size.x:
+		var t := arrangement.tempo.bar_to_seconds(b0 + x / bar_px) - t0
+		var into := t + lead
+		if period > 0.0:
+			var pass_now := floori(into / period)
+			if x > 0.5 and pass_now != floori((arrangement.tempo.bar_to_seconds(b0 + (x - 1.0) / bar_px) - t0 + lead) / period):
+				draw_line(Vector2(r.position.x + x, r.position.y), Vector2(r.position.x + x, r.end.y), Color(0, 0, 0, 0.35), 1.0)
+			into = fposmod(into, period)
+		into += skip
+		if into < secs:
+			var h := half * minf(1.0, peaks[clampi(int(into / secs * peaks.size()), 0, peaks.size() - 1)])
+			draw_line(Vector2(r.position.x + x, mid - h), Vector2(r.position.x + x, mid + h + 1.0), col, 1.0)
+		x += 1.0
+

@@ -1,0 +1,75 @@
+# Sequencer v2: audio, transitions and game parameters
+
+The Sequencer (`docs/plans/loops-sequencer.md`, phases 8 to 10) arranges loops as scenes and as a timeline, mixes them and plays them in a game. Building a whole song with it (tutorial 14) showed where it stops short, and three of the gaps are in the way of connecting music to gameplay. This plan closes them in five phases. Each phase is usable on its own and ends at a gate that a test checks.
+
+## What's missing
+
+- **Audio.** The timeline plays loops of notes only. A recording, a spoken line or a sound effect had to be wrapped by hand in a sample loop with a root note and one note.
+- **Transitions.** A fill before a section change is a hand-made scene painted over one bar. A game that switches scenes live gets no fill: it can only ask for the switch on the next beat, bar or scene end.
+- **Game control.** A game can switch scenes and set one `intensity` number. Nothing else about the music follows game state, and the editor can't rehearse what the game will do.
+- **Scenes and timeline drift apart.** Paint copies a scene onto the timeline once; later edits to the scene don't reach it.
+- **Smaller things.** The kit lives in each loop, so changing drum machine means editing every drum loop. Faders show no numbers. Automation lanes were deferred in the first plan.
+
+## What the established tools do
+
+- **Ableton Live** has the same two views (a grid of launched clips, a linear arrangement). Audio clips are first-class in both, and follow actions let one clip trigger the next.
+- **Wwise** plays music as segments with entry and exit cues and keeps a table of transitions: for each source and destination, where to leave (next bar, next cue, exit cue) and an optional bridging segment. Stingers play over the music at game moments.
+- **FMOD Studio** puts the logic on the timeline: loop regions, transition markers and regions with conditions on game parameters, quantised to the beat, with short transition timelines between leaving and arriving.
+
+## Phases
+
+### 1. Audio clips
+
+A sound as a timeline clip or a scene cell.
+
+- A clip's or cell's `loop` may be a sound: an `AKSample`, the path of one, a `.wav`/`.aif`/`.ogg`, or a kit-made sound's recipe.
+- It plays as recorded from the clip's start: once, cut with a short fade where the clip ends, or again and again with `repeat`. Clip keys: `gain_db`, `fade_in_s`, `fade_out_s`, `start_s`, `repeat`.
+- A clip placed over it stops it, and it resumes after, where it would have been. Markers don't interrupt it.
+- The Sequencer page lists sounds beside loops, takes audio files dropped from the FileSystem dock, draws the waveform in the clip, and edits the clip's settings in a row above the timeline.
+- Pseudo-Speech gets **Save WAV** and the Creature page **Save to sounds**, both writing among the project's sounds.
+- An audio file gets an `AKSample` beside it holding the decoded sound, so a game plays the clip without the file.
+
+Left out on purpose: time-stretching (a sound plays at its own speed and pitch) and recording from a microphone.
+
+**Gate** (`tests/test_audio_clips.gd`): a sound plays from the clip's start at its own pitch, is cut at the clip's end with a fade, takes gain, fades and a start offset, repeats, stops under a clip over it and resumes, is unchanged by markers, saves and loads, plays live as it bakes (90 dB SNR or better), and is placed and edited through the Sequencer page's own controls.
+
+**Status:** built on `sequencer-audio-clips`. The gate passes; live against bake measures 150.5 dB.
+
+### 2. Transitions
+
+A table per arrangement of what happens between scenes.
+
+- A rule names a source scene and a destination (either may be "any"), when to leave (next beat, next bar, the scene's end, or a named cue inside the scene), and what to play on the way: a fill loop on chosen tracks, a stinger, or a bridge of whole bars.
+- `play_scene` follows the rule that matches. The Sequencer's scene launching does too, so the editor plays what the game will.
+- The timeline can place a transition between two sections from the same rules, replacing the hand-painted fill scene.
+
+**Gate:** a scene switch asked for mid-bar plays the rule's fill over the last bar and lands on the bar line to the sample; with no rule, behaviour is as today; live matches a bake of the same sequence.
+
+### 3. Game parameters
+
+Named numbers a game sets, beyond intensity.
+
+- An arrangement declares parameters (name, range, default). A parameter can drive a track's level, a track or master effect's setting, or which scene plays (ranges of the value mapped to scenes, switched through the phase 2 rules).
+- `AKLivePlayer.set_parameter(name, value, glide_s)`.
+- A **Game** panel in the Sequencer: a slider per parameter and the scene buttons, to rehearse the game's behaviour by ear, and to record a rehearsal as a cue sheet.
+
+**Gate:** a parameter sweep moves a filter and fades a track live as its bake does at fixed values; a parameter crossing a scene boundary switches through the matching transition.
+
+### 4. Linked scenes
+
+- A scene placed on the timeline is a linked block: editing the scene updates every place it's used. **Unlink** turns one block into ordinary clips.
+- Paint remains as the unlinked form.
+
+**Gate:** editing a cell of a linked scene changes the timeline's compiled song; unlinking freezes it.
+
+### 5. Automation and polish
+
+- Automation lanes on the timeline for track level, pan, send and effect settings.
+- A kit or instrument override per track, so one change moves every loop on it.
+- Numbers on the mixer's faders, and mixer changes that reach sounding notes.
+
+**Gate:** an automation lane's curve is heard live as baked; a track's kit override plays every drum loop on it with that kit without changing the loops.
+
+## Order
+
+Phase 1 removes the hack that prompted this plan. Phases 2 and 3 are the ones that connect music to gameplay, and 3 needs 2: a parameter that chooses scenes switches them through the transition rules. Phases 4 and 5 are workflow.

@@ -1712,7 +1712,7 @@ A loop is one beat in one project. A pattern is a beat you can start from again,
 
 ## 14. A whole song, start to finish
 
-The other tutorials each cover one page. This one uses them together: you make a 24-bar synthwave track called `night_drive`. The drums come from the pattern library and play on a drum machine from the drum library, the bass is a sound you dial in on the Flavor page, the chords and lead use the kit's presets, and a creature says the song's name from a WAV file you drop onto the timeline. You arrange it into an intro, verse, chorus and outro, mix it with effects, and export it. It takes about an hour and a half, and you can stop after any step and come back.
+The other tutorials each cover one page. This one uses them together: you make a 24-bar synthwave track called `night_drive`. The drums come from the pattern library and play on a drum machine from the drum library, the bass is a sound you dial in on the Flavor page, the chords and lead use the kit's presets, and a creature says the song's name from a WAV file you drop onto the timeline as an audio clip. You arrange it into an intro, verse, chorus and outro, mix it with effects, and export it. It takes about an hour and a half, and you can stop after any step and come back.
 
 If you haven't done tutorials 3 and 4 yet, do those first: this one moves faster through the Loops and Sequencer pages.
 
@@ -1880,37 +1880,31 @@ To change the arrangement, drag clips, or drag a clip's right edge to make it lo
 
 ### Step 8: a creature says the title, from a WAV file
 
-The Sequencer plays loops, not audio files. So to put any WAV file in a song, you make it the instrument of a **sample** loop that plays it once, and place that loop. This step does it with a line from the Creature page, and it works the same for any recording, sound effect or vocal.
+Any sound can go straight onto the timeline as an **audio clip**: a WAV you recorded, a sound effect, or a line spoken on the Pseudo-Speech or Creature page. This step does it with a creature saying the song's name.
 
-**Make the WAV.**
+**Make the sound.**
 
 1. Open the **Creature** page. Type `Night drive.` in the text box.
 2. Set **Voice** to **bleep**, the menu after **toward** to **-**, and **Language** to **even**. It replays after each change; try other voices and languages until you like one.
-3. Click **Save WAV**. The message says where it went: `res://out/creature/tab/bleep_even_1.wav`.
+3. Click **Save to sounds**. The line is written to `res://audio/samples/creature/`, among the project's sounds. The message gives the file's name, such as `bleep_even_1.wav`.
 
-**Bring it into the project's sounds.**
-
-4. The Sound Lab only lists sounds under `res://audio/`. In Godot's **FileSystem** dock, drag the WAV from `res://out/creature/tab/` into `res://audio/samples/` (make the folder if it isn't there), and rename it `night_drive_voice.wav`.
-
-A WAV from anywhere else gets in the same way: copy it into `res://audio/samples/`.
-
-**Make a loop that plays it.**
-
-![A sample loop: one note at the root plays the file once](images/song_voice.png)
-
-5. On the **Loops** page, click **New** and choose **sample**. Open the **Sounds** tab, set its folder menu to **project**, and double-click `night_drive_voice`. It becomes the loop's instrument (1).
-6. Set **Bars** to **2** (2). The line is under two seconds long, and two bars at this tempo last a little over four and a half, so it fits with room to spare.
-7. In the sample panel under the grid (4), type **60** in **Root** and leave the mode on **oneshot**. The root is the note that plays the file at its own pitch and speed, and 60 is C4. Oneshot plays the whole file however long the note is.
-8. Draw one note on the **C4** row, starting at cell 1 (3). Press **Play**: the creature says the line once every two bars. A note on another row plays it higher and faster, or lower and slower.
-9. Name it `drive_voice`, set the category to **fx** and click **Save** (5).
+A WAV from anywhere else gets in by copying it into `res://audio/samples/`. On the Pseudo-Speech page, **Save WAV** does the same for a spoken line.
 
 **Drop it on the timeline.**
 
-10. On the **Sequencer** page, click **+ Track** and rename the new track `voice` (6 in the timeline picture).
-11. In the **Timeline** view, click `drive_voice` in the loop list (5), then click the **voice** track at bar **3**. A two-bar clip appears (4). Click the track again at bar **11**.
-12. Play from the start. The creature announces the song at the end of the intro, and again over the fill that leads into the chorus.
+4. On the **Sequencer** page, click **+ Track** and rename the new track `voice` (6 in the timeline picture).
+5. Click the **Sounds** tab beside **Loops** (5) and set its folder menu to **project**. Click `bleep_even_1.wav`: you hear it, and "placing: bleep_even_1" appears beside **Redo**.
+6. In the **Timeline** view, click the **voice** track at bar **3**, then again at bar **11**. Each click makes an audio clip (4) as long as the sound in whole bars: one bar here, since the line is under two seconds.
+7. Play from the start. The creature announces the song in the intro, and again just before the fill that leads into the chorus.
 
-Clicking a track places a clip only where the track is empty. To move a clip, drag it; to remove it, right-click it.
+You can also drag an audio file from Godot's **FileSystem** dock onto a track.
+
+**Adjust the clip.**
+
+8. Click one of the clips. A row of settings for it appears above the timeline (7): **Gain** makes it louder or quieter, **Fade in** and **Fade out** soften its ends, **Start** skips into the sound, and **Repeat** plays it again and again for as long as the clip lasts.
+9. Drag the clip to move it. Drag its right edge to cut the sound short, or its left edge to start part-way into it.
+
+An audio clip plays the sound exactly as recorded, at its own speed and pitch. It goes through the track like everything else, so the mixer's level, pan, send and effects apply to it.
 
 Without the Creature page, use any short WAV of your own from item 4 on.
 
@@ -1944,7 +1938,7 @@ Every part of the song is a file you can replace without rebuilding the rest.
 - **Another drum machine.** Open a drum loop on the Loops page, press **Play**, and try kits with **◀ ▶ Rnd** (tutorial 13, Step 3). **Save** copies the new kit into the project. Then open the other three drum loops, choose the same kit in the instrument menu, where it's listed as **yours**, and save each.
 - **Another bass.** Open `drive_bass_sound` on the Flavor page, from its menu of saved sounds, turn the knobs and **Save** again. Every loop that uses it follows.
 - **A pad from the patch library.** On the Synth page, find a pad in the **Library** and click **Use in project** (tutorial 11, Step 3). Open `drive_chords` and choose it in the instrument menu.
-- **Another line.** Save a new WAV from the Creature page, bring it in as in Step 8, and pick it as the instrument of `drive_voice`.
+- **Another line.** Save a new line from the Creature page, right-click the old clips to remove them, and place the new sound as in Step 8.
 
 The arrangement picks up each change the next time it plays, because it refers to the loops and each loop refers to its instrument.
 
