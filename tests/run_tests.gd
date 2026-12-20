@@ -39,6 +39,7 @@ const SUITES := [
 	"res://tests/test_drum_library.gd",
 	"res://tests/test_drum_patterns.gd",
 	"res://tests/test_audio_clips.gd",
+	"res://tests/test_transitions.gd",
 	"res://tests/test_convert.gd",
 ]
 

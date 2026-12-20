@@ -144,9 +144,34 @@ markers = [{name = "intro", bar = 0.0}, {name = "race", bar = 4.0}]
 | `timeline` | Clips `{track, loop, bar, bars, offset_bars}`: the loop plays from `offset_bars` into it, repeating, for `bars`. `loop` may be a sound instead: an audio clip (below) |
 | `markers` | `{name, bar}`: where the timeline's sections start |
 | `length_bars` | The timeline's length; 0 = to the end of the last clip |
+| `transitions` | Rules for moving between scenes: when to leave, a fill on the way, a stinger on arrival (Transitions, below) |
 | `stingers`, `reverb`, `master_fx`, `intensity` | As on `AKSong` |
 
 **Compiling.** Scenes: one section per scene, each loop repeating to fill it. Timeline: sections cut at the markers (before the first, "start"); each clip contributes the part of its loop that falls in the section, so a clip crossing a marker carries on in phase. A track plays one clip at a time: where clips overlap, the one that starts later plays and the earlier one resumes after it (`clip_spans`). Tracks become lanes named for the track (a synth or sample loop on "bass" is lane `bass`; a drum loop on "drums" is `drums.kick`, `drums.snare` ...). A track's `gain_db`, `pan` and `send` become the song's `mix` for its lanes, its `intensity` range `intensity_lanes`; muted tracks, and with any solo the others, are left out. A track's lanes form one group (`AKSong.lane_groups`) and its `fx` become the group's insert chain (`AKSong.group_fx`): see Track effects below. Compiled songs are cached by a hash of the arrangement and its loops (`key()`), so call `to_song` freely, but don't modify what it returns: copy it.
+
+**Transitions.** `transitions` are rules for moving from one scene to another while the scenes play: a game's `play_scene`, or the Sequencer's scene buttons.
+
+```gdscript
+transitions = [{from = "verse", to = "chorus", leave = "bar", bars = 1,
+	fill = {"drums": "res://audio/loops/fill.tres"}, keep = true,
+	stinger = "res://addons/audio_kit/library/cymbals/crash.tres", stinger_gain_db = -6.0}]
+```
+
+| Rule key | What it does |
+| --- | --- |
+| `from`, `to` | Scene names; `"*"` or `""` is any scene. For a pair of scenes the most specific rule wins: both named, then `to` named, then `from` named, then any (`transition_for(from, to)`) |
+| `leave` | When the switch leaves `from`: `"bar"`, `"beat"`, `"section"` (the scene's end), `"now"`, or `""` for whatever the caller asked |
+| `fill` | Track name → a loop or a sound, played between the two scenes for `bars`: the bridge |
+| `bars` | The bridge's length; 0 = the longest fill's (`transition_bars(i)`). No fill, no bridge |
+| `keep` | On the bridge, tracks with no fill carry on with `from`'s loops, in phase (on unless `false`) |
+| `stinger`, `stinger_gain_db` | A recipe or a sound played as `to` starts |
+
+- The order of events for a switch asked mid-bar with a one-bar fill: `from` plays to the next bar line, the fill plays for a bar while the kept tracks carry on, and `to` starts on the following bar line. A bridge always leaves on a bar line, so `beat` and `now` become `bar` when there is a fill.
+- Asked during a bridge, a switch only changes where the bridge arrives.
+- With no rule for a pair, a switch is as before: on the boundary the caller asked for.
+- `to_song("scenes")` writes the rules into `AKSong.bridges` (`{from, to, leave, sections}`, a bridge section per bar of `from` the switch can leave at, named `verse>chorus@2`) and the stingers into `AKSong.stingers`. Bridges aren't part of the song played straight through or baked; `AKLive.song_queue` plays them. `section_started` fires for a bridge with its name, then for the scene.
+- Live, a switch through a bridge matches a bake of the same sequence (111 dB SNR or better in `tests/test_transitions.gd`).
+- On the timeline a change is known ahead, so the fill goes in the bars before it: `painted_transition(i, at_bar)` gives a new timeline with rule `i`'s fill over the bars before `at_bar`, touching only the fill's tracks. Stingers aren't painted.
 
 **Audio clips.** A clip's or a scene cell's `loop` can be a sound instead of a loop: an `AKSample` (or its path), a `.wav`/`.aif`/`.ogg`, or a kit-made sound's recipe. `AKArrangement.is_audio(v)` tells which, `sample_of(v)` gives the sound, and `source_bars(v)` its length in whole bars at the arrangement's tempo.
 
@@ -195,6 +220,7 @@ $Music.set_music_intensity(0.8, 1.0)     # tracks with an intensity range fade i
 $Music.play_timeline("intro")            # or the fixed piece, from a marker
 ```
 
+- A switch follows the arrangement's `transitions`: the rule for the two scenes sets when it leaves, plays its fill on the way and its stinger on arrival, with no extra code. `section_started` fires for the bridge (`"menu>race@1"`) and then for the scene.
 - `play_scene` starts the scenes (`to_song("scenes")`) on the first call and queues a switch after that; `current_scene` and `arrangement_mode` say what's playing; `section_started` fires when a scene starts sounding. With `autoplay_song`, the player starts on `autoplay_scene` (or the first scene; "timeline" plays the timeline).
 - While an arrangement plays, its `reverb` and `master_fx` are the mixer's; the player's `cue_map` still gives `trigger()` its sounds and the ducking.
 - `audio_output = false` keeps the player silent while code pulls the stream (`live.render_playing`), as the tests do.
