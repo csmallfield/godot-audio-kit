@@ -44,6 +44,10 @@ extends Resource
 @export var gain_db := 0.0
 ## Play the trimmed sound backwards (loops are in the reversed sound's time).
 @export var reverse := false
+## Fades over the start and the end of each note as it plays, in seconds
+## (0 = none): what an audio clip's fades use.
+@export_range(0.0, 30.0, 0.001, "or_greater") var fade_in_s := 0.0
+@export_range(0.0, 30.0, 0.001, "or_greater") var fade_out_s := 0.0
 ## Decoded samples of a file source (empty for recipes): what plays. The
 ## left channel when `data_r` holds a right one, else the mono sound.
 @export_storage var data := PackedFloat32Array():
@@ -195,8 +199,21 @@ func describe() -> Dictionary:
 			_ensure_data()
 			_data_key = _hash(data) if data_r.is_empty() else _hash(data) + ":" + _hash(data_r)
 		what = {data = _data_key, rate = data_rate}
-	return {sound = what, root_note = root_note, start_s = start_s, end_s = end_s, mode = mode,
+	var d := {sound = what, root_note = root_note, start_s = start_s, end_s = end_s, mode = mode,
 		loop_start_s = loop_start_s, loop_end_s = loop_end_s, release_s = release_s, gain_db = gain_db, reverse = reverse}
+	# Only when set, so the keys of sounds without fades are what they were.
+	if fade_in_s > 0.0 or fade_out_s > 0.0:
+		d["fade_in_s"] = fade_in_s
+		d["fade_out_s"] = fade_out_s
+	return d
+
+
+## The trimmed sound's length in seconds at its own pitch.
+func seconds() -> float:
+	var st: Array = stereo_samples()
+	var rate := int(st[2])
+	var fr := frames_at(rate, (st[0] as PackedFloat32Array).size())
+	return float(int(fr.end) - int(fr.start)) / float(maxi(1, rate))
 
 
 static func _hash(d: PackedFloat32Array) -> String:
@@ -213,6 +230,8 @@ func to_recipe(semitones := 0.0, p_gain_db := 0.0, p_pan := 0.0) -> AKRecipe:
 	r.voice = &"sample"
 	r.params = {sample = self, freq_hz = root_hz() * pow(2.0, semitones / 12.0)}
 	r.bind = {intensity = {velocity = [0.0, 1.0]}}
+	if fade_in_s > 0.0 or fade_out_s > 0.0:
+		r.transforms = [{type = &"fade", in_s = fade_in_s, out_s = fade_out_s}]
 	r.gain_db = p_gain_db
 	r.pan = p_pan
 	return r

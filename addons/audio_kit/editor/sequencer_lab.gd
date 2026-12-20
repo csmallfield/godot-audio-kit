@@ -41,6 +41,9 @@ var arrangement_path := ""
 var save_dir := SAVE_DIR
 var undo: Object
 var loops: AKLoopBrowser
+## The project's and the kit's sounds, beside the loops: what an audio clip plays.
+var sounds: AKSoundBrowser
+var audition_player: AudioStreamPlayer
 var scenes_view: AKSceneGrid
 var timeline_view: AKTimelineView
 var live: AKLive
@@ -116,6 +119,8 @@ var _rec_with_items: Array = []
 var _rec_btn: Button
 var _rec_devices: Label
 var _take_menu: OptionButton
+var _audio_row: HBoxContainer
+var _audio_ctl := {}
 var _take_paths: Array = []
 var _cycle: Dictionary = {}       # while cycle recording: {from, bars}
 var _preview_at := -1.0
@@ -183,6 +188,9 @@ func set_save_dir(dir: String) -> void:
 	save_dir = dir if dir.ends_with("/") else dir + "/"
 	loops.folders = [save_dir + "loops/"]
 	loops.refresh()
+	if sounds:
+		sounds.project_dir = save_dir
+		sounds.refresh()
 	_fill_arrangements()
 
 
@@ -444,7 +452,74 @@ func pick_loop(path: String) -> void:
 	scenes_view.pending_loop = path
 	timeline_view.pending_loop = path
 	if _pending:
-		_pending.text = "placing: " + path.get_file().get_basename() if path != "" else ""
+		_pending.text = "placing: " + path.get_file().get_basename().trim_suffix(".sample") if path != "" else ""
+
+
+## The sound picked in the Sounds list, placed by the next click as an audio clip.
+func pick_sound(path: String) -> void:
+	var src := audio_source(path)
+	if src == "":
+		_say("Can't read %s as a sound" % path.get_file())
+		return
+	pick_loop(src)
+
+
+## What an audio clip of the sound at `path` holds. For a .wav/.aif/.ogg that is
+## the AKSample saved beside it (made now if it isn't there: kick.wav ->
+## kick.sample.tres), which holds the decoded sound, so a game plays the clip
+## without the file. An AKSample or a kit-made sound is its own path. "" when
+## `path` isn't a sound.
+func audio_source(path: String) -> String:
+	if AKAudioFile.is_audio_ext(path.get_extension()):
+		var beside := path.get_basename() + ".sample.tres"
+		if ResourceLoader.exists(beside):
+			return beside
+		var s := AKSoundBrowser.sample_for(path)
+		if s == null:
+			return ""
+		var det := AKLoopLab.detect_root(s)   # for when it's also played as an instrument
+		if det >= 0 and s.root_note == 60.0:
+			s.root_note = det
+		if not path.begins_with("res://") or ResourceSaver.save(s, beside) != OK:
+			return path   # outside the project: read from the file each time
+		s.take_over_path(beside)
+		AK.refresh_editor_files()
+		sounds.rescan()
+		return beside
+	return path if AKArrangement.sample_of(path) != null else ""
+
+
+## Put a sound on a track of the timeline at `bar` (as long as the sound, in
+## whole bars), as dropping its file there does. Returns the clip's index, or -1.
+func place_audio(path: String, track: String, bar: float) -> int:
+	var src := audio_source(path)
+	if src == "" or arrangement.track_index(track) < 0:
+		_say("Can't place %s" % path.get_file())
+		return -1
+	var ci := timeline_view.place_clip(track, src, maxf(0.0, bar))
+	_say("Audio clip %s on %s at bar %s" % [path.get_file(), track, str(snappedf(bar + 1.0, 0.01))])
+	return ci
+
+
+## Set (or with null, clear) a key of a timeline clip: an audio clip's gain_db,
+## fade_in_s, fade_out_s, start_s or repeat.
+func set_clip(ci: int, key: String, value: Variant) -> void:
+	if ci < 0 or ci >= arrangement.timeline.size():
+		return
+	var tl := _typed(arrangement.timeline)
+	if value == null:
+		tl[ci].erase(key)
+	else:
+		tl[ci][key] = value
+	commit({timeline = tl}, "Clip " + key)
+
+
+func audition_sound(path: String) -> void:
+	var s := AKSoundBrowser.sample_for(path)
+	if s == null or audition_player == null or not audition_player.is_inside_tree() or not audio_output:
+		return
+	audition_player.stream = AK.render(s.to_recipe()).to_stream()
+	audition_player.play()
 
 
 static func _copy(v: Variant) -> Variant:
@@ -464,6 +539,7 @@ static func _typed(a: Array) -> Array[Dictionary]:
 
 func _after_edit() -> void:
 	_sync_takes()
+	_sync_audio()
 	if armed_track != "" and arrangement.track_index(armed_track) < 0:
 		armed_track = ""
 		set_process_input(false)
@@ -882,6 +958,23 @@ func delete_take(ci: int) -> void:
 	commit({timeline = tl}, "Delete take")
 
 
+## The audio clip controls follow the selected clip, and show only for one.
+func _sync_audio() -> void:
+	if _audio_row == null or arrangement == null:
+		return
+	var ci := timeline_view.selected_clip
+	var on := ci >= 0 and ci < arrangement.timeline.size() and AKArrangement.is_audio(arrangement.timeline[ci].get("loop"))
+	_audio_row.visible = on
+	if not on:
+		return
+	var c: Dictionary = arrangement.timeline[ci]
+	_quiet = true
+	for k in ["gain_db", "fade_in_s", "fade_out_s", "start_s"]:
+		(_audio_ctl[k] as SpinBox).set_value_no_signal(float(c.get(k, 0.0)))
+	(_audio_ctl["repeat"] as CheckBox).set_pressed_no_signal(bool(c.get("repeat", false)))
+	_quiet = false
+
+
 func _sync_takes() -> void:
 	if _take_menu == null or arrangement == null:
 		return
@@ -1020,6 +1113,9 @@ func _base() -> String:
 ## Open a timeline clip's loop for editing, with the clips sounding around it.
 func edit_clip(ci: int) -> void:
 	var c: Dictionary = arrangement.timeline[ci]
+	if AKArrangement.is_audio(c.get("loop")):
+		_say("An audio clip: its gain, fades, start and repeat are in the row above the timeline")
+		return
 	var ctx := []
 	for j in arrangement.timeline.size():
 		var d: Dictionary = arrangement.timeline[j]
@@ -1038,6 +1134,9 @@ func edit_cell(si: int, track: String) -> void:
 	for t in clips:
 		var l := AKArrangement.loop_of(clips[t])
 		if String(t) == track:
+			if l == null and AKArrangement.is_audio(clips[t]):
+				_say("A sound, not a loop: there are no notes to edit")
+				return
 			path = l.resource_path if l else ""
 		elif l:
 			ctx.append(l)
@@ -1099,12 +1198,24 @@ func _fill_arrangements() -> void:
 
 
 func _build() -> void:
+	var browser := TabContainer.new()
+	browser.custom_minimum_size = AKUiScale.px(200, 0)
+	add_child(browser)
 	loops = AKLoopBrowser.new()
-	loops.custom_minimum_size = AKUiScale.px(200, 0)
+	loops.name = "Loops"
 	loops.folders = [save_dir + "loops/"]
 	loops.refresh()
 	loops.loop_selected.connect(pick_loop)
-	add_child(loops)
+	browser.add_child(loops)
+	sounds = AKSoundBrowser.new()
+	sounds.name = "Sounds"
+	sounds.project_dir = save_dir
+	sounds.refresh()
+	sounds.sound_selected.connect(pick_sound)
+	sounds.audition.connect(audition_sound)
+	browser.add_child(sounds)
+	audition_player = AudioStreamPlayer.new()
+	add_child(audition_player)
 	var centre := VBoxContainer.new()
 	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_child(centre)
@@ -1258,6 +1369,10 @@ func _build() -> void:
 	scenes_view.launch.connect(func(si: int) -> void: play_scene(si))
 	scenes_view.open_loop.connect(func(_p: String, si: int, t: String) -> void: edit_cell(si, t))
 	scenes_view.selection_changed.connect(_sync_toolbar)
+	scenes_view.files_dropped.connect(func(paths: PackedStringArray, si: int, ti: int) -> void:
+		var src := audio_source(paths[0])
+		if src != "":
+			scenes_view.set_cell(si, ti, src))
 	sscroll.add_child(scenes_view)
 
 	var tv := VBoxContainer.new()
@@ -1291,6 +1406,33 @@ func _build() -> void:
 			set_take(timeline_view.selected_clip, _take_paths[i]))
 	trow.add_child(_take_menu)
 	_button(trow, "Delete take", func() -> void: delete_take(timeline_view.selected_clip)).tooltip_text = "Drop the take the selected clip plays (the file stays in loops/takes/)"
+	# The selected audio clip's settings (hidden for loops).
+	_audio_row = HBoxContainer.new()
+	_audio_row.visible = false
+	tv.add_child(_audio_row)
+	var al := Label.new()
+	al.text = "Audio clip"
+	_audio_row.add_child(al)
+	for spec: Array in [["gain_db", "Gain", -48.0, 24.0, 0.5, "dB", "Louder or quieter than the sound as recorded"],
+			["fade_in_s", "Fade in", 0.0, 30.0, 0.01, "s", "Fade in over this long"],
+			["fade_out_s", "Fade out", 0.0, 30.0, 0.01, "s", "Fade out over this long, to the clip's end or the sound's"],
+			["start_s", "Start", 0.0, 600.0, 0.01, "s", "Skip this much of the sound"]]:
+		var key: String = spec[0]
+		var sp := _spin(_audio_row, spec[1], 0.0, spec[2], spec[3], spec[4], func(v: float) -> void:
+			if not _quiet:
+				set_clip(timeline_view.selected_clip, key, v))
+		sp.suffix = spec[5]
+		sp.tooltip_text = spec[6]
+		sp.custom_minimum_size = AKUiScale.px(84, 0)
+		_audio_ctl[key] = sp
+	var rp := CheckBox.new()
+	rp.text = "Repeat"
+	rp.tooltip_text = "Play the sound again and again for as long as the clip lasts, a whole number of bars apart. Off: once, cut where the clip ends."
+	rp.toggled.connect(func(on: bool) -> void:
+		if not _quiet:
+			set_clip(timeline_view.selected_clip, "repeat", true if on else null))
+	_audio_row.add_child(rp)
+	_audio_ctl["repeat"] = rp
 	var tscroll := ScrollContainer.new()
 	tscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tv.add_child(tscroll)
@@ -1303,6 +1445,13 @@ func _build() -> void:
 			play_timeline(b))
 	timeline_view.selection_changed.connect(_sync_toolbar)
 	timeline_view.selection_changed.connect(_sync_takes)
+	timeline_view.selection_changed.connect(_sync_audio)
+	timeline_view.files_dropped.connect(func(paths: PackedStringArray, track: String, bar: float) -> void:
+		var at := bar
+		for p in paths:
+			var placed := place_audio(p, track, at)
+			if placed >= 0:
+				at += float(arrangement.timeline[placed].bars))
 	tscroll.add_child(timeline_view)
 
 	var mx := ScrollContainer.new()

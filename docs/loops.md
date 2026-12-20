@@ -141,12 +141,35 @@ markers = [{name = "intro", bar = 0.0}, {name = "race", bar = 4.0}]
 | `tempo` | Bpm, meter, tempo changes (an `AKTempoMap`) |
 | `tracks` | `{name, gain_db, pan, send, mute, solo, intensity, fx, color}`; only `name` is needed |
 | `scenes` | `{name, bars, clips}`: `clips` maps a track name to a loop (path or resource); `bars` 0 = the longest loop's |
-| `timeline` | Clips `{track, loop, bar, bars, offset_bars}`: the loop plays from `offset_bars` into it, repeating, for `bars` |
+| `timeline` | Clips `{track, loop, bar, bars, offset_bars}`: the loop plays from `offset_bars` into it, repeating, for `bars`. `loop` may be a sound instead: an audio clip (below) |
 | `markers` | `{name, bar}`: where the timeline's sections start |
 | `length_bars` | The timeline's length; 0 = to the end of the last clip |
 | `stingers`, `reverb`, `master_fx`, `intensity` | As on `AKSong` |
 
 **Compiling.** Scenes: one section per scene, each loop repeating to fill it. Timeline: sections cut at the markers (before the first, "start"); each clip contributes the part of its loop that falls in the section, so a clip crossing a marker carries on in phase. A track plays one clip at a time: where clips overlap, the one that starts later plays and the earlier one resumes after it (`clip_spans`). Tracks become lanes named for the track (a synth or sample loop on "bass" is lane `bass`; a drum loop on "drums" is `drums.kick`, `drums.snare` ...). A track's `gain_db`, `pan` and `send` become the song's `mix` for its lanes, its `intensity` range `intensity_lanes`; muted tracks, and with any solo the others, are left out. A track's lanes form one group (`AKSong.lane_groups`) and its `fx` become the group's insert chain (`AKSong.group_fx`): see Track effects below. Compiled songs are cached by a hash of the arrangement and its loops (`key()`), so call `to_song` freely, but don't modify what it returns: copy it.
+
+**Audio clips.** A clip's or a scene cell's `loop` can be a sound instead of a loop: an `AKSample` (or its path), a `.wav`/`.aif`/`.ogg`, or a kit-made sound's recipe. `AKArrangement.is_audio(v)` tells which, `sample_of(v)` gives the sound, and `source_bars(v)` its length in whole bars at the arrangement's tempo.
+
+```gdscript
+timeline = [{track = "voice", loop = "res://audio/samples/speech/hello.sample.tres", bar = 4.0, bars = 2.0,
+	gain_db = -3.0, fade_in_s = 0.05, fade_out_s = 0.3, start_s = 0.0}]
+```
+
+| Clip key | What it does |
+| --- | --- |
+| `gain_db` | Level against the sound as recorded |
+| `fade_in_s`, `fade_out_s` | Fades at the start, and to the clip's end or the sound's own |
+| `start_s` | Skip this much of the sound |
+| `repeat` | Play it again and again for the clip's length, a whole number of bars apart (the sound's length rounded up). Off: once |
+
+- The sound plays as recorded, at its own speed and pitch: nothing stretches it to the tempo.
+- Played once, it is cut where the clip ends, with a fade of at least 10 ms. Dragging the clip's left edge in (`offset_bars`) skips that much of it.
+- A clip placed over it stops it, and it carries on after from where it would have been. A marker inside the clip doesn't interrupt or restart it.
+- In a scene the sound starts again on every pass, and the scene is at least as long as its longest sound. Painting a scene writes its sounds as clips with `repeat`.
+- It goes through the track like a loop does: the track's level, pan, send, intensity and inserts apply, and live playback matches the bake (150 dB SNR in `tests/test_audio_clips.gd`).
+- For a game, keep the `AKSample` path in the clip, not the audio file's: the sample holds the decoded sound, and an exported game can't read the file. The Sequencer page does this for you, saving `hello.sample.tres` beside `hello.wav`.
+
+It works by `audio_loop(v, clip, play_bars, at_bar)`: the sound as a loop of one note on a copy of the sample set to play once at its root, with the clip's trim, gain and fades.
 
 `painted(scene, from_bar, to_bar)` gives a new timeline with the scene's clips across that range (clips there on its tracks are trimmed or split), which the Sequencer's Paint uses.
 
@@ -211,6 +234,7 @@ One sound to play at pitch: the instrument of a sample loop, a piece of a kit, o
 | `loop_start_s`, `loop_end_s` | The loop, in seconds of the trimmed sound (end 0 = the trimmed end) |
 | `release_s` | Fade after the note ends (gate and loop), a time constant |
 | `gain_db`, `reverse` | Level; play the trimmed sound backwards |
+| `fade_in_s`, `fade_out_s` | Fades over the start and end of each note as it plays (0 = none) |
 | `data`, `data_r`, `data_rate` | A file source's decoded samples, saved with the resource: `data` is the left channel (or the mono sound), `data_r` the right (empty for mono) |
 
 ```gdscript
