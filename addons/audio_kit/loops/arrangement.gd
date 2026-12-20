@@ -23,6 +23,22 @@
 ## later plays, and the earlier one resumes (in phase) after it. A clip plays its loop from `offset_bars`, repeating,
 ## for `bars`; a clip that crosses a marker carries on in phase.
 ##
+## Transitions. `transitions` are rules for moving from one scene to another
+## while the scenes play (a game's play_scene, the Sequencer's scene buttons):
+##
+##   transitions = [{from = "verse", to = "chorus", leave = "bar", bars = 1,
+##       fill = {"drums": "res://audio/loops/fill.tres"}, keep = true,
+##       stinger = "res://audio/samples/crash.sample.tres", stinger_gain_db = -3.0}]
+##
+## `from` and `to` name scenes ("*" or "" = any); the most specific rule for a
+## pair wins (both named, then `to`, then `from`, then any). `leave` is when the
+## switch leaves `from`: "bar", "beat", "section" (the scene's end), "now", or
+## "" for whatever the caller asked. `fill` maps tracks to a loop or a sound
+## played for `bars` (0 = the longest fill's length) between the two scenes: a
+## bridge. On the bridge the other tracks carry on with `from`'s loops, in
+## phase (`keep`, on unless false), and a bridge always leaves on a bar line.
+## `stinger` (a recipe or a sound) plays as `to` starts.
+##
 ## Audio clips. A clip or a scene cell can hold a sound instead of a loop: its
 ## `loop` is then an AKSample (or the path of one, or of a .wav/.aif/.ogg,
 ## which the editor keeps an AKSample beside). The sound plays as recorded
@@ -43,6 +59,8 @@ extends Resource
 @export var length_bars := 0.0
 ## As AKSong.stingers: sounds that mark a change of section (or scene).
 @export var stingers: Array[Dictionary] = []
+## Rules for moving between scenes: {from, to, leave, bars, fill, keep, stinger, stinger_gain_db}.
+@export var transitions: Array[Dictionary] = []
 @export var reverb: Dictionary = {room = 0.5, damp = 0.5, width = 1.0, quality = &"full", return_db = 0.0}
 @export var master_fx: Array[Dictionary] = [{type = &"dcblock"}, {type = &"loudness", target_lufs = -16.0}, {type = &"limit", ceiling_db = -1.5}]
 ## The music intensity baked renders use (tracks with an `intensity` range follow it).
@@ -201,6 +219,120 @@ func audio_loop(v: Variant, opts := {}, play_bars := 0.0, at_bar := 0.0) -> AKLo
 		_audio_loops.clear()
 	_audio_loops[k] = l
 	return l
+
+
+## The rule for going from one scene to another: its index in `transitions`,
+## or -1. Both scenes named beats `to` named, then `from` named, then any.
+func transition_for(from_scene: String, to_scene: String) -> int:
+	var best := -1
+	var rank := -1
+	for i in transitions.size():
+		var r: Dictionary = transitions[i]
+		var f := String(r.get("from", "*"))
+		var t := String(r.get("to", "*"))
+		var any_f := f == "*" or f == ""
+		var any_t := t == "*" or t == ""
+		if (not any_f and f != from_scene) or (not any_t and t != to_scene):
+			continue
+		var k := (0 if any_t else 2) + (0 if any_f else 1)
+		if k > rank:
+			rank = k
+			best = i
+	return best
+
+
+## How many bars a rule's bridge lasts: its `bars`, or its longest fill's (0 = no bridge).
+func transition_bars(ri: int) -> float:
+	var r: Dictionary = transitions[ri]
+	var fill: Dictionary = r.get("fill", {})
+	var longest := 0.0
+	for t in fill:
+		if track_index(String(t)) >= 0 and (loop_of(fill[t]) != null or sample_of(fill[t]) != null):
+			longest = maxf(longest, source_bars(fill[t]))
+	if longest <= 0.0:
+		return 0.0
+	return float(r.get("bars", 0.0)) if float(r.get("bars", 0.0)) > 0.0 else longest
+
+
+## A new timeline with rule `ri`'s fill written over the bars before `at_bar`
+## (as many as its bridge lasts): on a fixed timeline the change is known
+## ahead, so the fill plays into it. Only the fill's tracks are touched.
+func painted_transition(ri: int, at_bar: float) -> Array[Dictionary]:
+	var bars := transition_bars(ri)
+	var from_bar := maxf(0.0, at_bar - bars)
+	var fill: Dictionary = transitions[ri].get("fill", {})
+	var out: Array[Dictionary] = []
+	for c in timeline:
+		out.append(c.duplicate())
+	if bars <= 0.0 or at_bar <= from_bar:
+		return out
+	var keep_timeline := timeline
+	for t in fill:
+		if track_index(String(t)) < 0 or (loop_of(fill[t]) == null and sample_of(fill[t]) == null):
+			continue
+		var v: Variant = fill[t]
+		timeline = out
+		out = with_clip({track = String(t), loop = v.resource_path if v is Resource else String(v), bar = from_bar, bars = at_bar - from_bar})
+	timeline = keep_timeline
+	return out
+
+
+## The stinger of a rule as a recipe (null for none): a recipe, or a sound.
+func _stinger_recipe(v: Variant) -> AKRecipe:
+	if v is AKRecipe:
+		return v
+	if (v is String or v is StringName) and String(v) != "" and ResourceLoader.exists(String(v)):
+		var r: Resource = load(String(v))
+		if r is AKRecipe:
+			return r
+	var s := sample_of(v)
+	return s.to_recipe() if s else null
+
+
+## The bridges and stingers `transitions` give a scenes song: for every pair
+## of scenes with a rule, a bridge section per bar of the scene left (what
+## carries on from it starts at that bar), and the rule's stinger.
+func _compile_transitions(song: AKSong, lanes: Dictionary) -> void:
+	for fi in scenes.size():
+		var fname := String(scenes[fi].get("name", "scene%d" % fi))
+		for ti in scenes.size():
+			if ti == fi:
+				continue
+			var tname := String(scenes[ti].get("name", "scene%d" % ti))
+			var ri := transition_for(fname, tname)
+			if ri < 0:
+				continue
+			var r: Dictionary = transitions[ri]
+			var bars := transition_bars(ri)
+			var entry := {from = fname, to = tname, leave = String(r.get("leave", "")), sections = []}
+			if bars > 0.0:
+				var fill: Dictionary = r.get("fill", {})
+				var clips: Dictionary = scenes[fi].get("clips", {})
+				var beats := tempo.beats_at_bar(bars) - tempo.beats_at_bar(0.0)
+				for k in maxi(1, ceili(scene_bars(fi) - 1e-6)):
+					var pats := []
+					for t in tracks:
+						var tn := String(t.get("name", ""))
+						if not _audible(tn):
+							continue
+						var fv: Variant = fill.get(tn, fill.get(StringName(tn)))
+						var l := source_loop(fv) if fv != null else null
+						var phase := 0.0
+						if l == null and bool(r.get("keep", true)):
+							# What the scene was playing carries on from bar k of it.
+							var cv: Variant = clips.get(tn, clips.get(StringName(tn)))
+							l = loop_of(cv)
+							phase = tempo.beats_at_bar(float(k)) - tempo.beats_at_bar(0.0)
+						if l == null:
+							continue
+						var p := l.to_pattern(beats, tn, phase, 0.0, -1.0, tn)
+						_note_lanes(p, tn, lanes)
+						pats.append(p)
+					entry.sections.append({name = "%s>%s@%d" % [fname, tname, k + 1], bars = bars, patterns = pats})
+			song.bridges.append(entry)
+			var sr := _stinger_recipe(r.get("stinger"))
+			if sr:
+				song.stingers.append({from = fname, to = tname, recipe = sr, gain_db = float(r.get("stinger_gain_db", 0.0))})
 
 
 ## What a scene cell plays: its loop, or its sound as a loop (`audio_loop`).
@@ -406,6 +538,7 @@ func to_song(mode := "timeline") -> AKSong:
 				_note_lanes(p, tn, lanes)
 				pats.append(p)
 			song.sections.append({name = String(s.get("name", "scene%d" % si)), bars = bars, patterns = pats})
+		_compile_transitions(song, lanes)
 	else:
 		for sec: Dictionary in timeline_sections():
 			var s0 := float(sec.bar)
@@ -495,9 +628,14 @@ func describe() -> Dictionary:
 			_describe_loop(s.clips[t], loops)
 	for c in timeline:
 		_describe_loop(c.get("loop"), loops)
+	for r in transitions:
+		for t in r.get("fill", {}):
+			_describe_loop(r.fill[t], loops)
+		if sample_of(r.get("stinger")) != null:
+			_describe_loop(r.get("stinger"), loops)
 	return {tempo = {bpm = tempo.bpm, beats_per_bar = tempo.beats_per_bar, offset_s = tempo.offset_s, changes = tempo.changes},
 		tracks = tracks, scenes = scenes, timeline = timeline, markers = markers, length_bars = length_bars,
-		stingers = stingers, reverb = reverb, master_fx = master_fx, intensity = intensity, loops = loops}
+		stingers = stingers, transitions = transitions, reverb = reverb, master_fx = master_fx, intensity = intensity, loops = loops}
 
 
 func _describe_loop(v: Variant, into: Dictionary) -> void:

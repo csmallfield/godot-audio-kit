@@ -44,6 +44,14 @@ extends Resource
 ## offset_s to lead in. Not at the very start of the song. Live, the lead-in
 ## can be up to AKLive.lookahead_s long.
 @export var stingers: Array[Dictionary] = []
+## Transitions between sections for the live sequencer (AKLive.song_queue):
+## [{from, to, leave, sections}]. `leave` ("" = as asked, or "beat", "bar",
+## "section", "now") is when the switch leaves `from`. `sections` are bridge
+## sections ({name, bars, patterns}, as in `sections`) played between the two,
+## one per bar of `from` the switch can leave at (so what carries on from
+## `from` is in phase); empty for none. Bridges aren't part of the song played
+## straight through or baked. An arrangement writes these from its transitions.
+@export var bridges: Array[Dictionary] = []
 ## Lanes mixed together before effects: lane name -> group (an
 ## arrangement's track). Live, a group shares one bus (one fader, one meter).
 @export var lane_groups: Dictionary = {}
@@ -95,6 +103,14 @@ static func _before(a: Dictionary, b: Dictionary) -> bool:
 	if String(a.lane) != String(b.lane):
 		return String(a.lane) < String(b.lane)
 	return int(a.get("midi", -1)) < int(b.get("midi", -1))
+
+
+## The bridge from one section to another ({} = none).
+func bridge_for(from_name: String, to_name: String) -> Dictionary:
+	for b: Dictionary in bridges:
+		if String(b.get("from", "")) == from_name and String(b.get("to", "")) == to_name:
+			return b
+	return {}
 
 
 func _stinger(from_name: String, to_name: String) -> Dictionary:
@@ -154,15 +170,23 @@ func section_events(si: int, lay: Array = [], take := 0, from_si := -1) -> Array
 					gain_db = float(st.get("gain_db", 0.0)) + float(mix.get("stinger", {}).get("gain_db", 0.0)),
 					pan = float(mix.get("stinger", {}).get("pan", 0.0)), send = float(mix.get("stinger", {}).get("send", -1.0)),
 					section = L0.name, bar = floori(float(L0.start_bar) + 1e-6), overrides = {}})
-	var s: Dictionary = sections[si]
-	var L: Dictionary = lay[si]
+	out.append_array(events_of(sections[si], lay[si], si * 31, take))
+	out.sort_custom(_before)
+	return out
+
+
+## The note events of one section dictionary laid out as `L` ({name,
+## start_bar, bars, start_s, end_s}): what section_events gives for a section
+## of the song, and what the live sequencer plays for a bridge.
+func events_of(s: Dictionary, L: Dictionary, seed_base := 0, take := 0) -> Array:
+	var out := []
 	var beats := float(L.bars) * tempo.beats_per_bar_at(L.start_bar)
 	var auto: Dictionary = s.get("automation", {})
 	for pi in s.get("patterns", []).size():
 		var p := _pattern(s.patterns[pi])
 		if p == null:
 			continue
-		for e in p.events(tempo, L.start_bar, beats, int(s.get("transpose", 0)), s.get("mute", []), si * 31 + pi + take * 1009):
+		for e in p.events(tempo, L.start_bar, beats, int(s.get("transpose", 0)), s.get("mute", []), seed_base + pi + take * 1009):
 			e["section"] = L.name
 			e["bar"] = floori(tempo.seconds_to_bar(e.time_s) + 1e-6)
 			e["gain_db"] = float(e.gain_db) + float(s.get("gain_db", 0.0)) + float(mix.get(e.lane, {}).get("gain_db", 0.0))

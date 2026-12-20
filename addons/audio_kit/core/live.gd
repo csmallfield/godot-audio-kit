@@ -74,6 +74,12 @@ var _seq_origin := 0
 var _seq_until := 0
 var _seq_inst: Dictionary = {}
 var _seq_queue := -1
+## The section to go on to after the queued one (a bridge's destination), or -1.
+var _seq_then := -1
+## How many of _seq_layout's entries are the song's own sections; the rest are bridges.
+var _seq_sections := 0
+## "from\tto" -> {leave, first, count}: where a bridge's sections are in _seq_layout.
+var _seq_bridges := {}
 var _seq_takes := {}
 var _seq_counts := {}
 var _seq_pan := {}
@@ -495,11 +501,12 @@ func song_play(song: AKSong, follow: StringName = &"song", section := "", delay_
 	_music_song = song
 	_seq_follow = follow
 	set_music_intensity(song.intensity, 0.0)
-	_seq_layout = song.layout()
+	_lay_out(song)
 	_seq_takes.clear()
 	_seq_counts.clear()
 	_seq_pan.clear()
 	_seq_queue = -1
+	_seq_then = -1
 	var now: int = stream.get_frame() + roundi(maxf(0.0, delay_s) * AK.sample_rate)
 	_seq_origin = now
 	_apply_group_fx(song, true)
@@ -521,13 +528,14 @@ func song_seek(t_s: float) -> void:
 		return
 	stream.cancel(_SONG_TAG)
 	_seq_queue = -1
+	_seq_then = -1
 	_seq_announce.clear()
-	var si := _seq_layout.size() - 1
-	for i in _seq_layout.size():
+	var si := _seq_sections - 1
+	for i in _seq_sections:
 		if t_s < float(_seq_layout[i].end_s):
 			si = i
 			break
-	if si < 0 or t_s >= float(_seq_layout[-1].end_s):
+	if si < 0 or t_s >= float(_seq_layout[_seq_sections - 1].end_s):
 		_seq_inst = {}
 		return
 	var now := _seq_origin + roundi(t_s * AK.sample_rate)
@@ -539,7 +547,11 @@ func song_seek(t_s: float) -> void:
 
 
 ## Change section at the next `quantize` boundary: "now", "beat", "bar" or
-## "section" (when the current one ends).
+## "section" (when the current one ends). When the song has a bridge from the
+## section playing to `section_name` (AKSong.bridges), its `leave` replaces
+## `quantize` and its bridge section plays in between, the one for the bar the
+## switch leaves at; a bridge always leaves on a bar line. Asked during a
+## bridge, the switch only changes where the bridge arrives.
 func song_queue(section_name: String, quantize: StringName = &"bar") -> void:
 	if _seq_song == null:
 		return
@@ -552,8 +564,25 @@ func song_queue(section_name: String, quantize: StringName = &"bar") -> void:
 		_start_instance(si, float(now - _seq_origin) / AK.sample_rate - float(_seq_layout[si].start_s), now, -1)
 		update()
 		return
+	var cur := int(_seq_inst.si)
+	if cur >= _seq_sections:
+		_seq_queue = si   # on a bridge already: arrive there instead
+		_seq_then = -1
+		return
+	var br: Dictionary = _seq_bridges.get(String(_seq_layout[cur].name) + "\t" + section_name, {})
+	if not br.is_empty() and String(br.leave) != "":
+		quantize = StringName(br.leave)
+	if int(br.get("count", 0)) > 0 and quantize in [&"beat", &"now"]:
+		quantize = &"bar"
 	var b := _boundary(quantize)
 	_seq_queue = si
+	_seq_then = -1
+	if int(br.get("count", 0)) > 0:
+		var L: Dictionary = _seq_layout[cur]
+		var bar_f := float(L.end_s - L.start_s) / maxf(1e-6, float(L.bars)) * AK.sample_rate
+		var at_bar := roundi(float(b - int(_seq_inst.start_f)) / bar_f)
+		_seq_queue = int(br.first) + posmod(at_bar, int(br.count))
+		_seq_then = si
 	_seq_announce = _seq_announce.filter(func(a: Array) -> bool: return int(a[1]) < b)
 	if b < int(_seq_inst.end_f):
 		_seq_inst.end_f = b
@@ -575,6 +604,7 @@ func song_stop(quantize: StringName = &"now") -> void:
 	_seq_until = mini(_seq_until, b)
 	_seq_follow = &"stop"
 	_seq_queue = -1
+	_seq_then = -1
 
 
 ## The song was edited (patterns, mutes, automation, mix): re-derive the
@@ -583,7 +613,18 @@ func song_changed() -> void:
 	if _seq_song == null or _seq_inst.is_empty():
 		return
 	var now: int = stream.get_frame()
-	_seq_layout = _seq_song.layout()
+	var was_bridge := int(_seq_inst.si) >= _seq_sections
+	var bridge_name := String(_seq_layout[int(_seq_inst.si)].name)
+	_lay_out(_seq_song)
+	if was_bridge:
+		# The bridge playing may have moved or gone: find it again by name.
+		var found := -1
+		for i in range(_seq_sections, _seq_layout.size()):
+			if String(_seq_layout[i].name) == bridge_name:
+				found = i
+		if found < 0:
+			return
+		_seq_inst.si = found
 	_apply_group_fx(_seq_song, false)
 	stream.cancel_after(_SONG_TAG, now)
 	_seq_inst.events = _instance_events(int(_seq_inst.si), float(_seq_inst.shift), int(_seq_inst.take), int(_seq_inst.from))
@@ -660,21 +701,51 @@ func _start_instance(si: int, shift: float, start_f: int, from_si: int) -> void:
 
 func _instance_events(si: int, shift: float, take: int, from_si := -1) -> Array:
 	var out := []
-	for e in _seq_song.section_events(si, _seq_layout, take, from_si):
+	var evs: Array
+	if si >= _seq_sections:
+		evs = _seq_song.events_of(_seq_layout[si].section, _seq_layout[si], si * 31, take)
+		evs.sort_custom(AKSong._before)
+	else:
+		evs = _seq_song.section_events(si, _seq_layout, take, from_si if from_si < _seq_sections else -1)
+	for e in evs:
 		out.append({e = e, t_f = _seq_origin + roundi((float(e.time_s) + shift) * AK.sample_rate)})
 	return out
+
+
+## The song's sections laid out, then its bridges' after them (played only on
+## the way from one section to another).
+func _lay_out(song: AKSong) -> void:
+	_seq_layout = song.layout()
+	_seq_sections = _seq_layout.size()
+	_seq_bridges = {}
+	var bar := 0.0
+	for L: Dictionary in _seq_layout:
+		bar = maxf(bar, float(L.start_bar) + float(L.bars))
+	for b: Dictionary in song.bridges:
+		var secs: Array = b.get("sections", [])
+		_seq_bridges[String(b.get("from", "")) + "\t" + String(b.get("to", ""))] = {leave = String(b.get("leave", "")), first = _seq_layout.size(), count = secs.size()}
+		for sd: Dictionary in secs:
+			var bars := float(sd.get("bars", 1.0))
+			_seq_layout.append({name = String(sd.get("name", "")), start_bar = bar, bars = bars,
+				start_s = song.tempo.bar_to_seconds(bar), end_s = song.tempo.bar_to_seconds(bar + bars), section = sd})
 
 
 func _next_instance() -> void:
 	var cur := _seq_inst
 	var si := int(cur.si)
 	var next := -1
+	# What the next section follows, for its stinger: across a bridge, the
+	# section the bridge left.
+	var from := int(cur.get("left", si))
 	if _seq_queue >= 0:
 		next = _seq_queue
-		_seq_queue = -1
+		_seq_queue = _seq_then
+		_seq_then = -1
+	elif si >= _seq_sections:
+		next = -1   # a bridge with nowhere to arrive: stop
 	elif _seq_follow == &"loop":
 		next = si
-	elif _seq_follow == &"song" and si + 1 < _seq_layout.size():
+	elif _seq_follow == &"song" and si + 1 < _seq_sections:
 		next = si + 1
 	if next < 0:
 		_seq_inst = {}
@@ -685,7 +756,9 @@ func _next_instance() -> void:
 		shift = float(cur.shift)   # straight on: song time carries over exactly
 	else:
 		shift = float(int(cur.end_f) - _seq_origin) / AK.sample_rate - float(_seq_layout[next].start_s)
-	_start_instance(next, shift, int(cur.end_f), si)
+	_start_instance(next, shift, int(cur.end_f), from)
+	if next >= _seq_sections:
+		_seq_inst["left"] = from
 
 
 func _schedule_note(e: Dictionary, shift: float) -> void:

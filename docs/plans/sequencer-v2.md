@@ -39,11 +39,14 @@ Left out on purpose: time-stretching (a sound plays at its own speed and pitch) 
 
 A table per arrangement of what happens between scenes.
 
-- A rule names a source scene and a destination (either may be "any"), when to leave (next beat, next bar, the scene's end, or a named cue inside the scene), and what to play on the way: a fill loop on chosen tracks, a stinger, or a bridge of whole bars.
+- A rule names a source scene and a destination (either may be "any"), when to leave (next beat, next bar, the scene's end, now, or as asked), and what to play on the way: a fill (a loop or a sound per track) for whole bars, and a stinger on arrival.
+- The fill is a bridge between the two scenes: the scene plays to the bar line, the fill plays while the other tracks carry on in phase, then the destination starts. A switch asked mid-bar can't put the fill before the bar line it leaves on, so it goes after.
 - `play_scene` follows the rule that matches. The Sequencer's scene launching does too, so the editor plays what the game will.
-- The timeline can place a transition between two sections from the same rules, replacing the hand-painted fill scene.
+- **To timeline** writes a rule's fill over the bars before a change, replacing the hand-painted fill scene.
 
-**Gate:** a scene switch asked for mid-bar plays the rule's fill over the last bar and lands on the bar line to the sample; with no rule, behaviour is as today; live matches a bake of the same sequence.
+**Gate** (`tests/test_transitions.gd`): a scene switch asked for mid-bar leaves on the bar line, plays the rule's fill for its bars with the kept tracks in phase, and lands on a bar line to the sample; `leave` overrides what was asked; a switch during a bridge changes where it arrives; the stinger plays on arrival; with no rule, behaviour is as before; live matches a bake of the same sequence (90 dB SNR or better); a fill paints onto the timeline; the Sequencer page edits and plays rules through its own controls.
+
+**Status:** built on `sequencer-transitions`. The gate passes; live against bake measures 111 dB or better. Left out: a named cue inside a scene as a leave point (scenes have no cues yet).
 
 ### 3. Game parameters
 

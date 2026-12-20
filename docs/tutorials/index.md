@@ -1719,7 +1719,7 @@ If you haven't done tutorials 3 and 4 yet, do those first: this one moves faster
 Two steps use things that aren't in every setup, and each says what to do without them:
 
 - Step 1 uses the drum library (tutorial 11, Step 4). It isn't distributed with the Audio Kit.
-- Step 8 uses the **Creature** page, a prototype that is only there when you work in the `godot-audio-kit` project itself.
+- Step 9 uses the **Creature** page, a prototype that is only there when you work in the `godot-audio-kit` project itself.
 
 The plan:
 
@@ -1835,31 +1835,42 @@ If you have a MIDI keyboard, you can play the melody in instead: tutorial 5, Ste
 
 ### Step 6: build the sections as scenes
 
-![Five scenes: which loop each track plays in each section](images/song_scenes.png)
+![Four scenes: which loop each track plays in each section](images/song_scenes.png)
 
 1. Open the **Sequencer** page. Click **New**, type `night_drive` as the name and set the tempo to **104 bpm**. Your loops are in the list on the left (1).
 2. A new arrangement has three tracks: drums, bass and chords. Click **+ Track**, and rename the new track to `lead` in **Tracks** (5).
-3. Click **+ Scene** (2) four times, so there are five scenes. Right-click each scene's name to select it, type its new name in the box beside **+ Scene** and press Enter: `intro`, `verse`, `chorus`, `fill` and `outro`.
+3. Click **+ Scene** (2) three times, so there are four scenes. Right-click each scene's name to select it, type its new name in the box beside **+ Scene** and press Enter: `intro`, `verse`, `chorus` and `outro`.
 4. Fill the cells (3). Click a loop in the list, then click each cell it belongs in:
 
-| Track | intro | verse | chorus | fill | outro |
-| --- | --- | --- | --- | --- | --- |
-| drums | drive_intro | drive_verse | drive_chorus | drive_fill | |
-| bass | | drive_bass | drive_bass | | |
-| chords | drive_chords | drive_chords | drive_chords | | drive_chords |
-| lead | | | drive_lead | | drive_lead |
+| Track | intro | verse | chorus | outro |
+| --- | --- | --- | --- | --- |
+| drums | drive_intro | drive_verse | drive_chorus | |
+| bass | | drive_bass | drive_bass | |
+| chords | drive_chords | drive_chords | drive_chords | drive_chords |
+| lead | | | drive_lead | drive_lead |
 
 5. Click each scene's name to hear it. Switch between **verse** and **chorus** while they play; the switch lands on the next bar.
 
-The **fill** scene has only drums on purpose. In the next step it replaces one bar of the drum track and leaves the other tracks playing.
-
 This is the place to decide whether the song works. If the chorus doesn't lift, try another chorus pattern, or double-click a cell to open its loop on the Loops page with the rest of the scene playing around it.
 
-### Step 7: lay the song out on the timeline
+### Step 7: a fill between sections
+
+![One transition: the tom fill on the drums, and a crash as the new scene starts](images/song_transitions.png)
+
+Going straight from one scene to the next sounds abrupt. A **transition** says what to play on the way. You make one rule, and it serves every change in the song.
+
+1. Click **Transitions**, then **+ Transition** (1). The new rule goes from **any scene** to **any scene** and leaves **as asked** (2), which is what you want here.
+2. Click `drive_fill` in the loop list, then click the **drums: -** button after **Fill:** (3). It now reads **drums: drive_fill**. The other tracks have no fill, so with **Keep** ticked (4) they carry on playing the scene's own loops while the drums play the fill.
+3. Click the **Sounds** tab on the left, set its folder menu to **cymbals** and click **crash**. Then click the **Stinger: -** button (5), and set the box beside it to **-6 dB**. A stinger is a sound played as the new scene starts.
+4. Go back to **Scenes**, click **verse** to play it, and click **chorus** while it plays. At the next bar line the drums play the tom fill for a bar while the bass and chords carry on, and then the chorus starts with a crash.
+
+A game switching scenes gets the same fill and crash with no extra code (tutorial 4, Step 6). To make a rule for one change only, pick scenes in its **From** and **to** menus: the most specific rule wins.
+
+### Step 8: lay the song out on the timeline
 
 ![The finished timeline: four sections, a fill before each change, and the voice on its own track](images/song_timeline.png)
 
-1. Still in the **Scenes** view, right-click a scene's name to select it, set **Paint into bars** (4 in the last picture) and click **Paint scene**. Do it six times, in this order:
+1. In the **Scenes** view, right-click a scene's name to select it, set **Paint into bars** (4 in the Scenes picture) and click **Paint scene**. Do it four times:
 
 | Scene | Paint into bars |
 | --- | --- |
@@ -1867,18 +1878,19 @@ This is the place to decide whether the song works. If the chorus doesn't lift, 
 | verse | 5 to 12 |
 | chorus | 13 to 20 |
 | outro | 21 to 24 |
-| fill | 12 to 12 |
-| fill | 20 to 20 |
 
-2. Click **Timeline**. The fill has replaced the drums in bars 12 and 20 (2) and nothing else: painting a scene only touches the tracks it has loops on.
-3. Add the section names (1). Click the strip above the bar numbers at bar 1, select the marker, type `intro` in the **marker name** box (3) and press Enter. Add `verse` at bar 5, `chorus` at bar 13 and `outro` at bar 21.
-4. Click **Play** and listen from the start. The song lasts about 55 seconds.
+2. Add the fills from your transition. In the **Transitions** view, set **"To timeline" paints before bar** to **13** (6 in the Transitions picture) and click **To timeline** on the rule. Set it to **21** and click **To timeline** again.
+3. Click **Timeline**. The fill has replaced the drums in bars 12 and 20 (2) and nothing else: it only touches the tracks it has loops on.
+4. Add the section names (1). Click the strip above the bar numbers at bar 1, select the marker, type `intro` in the **marker name** box (3) and press Enter. Add `verse` at bar 5, `chorus` at bar 13 and `outro` at bar 21.
+5. Click **Play** and listen from the start. The song lasts about 55 seconds.
+
+On the timeline the fill sits in the bar before each change, because a fixed song knows the change is coming. Stingers only play when scenes switch live; for a crash on the timeline, place it as an audio clip (next step).
 
 The voice track in the picture comes in the next step.
 
 To change the arrangement, drag clips, or drag a clip's right edge to make it longer or shorter. For a longer song, paint the verse and chorus again further along and move the outro to the end.
 
-### Step 8: a creature says the title, from a WAV file
+### Step 9: a creature says the title, from a WAV file
 
 Any sound can go straight onto the timeline as an **audio clip**: a WAV you recorded, a sound effect, or a line spoken on the Pseudo-Speech or Creature page. This step does it with a creature saying the song's name.
 
@@ -1908,7 +1920,7 @@ An audio clip plays the sound exactly as recorded, at its own speed and pitch. I
 
 Without the Creature page, use any short WAV of your own from item 4 on.
 
-### Step 9: mix it
+### Step 10: mix it
 
 ![The mixer, with the chorus effect on the chords track](images/song_mixer.png)
 
@@ -1923,7 +1935,7 @@ In the **Timeline** view, tick **Loop bars**, set it to **13** to **20** and pre
 
 Untick **Loop bars** and play the whole song once more. Listen for the sections: the intro should feel empty, and the chorus should feel bigger than the verse. If the chorus is too crowded, lower the chords.
 
-### Step 10: save and export
+### Step 11: save and export
 
 1. Click **Save**. The arrangement is saved to `res://audio/arrangements/night_drive.tres`.
 2. In the **Timeline** view, click **Bake**. The song is written to `res://audio/renders/night_drive.wav`, an ordinary audio file that plays on an **AudioStreamPlayer** without the Audio Kit.
@@ -1931,14 +1943,14 @@ Untick **Loop bars** and play the whole song once more. Listen for the sections:
 
 To have the music follow a game instead, play the scenes live and switch them from code: tutorial 4, Step 6. The markers you added let a game jump to a section by name.
 
-### Step 11: change any part
+### Step 12: change any part
 
 Every part of the song is a file you can replace without rebuilding the rest.
 
 - **Another drum machine.** Open a drum loop on the Loops page, press **Play**, and try kits with **◀ ▶ Rnd** (tutorial 13, Step 3). **Save** copies the new kit into the project. Then open the other three drum loops, choose the same kit in the instrument menu, where it's listed as **yours**, and save each.
 - **Another bass.** Open `drive_bass_sound` on the Flavor page, from its menu of saved sounds, turn the knobs and **Save** again. Every loop that uses it follows.
 - **A pad from the patch library.** On the Synth page, find a pad in the **Library** and click **Use in project** (tutorial 11, Step 3). Open `drive_chords` and choose it in the instrument menu.
-- **Another line.** Save a new line from the Creature page, right-click the old clips to remove them, and place the new sound as in Step 8.
+- **Another line.** Save a new line from the Creature page, right-click the old clips to remove them, and place the new sound as in Step 9.
 
 The arrangement picks up each change the next time it plays, because it refers to the loops and each loop refers to its instrument.
 

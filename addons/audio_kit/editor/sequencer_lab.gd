@@ -120,6 +120,10 @@ var _rec_btn: Button
 var _rec_devices: Label
 var _take_menu: OptionButton
 var _audio_row: HBoxContainer
+var _trans_box: VBoxContainer
+var _trans_paint: SpinBox
+const LEAVE := ["", "bar", "section", "beat", "now"]
+const LEAVE_LABELS := ["as asked", "next bar", "end of scene", "next beat", "now"]
 var _audio_ctl := {}
 var _take_paths: Array = []
 var _cycle: Dictionary = {}       # while cycle recording: {from, bars}
@@ -514,6 +518,172 @@ func set_clip(ci: int, key: String, value: Variant) -> void:
 	commit({timeline = tl}, "Clip " + key)
 
 
+# ------------------------------------------------------------------ transitions
+
+## Add a rule for moving between scenes (from any to any until set).
+func add_transition(from := "*", to := "*") -> int:
+	var tr := _typed(arrangement.transitions)
+	tr.append({from = from, to = to, leave = "", bars = 0.0, fill = {}, keep = true})
+	commit({transitions = tr}, "Add transition")
+	return tr.size() - 1
+
+
+func delete_transition(ri: int) -> void:
+	if ri < 0 or ri >= arrangement.transitions.size():
+		return
+	var tr := _typed(arrangement.transitions)
+	tr.remove_at(ri)
+	commit({transitions = tr}, "Delete transition")
+
+
+## Set a rule's from, to, leave, bars, keep, stinger or stinger_gain_db (null clears it).
+func set_transition(ri: int, key: String, value: Variant) -> void:
+	if ri < 0 or ri >= arrangement.transitions.size():
+		return
+	var tr := _typed(arrangement.transitions)
+	if value == null:
+		tr[ri].erase(key)
+	else:
+		tr[ri][key] = value
+	commit({transitions = tr}, "Transition " + key)
+
+
+## What a rule's bridge plays on `track`: a loop or a sound ("" clears it).
+func set_transition_fill(ri: int, track: String, path: String) -> void:
+	if ri < 0 or ri >= arrangement.transitions.size() or arrangement.track_index(track) < 0:
+		return
+	var tr := _typed(arrangement.transitions)
+	var fill: Dictionary = (tr[ri].get("fill", {}) as Dictionary).duplicate()
+	fill.erase(StringName(track))
+	if path == "":
+		fill.erase(track)
+	else:
+		fill[track] = path
+	tr[ri]["fill"] = fill
+	commit({transitions = tr}, "Transition fill")
+
+
+## Write a rule's fill onto the timeline over the bars before `before_bar`
+## (1 = the first bar, as the bar numbers read).
+func paint_transition(ri: int, before_bar: float) -> void:
+	if ri < 0 or ri >= arrangement.transitions.size():
+		return
+	if arrangement.transition_bars(ri) <= 0.0:
+		_say("This transition has no fill to paint")
+		return
+	commit({timeline = arrangement.painted_transition(ri, maxf(0.0, before_bar - 1.0))}, "Paint transition")
+	_say("Painted the fill into the %s before bar %d" % ["bar" if arrangement.transition_bars(ri) == 1.0 else "bars", int(before_bar)])
+
+
+## The picked loop or sound, for a fill or a stinger ("" with a message when nothing is picked).
+func _picked(what: String) -> String:
+	var p := scenes_view.pending_loop
+	if p == "":
+		_say("Pick a loop or a sound on the left first, then click the %s" % what)
+	return p
+
+
+func _build_transitions() -> void:
+	if _trans_box == null or arrangement == null:
+		return
+	for c in _trans_box.get_children():
+		_trans_box.remove_child(c)
+		c.queue_free()
+	var names := ["*"]
+	for sn in arrangement.scene_names():
+		names.append(String(sn))
+	if arrangement.transitions.is_empty():
+		var hint := Label.new()
+		hint.text = "No transitions: a scene switch lands on the next bar (or as the menu at the top right says). Add one to play a fill on the way."
+		hint.modulate = Color(0.7, 0.7, 0.7)
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_trans_box.add_child(hint)
+	for ri in arrangement.transitions.size():
+		var r: Dictionary = arrangement.transitions[ri]
+		var row := HFlowContainer.new()
+		row.name = "rule_%d" % ri
+		_trans_box.add_child(row)
+		for end: String in ["from", "to"]:
+			var lab := Label.new()
+			lab.text = "From" if end == "from" else "to"
+			row.add_child(lab)
+			var ob := OptionButton.new()
+			ob.name = end
+			ob.tooltip_text = "The scene the switch leaves" if end == "from" else "The scene it goes to"
+			for n: String in names:
+				ob.add_item("any scene" if n == "*" else n)
+			var cur := String(r.get(end, "*"))
+			ob.select(maxi(0, names.find(cur if cur != "" else "*")))
+			ob.item_selected.connect(func(i: int) -> void: set_transition(ri, end, names[i]))
+			row.add_child(ob)
+		var ll := Label.new()
+		ll.text = "leave"
+		row.add_child(ll)
+		var lv := OptionButton.new()
+		lv.name = "leave"
+		lv.tooltip_text = "When the switch leaves the scene. With a fill it is always a bar line."
+		for l: String in LEAVE_LABELS:
+			lv.add_item(l)
+		lv.select(maxi(0, LEAVE.find(String(r.get("leave", "")))))
+		lv.item_selected.connect(func(i: int) -> void: set_transition(ri, "leave", LEAVE[i]))
+		row.add_child(lv)
+		var fl := Label.new()
+		fl.text = "  Fill:"
+		row.add_child(fl)
+		var fill: Dictionary = r.get("fill", {})
+		for t in arrangement.tracks:
+			var tn := String(t.get("name", ""))
+			var fv: Variant = fill.get(tn, fill.get(StringName(tn), ""))
+			var fp := (fv as Resource).resource_path if fv is Resource else String(fv)
+			var fb := Button.new()
+			fb.name = "fill_" + tn.validate_node_name()
+			fb.text = "%s: %s" % [tn, fp.get_file().get_basename().trim_suffix(".sample") if fp != "" else "-"]
+			fb.tooltip_text = "What plays on this track during the transition. Pick a loop or a sound on the left, then click here; right-click clears it. Tracks without one carry on with the scene's loop while Keep is ticked."
+			fb.pressed.connect(func() -> void:
+				var p := _picked("track")
+				if p != "":
+					set_transition_fill(ri, tn, p))
+			fb.gui_input.connect(func(ev: InputEvent) -> void:
+				if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT:
+					set_transition_fill(ri, tn, ""))
+			row.add_child(fb)
+		var bs := _spin(row, "bars", float(r.get("bars", 0.0)), 0, 16, 1, func(v: float) -> void: set_transition(ri, "bars", v))
+		bs.name = "bars"
+		bs.tooltip_text = "How long the fill plays between the scenes. 0 = as long as the longest fill."
+		var kp := CheckBox.new()
+		kp.name = "keep"
+		kp.text = "Keep"
+		kp.tooltip_text = "During the fill, tracks without one carry on with the scene's own loops, in time"
+		kp.button_pressed = bool(r.get("keep", true))
+		kp.toggled.connect(func(on: bool) -> void: set_transition(ri, "keep", on))
+		row.add_child(kp)
+		var sv: Variant = r.get("stinger", "")
+		var sp := (sv as Resource).resource_path if sv is Resource else String(sv)
+		var sb := Button.new()
+		sb.name = "stinger"
+		sb.text = "Stinger: %s" % (sp.get_file().get_basename().trim_suffix(".sample") if sp != "" else "-")
+		sb.tooltip_text = "A sound played as the new scene starts (a crash, a hit). Pick a sound on the left, then click here; right-click clears it."
+		sb.pressed.connect(func() -> void:
+			var p := _picked("stinger")
+			if p == "":
+				return
+			if not AKArrangement.is_audio(p):
+				_say("A stinger is a sound, not a loop: pick one in the Sounds tab")
+				return
+			set_transition(ri, "stinger", p))
+		sb.gui_input.connect(func(ev: InputEvent) -> void:
+			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT:
+				set_transition(ri, "stinger", null))
+		row.add_child(sb)
+		if sp != "":
+			var sg := _spin(row, "", float(r.get("stinger_gain_db", 0.0)), -36, 12, 1, func(v: float) -> void: set_transition(ri, "stinger_gain_db", v))
+			sg.name = "stinger_gain"
+			sg.suffix = "dB"
+			sg.tooltip_text = "The stinger's level"
+		_button(row, "To timeline", func() -> void: paint_transition(ri, _trans_paint.value)).tooltip_text = "Write this transition's fill onto the timeline, over the bars before the bar number set above"
+		_button(row, "x", func() -> void: delete_transition(ri)).tooltip_text = "Delete this transition"
+
+
 func audition_sound(path: String) -> void:
 	var s := AKSoundBrowser.sample_for(path)
 	if s == null or audition_player == null or not audition_player.is_inside_tree() or not audio_output:
@@ -548,6 +718,8 @@ func _after_edit() -> void:
 	mixer.refresh()
 	_sync_toolbar()
 	_build_tracks()
+	if _trans_box and (_trans_box.get_child_count() == 0 or _last_props.is_empty() or _last_props.has("transitions") or _last_props.has("scenes") or _last_props.has("tracks")):
+		_build_transitions()
 	if playing == "":
 		return
 	if _last_props.has("master_fx"):
@@ -679,6 +851,7 @@ func _song_copy(s: AKSong) -> AKSong:
 	c.reverb = s.reverb.duplicate(true)
 	c.master_fx = s.master_fx.duplicate(true)
 	c.stingers = s.stingers.duplicate(true)
+	c.bridges = s.bridges.duplicate(true)
 	c.intensity_lanes = s.intensity_lanes.duplicate(true)
 	c.lane_groups = s.lane_groups.duplicate(true)
 	c.group_fx = s.group_fx.duplicate(true)
@@ -1155,6 +1328,7 @@ func _set_arrangement(a: AKArrangement) -> void:
 	mixer.set_arrangement(a)
 	_sync_toolbar()
 	_build_tracks()
+	_build_transitions()
 	tempo_changed.emit(a.tempo.bpm)
 
 
@@ -1464,6 +1638,20 @@ func _build() -> void:
 		if live and playing != "":
 			live.set_music_intensity(x, 0.1))
 	mx.add_child(mixer)
+
+	var trv := VBoxContainer.new()
+	trv.name = "Transitions"
+	_views.add_child(trv)
+	var trow2 := HFlowContainer.new()
+	trv.add_child(trow2)
+	_button(trow2, "+ Transition", func() -> void: add_transition()).tooltip_text = "A rule for moving from one scene to another: when to leave, and what to play on the way"
+	_trans_paint = _spin(trow2, "  \"To timeline\" paints before bar", 5, 2, 999, 1, Callable())
+	var trscroll := ScrollContainer.new()
+	trscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	trv.add_child(trscroll)
+	_trans_box = VBoxContainer.new()
+	_trans_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	trscroll.add_child(_trans_box)
 
 	var tracks_head := HBoxContainer.new()
 	centre.add_child(tracks_head)
