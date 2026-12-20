@@ -267,6 +267,7 @@ func test_gate_race_demo_switches_scenes_from_game_state() -> String:
 	var ref := AKSong.new()
 	ref.tempo = arr.tempo
 	ref.mix = scenes.mix
+	ref.group_mix = scenes.group_mix
 	ref.intensity_lanes = scenes.intensity_lanes
 	ref.lane_groups = scenes.lane_groups
 	ref.group_fx = scenes.group_fx

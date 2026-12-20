@@ -54,6 +54,20 @@ public:
 	// state (delay lines, filter states), so a knob can move without a click.
 	// False, and nothing changed, when the chain's shape differs.
 	bool retune_bus_fx(int id, const Array &compiled);
+	// A bus's balance (-1..1, dry only) and send level (scales what it sends to
+	// the reverb), after the fader and before the inserts; both glide.
+	void set_bus_mix(int id, double pan, double send, double glide_s);
+	// Automation: a curve on the timeline for a bus's level ("gain", in dB),
+	// balance ("pan") or send level ("send"), applied on top of its fader, balance
+	// and send. `frames` (rising) and `values` are its points, straight lines
+	// between; empty arrays take the curve away.
+	void set_bus_curve(int id, const String &kind, const PackedInt64Array &frames, const PackedFloat64Array &values);
+	// Automation of a bus's inserts: at each of `frames` (in order), insert
+	// `indices[i]` of the chain takes the settings `compiled[i]` and keeps its
+	// running state, at that exact frame. Empty arrays take them away.
+	void set_bus_fx_events(int id, const PackedInt64Array &frames, const PackedInt32Array &indices, const Array &compiled);
+	// Take every bus's curves and insert events away.
+	void clear_automation();
 	// {bus id: [peak_l, peak_r], "out": [peak_l, peak_r]} of the last block.
 	Dictionary get_peaks() const;
 	void clear();

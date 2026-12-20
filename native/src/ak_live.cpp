@@ -22,6 +22,10 @@ void AKLiveStream::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("retune_bus_fx", "id", "compiled"), &AKLiveStream::retune_bus_fx);
 	ClassDB::bind_method(D_METHOD("get_peaks"), &AKLiveStream::get_peaks);
 	ClassDB::bind_method(D_METHOD("cancel", "tag"), &AKLiveStream::cancel);
+	ClassDB::bind_method(D_METHOD("set_bus_mix", "id", "pan", "send", "glide_s"), &AKLiveStream::set_bus_mix);
+	ClassDB::bind_method(D_METHOD("set_bus_curve", "id", "kind", "frames", "values"), &AKLiveStream::set_bus_curve);
+	ClassDB::bind_method(D_METHOD("set_bus_fx_events", "id", "frames", "indices", "compiled"), &AKLiveStream::set_bus_fx_events);
+	ClassDB::bind_method(D_METHOD("clear_automation"), &AKLiveStream::clear_automation);
 	ClassDB::bind_method(D_METHOD("clear"), &AKLiveStream::clear);
 	ClassDB::bind_method(D_METHOD("hit_count"), &AKLiveStream::hit_count);
 	ClassDB::bind_method(D_METHOD("set_reverb", "enabled", "room", "damp", "width", "small", "return_gain"), &AKLiveStream::set_reverb);
@@ -154,6 +158,74 @@ bool AKLiveStream::retune_bus_fx(int id, const Array &compiled) {
 		ok = chain.fx[i].retune(next[i]) && ok;
 	}
 	return ok;
+}
+
+void AKLiveStream::set_bus_mix(int id, double pan, double send, double glide_s) {
+	std::lock_guard<std::mutex> g(core->mutex);
+	ak::LiveCore::Bus &b = core->bus(id);
+	pan = pan < -1.0 ? -1.0 : (pan > 1.0 ? 1.0 : pan);
+	send = send < 0.0 ? 0.0 : send;
+	if (glide_s <= 0.0) {
+		b.pan.reset(pan);
+		b.send.reset(send);
+	} else {
+		b.pan.set(pan, glide_s, core->sr);
+		b.send.set(send, glide_s, core->sr);
+	}
+}
+
+void AKLiveStream::set_bus_curve(int id, const String &kind, const PackedInt64Array &frames, const PackedFloat64Array &values) {
+	ak::Curve c;
+	const int n = (int)std::min<int64_t>((int64_t)frames.size(), (int64_t)values.size());
+	for (int i = 0; i < n; i++) {
+		if (i > 0 && frames[i] <= c.f.back()) {
+			continue;   // frames must rise
+		}
+		c.f.push_back(frames[i]);
+		c.v.push_back(values[i]);
+	}
+	std::lock_guard<std::mutex> g(core->mutex);
+	ak::LiveCore::Bus &b = core->bus(id);
+	if (kind == "gain") {
+		b.c_gain = std::move(c);
+	} else if (kind == "pan") {
+		b.c_pan = std::move(c);
+	} else if (kind == "send") {
+		b.c_send = std::move(c);
+	}
+}
+
+void AKLiveStream::set_bus_fx_events(int id, const PackedInt64Array &frames, const PackedInt32Array &indices, const Array &compiled) {
+	std::vector<ak::LiveCore::FxEvent> evs;
+	const int n = (int)std::min<int64_t>({ (int64_t)frames.size(), (int64_t)indices.size(), (int64_t)compiled.size() });
+	evs.reserve(n);
+	for (int i = 0; i < n; i++) {
+		ak::LiveCore::FxEvent e;
+		e.frame = frames[i];
+		e.index = indices[i];
+		e.fx = fx_from(compiled[i]);
+		evs.push_back(std::move(e));
+	}
+	std::stable_sort(evs.begin(), evs.end(), [](const ak::LiveCore::FxEvent &a, const ak::LiveCore::FxEvent &b) { return a.frame < b.frame; });
+	std::lock_guard<std::mutex> g(core->mutex);
+	ak::LiveCore::Bus &b = core->bus(id);
+	b.fx_events = std::move(evs);
+	// Those already due were (or will be) set by the caller: start after them.
+	b.fx_next = 0;
+	while (b.fx_next < b.fx_events.size() && b.fx_events[b.fx_next].frame < core->frame) {
+		b.fx_next++;
+	}
+}
+
+void AKLiveStream::clear_automation() {
+	std::lock_guard<std::mutex> g(core->mutex);
+	for (auto &kv : core->buses) {
+		kv.second.c_gain = ak::Curve();
+		kv.second.c_pan = ak::Curve();
+		kv.second.c_send = ak::Curve();
+		kv.second.fx_events.clear();
+		kv.second.fx_next = 0;
+	}
 }
 
 Dictionary AKLiveStream::get_peaks() const {

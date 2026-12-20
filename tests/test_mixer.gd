@@ -223,7 +223,7 @@ func test_mixer_strips_edit_the_tracks() -> String:
 		lab.queue_free()
 		return "pan, send, mute: %s %s" % [t0, lab.arrangement.tracks[1]]
 	var s := lab.arrangement.to_song("timeline")
-	if s.events().any(func(e: Dictionary) -> bool: return e.lane == "bass") or absf(float(s.mix["drums.kick"].pan) - 0.4) > 1e-6:
+	if s.events().any(func(e: Dictionary) -> bool: return e.lane == "bass") or absf(float(s.mix_of("drums").get("pan", 0.0)) - 0.4) > 1e-6:
 		lab.queue_free()
 		return "the compiled song should follow the mixer"
 	# Solo, and the intensity range.

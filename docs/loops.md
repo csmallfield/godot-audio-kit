@@ -139,13 +139,14 @@ markers = [{name = "intro", bar = 0.0}, {name = "race", bar = 4.0}]
 | Property | What it is |
 | --- | --- |
 | `tempo` | Bpm, meter, tempo changes (an `AKTempoMap`) |
-| `tracks` | `{name, gain_db, pan, send, mute, solo, intensity, fx, color}`; only `name` is needed |
+| `tracks` | `{name, gain_db, pan, send, mute, solo, intensity, instrument, fx, color}`; only `name` is needed. `instrument` is the track's own (Instruments, below) |
 | `scenes` | `{name, bars, clips}`: `clips` maps a track name to a loop (path or resource); `bars` 0 = the longest loop's |
 | `timeline` | Clips `{track, loop, bar, bars, offset_bars}`: the loop plays from `offset_bars` into it, repeating, for `bars`. `loop` may be a sound instead: an audio clip (below). An entry `{scene, bar, bars}` is a linked scene block (below) |
 | `markers` | `{name, bar}`: where the timeline's sections start |
 | `length_bars` | The timeline's length; 0 = to the end of the last clip |
 | `transitions` | Rules for moving between scenes: when to leave, a fill on the way, a stinger on arrival (Transitions, below) |
 | `parameters`, `parameter_values` | Numbers a game sets that move levels, effect settings and the scene; and their values for bakes (Parameters, below) |
+| `automation` | Lanes drawn over the timeline that move a track's level, pan, send or an effect setting (Automation, below) |
 | `stingers`, `reverb`, `master_fx`, `intensity` | As on `AKSong` |
 
 **Compiling.** Scenes: one section per scene, each loop repeating to fill it. Timeline: sections cut at the markers (before the first, "start"); each clip contributes the part of its loop that falls in the section, so a clip crossing a marker carries on in phase. A track plays one clip at a time: where clips overlap, the one that starts later plays and the earlier one resumes after it (`clip_spans`). Tracks become lanes named for the track (a synth or sample loop on "bass" is lane `bass`; a drum loop on "drums" is `drums.kick`, `drums.snare` ...). A track's `gain_db`, `pan` and `send` become the song's `mix` for its lanes, its `intensity` range `intensity_lanes`; muted tracks, and with any solo the others, are left out. A track's lanes form one group (`AKSong.lane_groups`) and its `fx` become the group's insert chain (`AKSong.group_fx`): see Track effects below. Compiled songs are cached by a hash of the arrangement and its loops (`key()`), so call `to_song` freely, but don't modify what it returns: copy it.
@@ -173,6 +174,25 @@ transitions = [{from = "verse", to = "chorus", leave = "bar", bars = 1,
 - `to_song("scenes")` writes the rules into `AKSong.bridges` (`{from, to, leave, sections}`, a bridge section per bar of `from` the switch can leave at, named `verse>chorus@2`) and the stingers into `AKSong.stingers`. Bridges aren't part of the song played straight through or baked; `AKLive.song_queue` plays them. `section_started` fires for a bridge with its name, then for the scene.
 - Live, a switch through a bridge matches a bake of the same sequence (111 dB SNR or better in `tests/test_transitions.gd`).
 - On the timeline a change is known ahead, so the fill goes in the bars before it: `painted_transition(i, at_bar)` gives a new timeline with rule `i`'s fill over the bars before `at_bar`, touching only the fill's tracks. Stingers aren't painted.
+
+**Automation.** A lane moves one thing on one track as the timeline plays:
+
+```gdscript
+automation = [{target = "lead.gain_db", points = [[20.0, -5.0], [24.0, -40.0]]},
+              {target = "pad.fx1.cutoff_hz", points = [[4.0, 400.0], [12.0, 9000.0]]}]
+```
+
+- `target` is `<track>.gain_db` (the track's level in dB), `<track>.pan` (-1..1), `<track>.send` (0..1) or `<track>.fx<n>.<setting>` (a setting of the track's nth insert, counted from 1, as a parameter link's). `automation_targets()` lists everything the tracks offer, with each one's range and the track's own value now; `automation_target(target)` takes one apart.
+- `points` are `[bar, value]`. The value runs in straight lines between them and holds before the first and after the last; a setting named `*_hz` moves evenly in ratio, so an octave takes as long wherever it is.
+- A lane takes the track's own setting's place on the timeline: with a level lane the fader isn't used there, so start a fade from the fader's value. The scenes don't play lanes; they're a game's to drive (Parameters). Where a lane and a parameter link move the same effect setting, the lane wins.
+- Level, pan and send are worked out for every sample. An effect setting is set every 256 samples (about 5 ms) while it moves, keeping the effect's running state.
+- A bake and live playback use the same points and the same sums (`AKAutomation`), so a bake is what plays: from the top, from a marker part-way in, and round a looped range. Live automation needs the native core.
+
+In a song the lanes are `AKSong.group_automation` (`{group, kind, points}` with points in seconds), written by `to_song("timeline")`.
+
+**Instruments.** A track's `instrument` is the path of an `AKKit`, an `AKPatch` or an `AKSample`. Every loop of that kind on the track (a kit for drum loops, a patch for synth loops, a sample for sample loops) plays through it in place of the loop's own, on the timeline, in the scenes and in transition fills. The loops themselves aren't changed, and loops of another kind on the track play as they are. `track_instrument(name)` gives the resource and `track_loop(loop, name)` the loop as the track plays it.
+
+**The mix on the bus.** A track's `gain_db`, `pan` and `send` compile to `AKSong.group_mix` (`{track: {gain_db, pan, send}}`), not into each note. A bake adds them to every note, as before. Live, they sit on the track's bus in the native mixer (a fader, a balance and a send level, after the notes and before the inserts), so changing one is heard at once, under notes already sounding. `pan` balances the whole track after its lanes' own pans (a kit's panned pieces keep their places within it).
 
 **Linked scenes.** A timeline entry `{scene = "verse", bar = 4.0, bars = 8.0}` is a linked block: it plays that scene's loops and sounds on their tracks over those bars, from the scene's start, exactly as painting the scene there would. It names the scene and holds none of its loops, so it goes on following the scene when the scene is edited.
 

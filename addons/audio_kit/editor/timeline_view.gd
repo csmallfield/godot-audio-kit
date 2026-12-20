@@ -18,6 +18,10 @@
 ## A clip whose `loop` is a sound (AKArrangement.is_audio) is an audio clip:
 ## drawn with its waveform, as long as the sound when placed; its left edge
 ## skips into the sound.
+##   Automation lane         under the tracks, the lane picked in the Sequencer
+##                           (`lane_target`): click to add a point, drag one
+##                           (bars snap; the value follows the mouse),
+##                           right-click one to remove it
 ##   Marker strip            click to add a marker, drag one to move it,
 ##                           right-click to remove it
 ##   Ruler                   click to move the playhead
@@ -40,6 +44,8 @@ const MARK_H := 18.0
 const RULER_H := 16.0
 const TRACK_H := 30.0
 const EDGE_PX := 6.0
+const LANE_H := 84.0
+const LANE_GAP := 8.0
 
 var arrangement: AKArrangement
 var bar_px := 40.0
@@ -55,8 +61,18 @@ var playhead_bar := -1.0:
 			playhead_bar = v
 			queue_redraw()
 
+## The automation lane shown under the tracks: a target as in
+## AKArrangement.automation ("bass.gain_db"), or "" for none.
+var lane_target := "":
+	set(v):
+		if v != lane_target:
+			lane_target = v
+			selected_point = -1
+			refresh()
+var selected_point := -1
+
 var _drag := {}
-var _work: Array = []   # the timeline (or markers) while dragging
+var _work: Array = []   # the timeline (or markers, or the lane's points) while dragging
 var _peaks := {}         # sound path -> [peaks, seconds], for audio clips
 
 
@@ -88,7 +104,8 @@ func set_arrangement(a: AKArrangement) -> void:
 
 func refresh() -> void:
 	if arrangement:
-		custom_minimum_size = Vector2(bar_to_x(maxf(arrangement.timeline_bars() + 8.0, 32.0)), tracks_top() + arrangement.tracks.size() * TRACK_H + 8.0) * ui_scale
+		custom_minimum_size = Vector2(bar_to_x(maxf(arrangement.timeline_bars() + 8.0, 32.0)),
+			tracks_top() + arrangement.tracks.size() * TRACK_H + 8.0 + (LANE_GAP + LANE_H if lane_target != "" else 0.0)) * ui_scale
 	queue_redraw()
 
 
@@ -111,6 +128,106 @@ func track_y(ti: int) -> float:
 func y_to_track(y: float) -> int:
 	var i := floori((y - tracks_top()) / TRACK_H)
 	return i if i >= 0 and i < arrangement.tracks.size() else -1
+
+
+# ------------------------------------------------------------------ the automation lane
+
+## The lane's place: {} when none is shown.
+func lane_rect() -> Rect2:
+	if lane_target == "" or arrangement == null:
+		return Rect2()
+	return Rect2(NAME_W, tracks_top() + arrangement.tracks.size() * TRACK_H + LANE_GAP, maxf(1.0, size.x / ui_scale - NAME_W), LANE_H)
+
+
+## What the lane moves: its entry in AKArrangement.automation_targets ({} if
+## the target is gone).
+func lane_info() -> Dictionary:
+	for t: Dictionary in arrangement.automation_targets():
+		if String(t.target) == lane_target:
+			return t
+	return {}
+
+
+## The lane's points ([bar, value], in bar order).
+func lane_points() -> Array:
+	if _drag.get("what", "") == "point":
+		return _work
+	var i := arrangement.automation_index(lane_target)
+	var pts: Array = (arrangement.automation[i].get("points", []) as Array).duplicate(true) if i >= 0 else []
+	pts.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	return pts
+
+
+func value_to_y(v: float) -> float:
+	var info := lane_info()
+	var r := lane_rect()
+	var lo := float(info.get("min", 0.0))
+	var hi := float(info.get("max", 1.0))
+	var u := 0.0
+	if bool(info.get("ratio", false)) and lo > 0.0 and hi > lo:
+		u = log(clampf(v, lo, hi) / lo) / log(hi / lo)
+	elif hi != lo:
+		u = (clampf(v, minf(lo, hi), maxf(lo, hi)) - lo) / (hi - lo)
+	return r.end.y - 4.0 - u * (r.size.y - 8.0)
+
+
+func y_to_value(y: float) -> float:
+	var info := lane_info()
+	var r := lane_rect()
+	var lo := float(info.get("min", 0.0))
+	var hi := float(info.get("max", 1.0))
+	var u := clampf((r.end.y - 4.0 - y) / maxf(1.0, r.size.y - 8.0), 0.0, 1.0)
+	if bool(info.get("ratio", false)) and lo > 0.0 and hi > lo:
+		return lo * pow(hi / lo, u)
+	return snappedf(lerpf(lo, hi, u), 0.01)
+
+
+func point_at(pos: Vector2) -> int:
+	var pts := lane_points()
+	for i in pts.size():
+		if Vector2(bar_to_x(float(pts[i][0])), value_to_y(float(pts[i][1]))).distance_to(pos) <= EDGE_PX + 1.0:
+			return i
+	return -1
+
+
+## Put a point on the lane (a point already at that bar takes the value).
+func set_point(bar: float, value: float) -> void:
+	var pts := lane_points().duplicate(true)
+	var at := -1
+	for i in pts.size():
+		if absf(float(pts[i][0]) - bar) < 1e-4:
+			at = i
+	if at >= 0:
+		pts[at][1] = value
+	else:
+		pts.append([bar, value])
+	_emit_lane(pts, "Automation point")
+
+
+func remove_point(index: int) -> void:
+	var pts := lane_points().duplicate(true)
+	if index < 0 or index >= pts.size():
+		return
+	pts.remove_at(index)
+	selected_point = -1
+	_emit_lane(pts, "Remove automation point")
+
+
+## The arrangement's lanes with this lane's points replaced (a lane left with
+## no points goes).
+func _emit_lane(pts: Array, label: String) -> void:
+	pts.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var out: Array[Dictionary] = []
+	var done := false
+	for a in arrangement.automation:
+		if String(a.get("target", "")) != lane_target:
+			out.append(a.duplicate(true))
+		elif not pts.is_empty() and not done:
+			out.append({target = lane_target, points = pts})
+			done = true
+	if not done and not pts.is_empty():
+		out.append({target = lane_target, points = pts})
+	edit.emit("automation", out, label)
 
 
 ## Where clip `ci` is drawn (a linked block: its first track's part).
@@ -225,6 +342,20 @@ func _press(pos: Vector2, alt: bool) -> void:
 		if pos.x >= NAME_W:
 			seek.emit(maxf(0.0, snap_bar(x_to_bar(pos.x))))
 		return
+	if lane_target != "" and lane_rect().grow(EDGE_PX).has_point(pos) and not lane_info().is_empty():
+		var pi := point_at(pos)
+		_work = lane_points().duplicate(true)
+		if pi < 0:
+			# A lane's first point clicked on the dashed line takes the track's
+			# own setting exactly, so a fade starts from where the fader is.
+			var own := float(lane_info().value)
+			var v := own if _work.is_empty() and absf(value_to_y(own) - pos.y) <= EDGE_PX else y_to_value(pos.y)
+			_work.append([maxf(0.0, snap_bar(x_to_bar(pos.x))), v])
+			pi = _work.size() - 1
+		selected_point = pi
+		_drag = {what = "point", index = pi, from = pos, moved = true, orig = lane_points().duplicate(true)}
+		queue_redraw()
+		return
 	var ti := y_to_track(pos.y)
 	if ti < 0 or pos.x < NAME_W:
 		return
@@ -255,6 +386,10 @@ func _motion(pos: Vector2) -> void:
 	if _drag.what == "marker":
 		_drag.moved = true
 		_work[_drag.index]["bar"] = maxf(0.0, snap_bar(x_to_bar(pos.x)))
+		queue_redraw()
+		return
+	if _drag.what == "point":
+		_work[_drag.index] = [maxf(0.0, snap_bar(x_to_bar(pos.x))), y_to_value(pos.y)]
 		queue_redraw()
 		return
 	if pos.distance_to(_drag.from) < 3.0 and not _drag.moved:
@@ -291,6 +426,24 @@ func _release(pos: Vector2) -> void:
 		_work = []
 		edit.emit("markers", ms, "Move marker")
 		return
+	if _drag.what == "point":
+		var pts := _work
+		var moved_to: Array = pts[_drag.index]
+		var same: bool = pts == _drag.orig
+		_drag = {}
+		_work = []
+		if same:
+			queue_redraw()
+			return
+		# Two points can't share a bar: the one dragged there wins.
+		pts = pts.filter(func(p: Array) -> bool: return is_same(p, moved_to) or absf(float(p[0]) - float(moved_to[0])) > 1e-4)
+		_emit_lane(pts, "Automation point")
+		selected_point = -1
+		for i in lane_points().size():
+			if absf(float(lane_points()[i][0]) - float(moved_to[0])) < 1e-4:
+				selected_point = i
+		queue_redraw()
+		return
 	if _drag.moved:
 		_motion(pos)
 	var moved: bool = _drag.moved
@@ -313,6 +466,11 @@ func _right(pos: Vector2) -> void:
 			ms.remove_at(mi)
 			selected_marker = -1
 			edit.emit("markers", ms, "Remove marker")
+		return
+	if lane_target != "" and lane_rect().grow(EDGE_PX).has_point(pos):
+		var pi := point_at(pos)
+		if pi >= 0:
+			remove_point(pi)
 		return
 	var ci := clip_at(pos)
 	if ci >= 0:
@@ -507,9 +665,57 @@ func _draw() -> void:
 			draw_string(font, r.position + Vector2(4, 16 if block else 15), name, HORIZONTAL_ALIGNMENT_LEFT, maxf(1.0, r.size.x - 6.0), fs, Color(0.08, 0.08, 0.1))
 			if ci == selected_clip:
 				draw_rect(r.grow(1.0), Color.WHITE, false, 2.0)
+	if lane_target != "":
+		_draw_lane(font, fs)
 	if playhead_bar >= 0.0:
 		var px := bar_to_x(playhead_bar)
-		draw_line(Vector2(px, MARK_H), Vector2(px, bottom), Color(1, 0.9, 0.3), 2.0)
+		draw_line(Vector2(px, MARK_H), Vector2(px, lane_rect().end.y if lane_target != "" else bottom), Color(1, 0.9, 0.3), 2.0)
+
+
+## The automation lane: what it moves and its range at the left, the curve
+## (held before its first point and after its last), a square per point. A
+## lane with no points shows the track's own setting as a dim line.
+func _draw_lane(font: Font, fs: int) -> void:
+	var r := lane_rect()
+	var info := lane_info()
+	draw_rect(Rect2(0, r.position.y, NAME_W - 2.0, r.size.y), Color(0.2, 0.21, 0.25))
+	draw_rect(r, Color(0.09, 0.1, 0.12))
+	if info.is_empty():
+		draw_string(font, r.position + Vector2(6, 16), "%s: nothing by that name now" % lane_target, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.8, 0.6, 0.5))
+		return
+	var label := String(info.label)
+	var track := lane_target.get_slice(".", 0)
+	draw_string(font, Vector2(6, r.position.y + 14), track, HORIZONTAL_ALIGNMENT_LEFT, NAME_W - 10, fs, Color(0.92, 0.92, 0.92))
+	draw_string(font, Vector2(6, r.position.y + 28), label.trim_prefix(track + " "), HORIZONTAL_ALIGNMENT_LEFT, NAME_W - 10, fs - 1, Color(0.75, 0.78, 0.85))
+	draw_string(font, Vector2(6, r.position.y + 44), _lane_number(float(info.max)), HORIZONTAL_ALIGNMENT_LEFT, NAME_W - 10, fs - 2, Color(0.6, 0.6, 0.6))
+	draw_string(font, Vector2(6, r.end.y - 5), _lane_number(float(info.min)), HORIZONTAL_ALIGNMENT_LEFT, NAME_W - 10, fs - 2, Color(0.6, 0.6, 0.6))
+	var bars := ceili(x_to_bar(size.x / ui_scale))
+	for b in bars + 1:
+		draw_line(Vector2(bar_to_x(b), r.position.y), Vector2(bar_to_x(b), r.end.y), Color(1, 1, 1, 0.12 if b % 4 == 0 else 0.05), 1.0)
+	var pts := lane_points()
+	var col := Color(0.45, 0.85, 1.0)
+	if pts.is_empty():
+		var y := value_to_y(float(info.value))
+		draw_dashed_line(Vector2(r.position.x, y), Vector2(r.end.x, y), Color(col, 0.4), 1.0, 6.0)
+		draw_string(font, Vector2(r.position.x + 6, r.position.y + 14), "click to add a point", HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 1, Color(0.6, 0.62, 0.68))
+		return
+	var line := PackedVector2Array()
+	line.append(Vector2(r.position.x, value_to_y(float(pts[0][1]))))
+	for p: Array in pts:
+		line.append(Vector2(bar_to_x(float(p[0])), value_to_y(float(p[1]))))
+	line.append(Vector2(r.end.x, value_to_y(float(pts[pts.size() - 1][1]))))
+	draw_polyline(line, col, 1.5, true)
+	for i in pts.size():
+		var c := Vector2(bar_to_x(float(pts[i][0])), value_to_y(float(pts[i][1])))
+		draw_rect(Rect2(c - Vector2(3.5, 3.5), Vector2(7, 7)), Color.WHITE if i == selected_point else col)
+		if i == selected_point:
+			draw_string(font, c + Vector2(7, -5 if c.y > r.position.y + 16.0 else 14), _lane_number(float(pts[i][1])), HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 1, Color.WHITE)
+
+
+static func _lane_number(v: float) -> String:
+	if absf(v) >= 1000.0:
+		return "%.0f" % v
+	return ("%.2f" % v).trim_suffix("0").trim_suffix("0").trim_suffix(".")
 
 
 ## An audio clip's waveform: the sound from where the clip starts in it, at

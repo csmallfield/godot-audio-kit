@@ -47,6 +47,13 @@ var _param_scene := {}
 ## How many times a parameter retuned an insert chain in place, and how many
 ## times it had to set one afresh (the chain restarts: the native core is too
 ## old, or a setting changed a buffer's size).
+## Automation as it's laid on the mixer: the stretches of straight play, each
+## [the frame it starts at, its shift in seconds] (a looped section starts a
+## new one every pass), and the frame song time 0 would be at with no shift.
+var _auto_segs: Array = []
+var _auto_origin := 0
+## Faders set from outside (set_lane_gain, set_bus_gain): bus -> linear gain.
+var _bus_trim := {}
 var parameter_retunes := 0
 var parameter_restarts := 0
 
@@ -162,11 +169,18 @@ func prepare(cues: Array, cue_map: AKCueMap, fps := 30.0, length_s := 0.0, song:
 		placed.append({name = name, time = t, sample = at, intensity = intensity, frames = buf.frames()})
 	_probe_song = song if live_song else null
 	_seq_song = null
+	_auto_segs.clear()
+	_auto_origin = 0
+	if stream.has_method(&"clear_automation"):
+		stream.clear_automation()
 	_apply_group_fx(song, true)
 	if song:
 		var r := _schedule_song(song, live_song)
 		end = maxi(end, r.end)
 		send_end = maxi(send_end, r.send_end)
+		if not live_song and not song.group_automation.is_empty():
+			_auto_segs = [[0, 0.0]]
+			_lay_automation(song)
 	var rv := cue_map.reverb
 	var has_send := send_end > 0
 	# Always on: triggers, voices and live-sequenced notes added later send to
@@ -182,6 +196,7 @@ func prepare(cues: Array, cue_map: AKCueMap, fps := 30.0, length_s := 0.0, song:
 	if song:
 		_music_song = song
 		set_music_intensity(song.intensity, 0.0)
+		_apply_bus_levels(0.0, true)
 	_length_frames = roundi(length_s * sr) if cue_map.end_fade_s > 0.0 and length_s > 0.0 else end
 	_length_frames += AK.master_tail_frames(cue_map.master_fx, sr)
 	_build_chain(length_s)
@@ -214,7 +229,7 @@ func _apply_group_fx(song: AKSong, fresh: bool) -> void:
 	var want := {}
 	if song:
 		for g in song.group_fx:
-			var fx := song.fx_at(String(g), _parameter_values(song)) if not song.parameters.is_empty() else song.fx_of(g)
+			var fx := _fx_specs(song, String(g), fresh)
 			if fx.is_empty():
 				continue
 			var compiled := []
@@ -226,9 +241,103 @@ func _apply_group_fx(song: AKSong, fresh: bool) -> void:
 			stream.set_bus_fx(bus, [])
 			_bus_fx.erase(bus)
 	for bus in want:
-		if fresh or not _bus_fx.has(bus) or var_to_str(_bus_fx[bus]) != var_to_str(want[bus]):
+		if fresh or not _bus_fx.has(bus):
 			stream.set_bus_fx(bus, want[bus])
-			_bus_fx[bus] = want[bus]
+		elif var_to_str(_bus_fx[bus]) != var_to_str(want[bus]):
+			# The same effects with other settings keep running; a chain of
+			# another shape starts afresh.
+			if not (stream.has_method(&"retune_bus_fx") and stream.retune_bus_fx(bus, want[bus])):
+				stream.set_bus_fx(bus, want[bus])
+		_bus_fx[bus] = want[bus]
+
+
+## A group's insert specs as they are now: with the parameters' values, and
+## (unless `base`) each automated setting at the value its lane has now.
+func _fx_specs(song: AKSong, group: String, base := false) -> Array:
+	var fx := song.fx_at(group, _parameter_values(song)) if not song.parameters.is_empty() else song.fx_of(group)
+	var lanes: Array = song.automation_by_group().get(group, {}).get("fx", []) if not song.group_automation.is_empty() else []
+	if lanes.is_empty() or base:
+		return fx
+	var out := []
+	for spec: Dictionary in fx:
+		out.append(spec.duplicate(true))
+	var t := _song_time()
+	for lane: Dictionary in lanes:
+		var i := int(lane.get("index", -1))
+		if i >= 0 and i < out.size():
+			out[i][String(lane.key)] = AKAutomation.lane_value(lane, t)
+	return out
+
+
+## Song time (seconds) at the mixer's position, by the stretch playing now.
+func _song_time() -> float:
+	var now: int = stream.get_frame()
+	var shift := 0.0
+	for seg: Array in _auto_segs:
+		if int(seg[0]) <= now:
+			shift = float(seg[1])
+	return float(now - _auto_origin) / AK.sample_rate - shift
+
+
+## True when the native mixer has a balance and a send level on each bus (a
+## track's pan and send move there; an older core has them in each note).
+func _bus_mix() -> bool:
+	return stream.has_method(&"set_bus_mix")
+
+
+## Lay the song's automation on the mixer for the stretches in `_auto_segs`:
+## a curve per automated level, pan and send, and the changes to each automated
+## insert, at the frames a bake has them.
+func _lay_automation(song: AKSong = null) -> void:
+	if not stream.has_method(&"set_bus_curve"):
+		return
+	stream.clear_automation()
+	if song == null:
+		song = _seq_song if _seq_song else _music_song
+	if song == null or song.group_automation.is_empty():
+		return
+	if _auto_segs.is_empty():
+		if _seq_inst.is_empty():
+			return
+		_auto_origin = _seq_origin
+		_auto_segs = [[int(_seq_inst.start_f), float(_seq_inst.shift)]]
+	var sr := AK.sample_rate
+	var auto := song.automation_by_group()
+	var far := 1 << 46
+	for g: String in auto:
+		var bus := lane_bus(g, song)
+		for kind: String in ["gain", "pan", "send"]:
+			if not auto[g].has(kind):
+				continue
+			var base := AKAutomation.curve(auto[g][kind].points, sr)
+			var frames := PackedInt64Array()
+			var values := PackedFloat64Array()
+			for k in _auto_segs.size():
+				var off := _auto_origin + roundi(float(_auto_segs[k][1]) * sr)
+				var part := base
+				if _auto_segs.size() > 1:
+					var a := int(_auto_segs[k][0]) if k > 0 else -far
+					var b := int(_auto_segs[k + 1][0]) if k + 1 < _auto_segs.size() else far
+					part = AKAutomation.window(base[0], base[1], a - off, b - off)
+				for i in (part[0] as PackedInt64Array).size():
+					frames.append(int(part[0][i]) + off)
+					values.append(float(part[1][i]))
+			stream.set_bus_curve(bus, kind, frames, values)
+		if auto[g].has("fx"):
+			var specs := _fx_specs(song, g, true)
+			var frames := PackedInt64Array()
+			var indices := PackedInt32Array()
+			var compiled := []
+			for k in _auto_segs.size():
+				var off := _auto_origin + roundi(float(_auto_segs[k][1]) * sr)
+				var a := int(_auto_segs[k][0])
+				var to_s := float(int(_auto_segs[k + 1][0]) - off) / sr if k + 1 < _auto_segs.size() else INF
+				var evs := AKAutomation.fx_events(specs, auto[g].fx, sr, maxf(0.0, float(a - off) / sr), to_s)
+				for i in (evs.frames as PackedInt64Array).size():
+					frames.append(int(evs.frames[i]) + off)
+					indices.append(int(evs.indices[i]))
+					compiled.append(evs.compiled[i])
+			stream.set_bus_fx_events(bus, frames, indices, compiled)
 
 
 ## Peak levels of the last mixed block (linear, after faders and inserts):
@@ -250,21 +359,46 @@ func set_music_intensity(x: float, glide_s := 1.0) -> void:
 	_apply_bus_levels(glide_s)
 
 
-## Each music bus's fader: its intensity fade times what the parameters add to
-## its group's level (against what the song was compiled with).
-func _apply_bus_levels(glide_s: float) -> void:
+## Each music bus's fader: its group's level (AKSong.group_mix), times its
+## intensity fade, times what the parameters add to the group's level (against
+## what the song was compiled with), times a fader set from outside
+## (set_lane_gain); and its group's pan and send.
+func _apply_bus_levels(glide_s: float, reset := false) -> void:
 	var song := _seq_song if _seq_song else _music_song
 	if song == null:
 		return
 	var values := _parameter_values(song)
-	var done := {}
-	for lane in song.intensity_lanes:
-		var g := song.group_of(lane)
-		stream.set_bus_gain(lane_bus(lane), song.intensity_gain(lane, _music_intensity) * _parameter_gain(song, g, values), glide_s)
-		done[g] = true
+	var on_bus := _bus_mix()
+	var gains := {}   # bus -> linear gain
+	var groups := {}
+	for g in song.group_mix:
+		groups[String(g)] = true
 	for g: String in song.parameter_groups():
-		if not done.has(g):
-			stream.set_bus_gain(lane_bus(g, song), _parameter_gain(song, g, values), glide_s)
+		groups[g] = true
+	for g: String in groups:
+		var gm := song.mix_of(g)
+		var bus := lane_bus(g, song)
+		gains[bus] = (AKDsp.db_to_gain(float(gm.get("gain_db", 0.0))) if on_bus else 1.0) * _parameter_gain(song, g, values)
+		if on_bus:
+			stream.set_bus_mix(bus, clampf(float(gm.get("pan", 0.0)), -1.0, 1.0), float(gm.send) if gm.has("send") else 1.0, glide_s)
+	var fades := {}
+	for lane in song.intensity_lanes:
+		fades[lane_bus(lane, song)] = song.intensity_gain(lane, _music_intensity)
+	for bus in fades:
+		gains[bus] = float(gains.get(bus, 1.0)) * float(fades[bus])
+	for bus in _bus_trim:
+		if not gains.has(bus):
+			gains[bus] = 1.0
+	if reset:
+		# A song starting: buses it doesn't use go back to plain.
+		for k in _lane_buses:
+			var bus: int = _lane_buses[k]
+			if not gains.has(bus):
+				gains[bus] = 1.0
+				if on_bus:
+					stream.set_bus_mix(bus, 0.0, 1.0, 0.0)
+	for bus in gains:
+		stream.set_bus_gain(bus, float(gains[bus]) * float(_bus_trim.get(bus, 1.0)), glide_s)
 
 
 func _parameter_gain(song: AKSong, group: String, values: Dictionary) -> float:
@@ -343,7 +477,7 @@ func _apply_parameters() -> void:
 	_apply_bus_levels(0.03)
 	for g: String in song.base_group_fx:
 		var compiled := []
-		for spec in song.fx_at(g, values):
+		for spec in _fx_specs(song, g):
 			compiled.append(AKStreamFx.compile(spec))
 		var bus := lane_bus(g, song)
 		if compiled.is_empty() or (_bus_fx.has(bus) and var_to_str(_bus_fx[bus]) == var_to_str(compiled)):
@@ -392,6 +526,12 @@ func set_lane_gain(lane: StringName, db: float, glide_s := 0.1) -> void:
 
 ## Fade a bus (FX_BUS or a lane bus) to `db`.
 func set_bus_gain(bus: int, db: float, glide_s := 0.1) -> void:
+	if bus >= _FIRST_LANE_BUS:
+		# A lane's fader multiplies whatever the song itself puts on its bus.
+		_bus_trim[bus] = AKDsp.db_to_gain(db)
+		if _seq_song or _music_song:
+			_apply_bus_levels(glide_s)
+			return
 	stream.set_bus_gain(bus, AKDsp.db_to_gain(db), glide_s)
 
 
@@ -636,9 +776,13 @@ func song_play(song: AKSong, follow: StringName = &"song", section := "", delay_
 		# The scene the song starts on is the caller's choice: a parameter only
 		# switches when its value moves to another scene's range.
 		_param_scene[String(p.name)] = AKSong.scene_at(p, float(_parameter_values(song)[String(p.name)]))
-	_apply_bus_levels(0.0)
+	_apply_bus_levels(0.0, true)
 	var now: int = stream.get_frame() + roundi(maxf(0.0, delay_s) * AK.sample_rate)
 	_seq_origin = now
+	_auto_segs.clear()
+	_auto_origin = now
+	if stream.has_method(&"clear_automation"):
+		stream.clear_automation()
 	_apply_group_fx(song, true)
 	var si := maxi(0, song.section_index(section)) if section != "" else 0
 	if _seq_layout.is_empty():
@@ -669,6 +813,7 @@ func song_seek(t_s: float) -> void:
 		_seq_inst = {}
 		return
 	var now := _seq_origin + roundi(t_s * AK.sample_rate)
+	_auto_segs.clear()
 	_start_instance(si, 0.0, _seq_origin + roundi(float(_seq_layout[si].start_s) * AK.sample_rate), si - 1)
 	while _seq_inst.next < _seq_inst.events.size() and int(_seq_inst.events[_seq_inst.next].t_f) < now:
 		_seq_inst.next += 1
@@ -756,6 +901,8 @@ func song_changed() -> void:
 			return
 		_seq_inst.si = found
 	_apply_group_fx(_seq_song, false)
+	_apply_bus_levels(0.03)
+	_lay_automation()
 	stream.cancel_after(_SONG_TAG, now)
 	_seq_inst.events = _instance_events(int(_seq_inst.si), float(_seq_inst.shift), int(_seq_inst.take), int(_seq_inst.from))
 	_seq_inst.next = 0
@@ -826,6 +973,16 @@ func _start_instance(si: int, shift: float, start_f: int, from_si: int) -> void:
 	_seq_inst = {si = si, shift = shift, take = take, start_f = start_f, end_f = maxi(end_f, start_f + 1),
 		events = _instance_events(si, shift, take, from_si), next = 0, from = from_si}
 	_seq_until = start_f
+	if not _seq_song.group_automation.is_empty() and (_auto_segs.is_empty() or not is_equal_approx(float(_auto_segs[-1][1]), shift)):
+		# Song time jumps here (a start, a looped pass, a queued section): the
+		# automation follows from this frame on.
+		var here: int = stream.get_frame()
+		_auto_segs = _auto_segs.filter(func(sg: Array) -> bool: return int(sg[0]) < start_f)
+		while _auto_segs.size() >= 2 and int(_auto_segs[1][0]) <= here:
+			_auto_segs.pop_front()
+		_auto_segs.append([start_f, shift])
+		_auto_origin = _seq_origin
+		_lay_automation()
 	section_scheduled.emit(String(L.name), start_f)
 	_seq_announce.append([String(L.name), start_f])
 
@@ -902,14 +1059,30 @@ func _schedule_note(e: Dictionary, shift: float) -> void:
 	var id := _buffer_for(recipe, float(e.velocity), {}, idx, ov)
 	var buf: AKBuffer = _buffers[id]
 	var at := _seq_origin + roundi((float(e.time_s) + shift + recipe.offset_s) * sr)
+	var m := _note_mix(_seq_song, e, buf)
 	if not _seq_pan.has(lane):
-		_seq_pan[lane] = float(e.pan)
+		_seq_pan[lane] = float(m.pan)
 	var pan: float = _seq_pan[lane]
-	var g := AKDsp.db_to_gain(float(e.gain_db) + _seq_song.gain_db)
+	var g := AKDsp.db_to_gain(float(m.gain_db))
 	var gl := g * (1.0 - pan if pan > 0.0 else 1.0)
 	var gr := g * (1.0 + pan if pan < 0.0 else 1.0)
-	var send := float(e.send) if float(e.send) >= 0.0 else buf.send
+	var send := float(m.send)
 	stream.schedule(id, at, gl, gr, g * send if send > 0.0 else 0.0, _SONG_TAG, lane_bus(lane))
+
+
+## A song note's level (dB), pan and send as it's scheduled, and `heard_send`
+## (what of it reaches the reverb). The group's level, pan and send
+## (AKSong.group_mix) are on its bus, so they're left out here; with a native
+## core too old for that, they're in the note as a bake has them.
+func _note_mix(song: AKSong, e: Dictionary, buf: AKBuffer) -> Dictionary:
+	var gm := song.mix_of(song.group_of(e.lane))
+	var own := float(e.send) if float(e.send) >= 0.0 else buf.send
+	if _bus_mix():
+		return {gain_db = float(e.gain_db) + song.gain_db, pan = float(e.pan), send = 1.0 if gm.has("send") else own,
+			heard_send = float(gm.send) if gm.has("send") else own}
+	var snd := float(gm.send) if gm.has("send") else own
+	return {gain_db = float(e.gain_db) + song.gain_db + float(gm.get("gain_db", 0.0)),
+		pan = clampf(float(e.pan) + float(gm.get("pan", 0.0)), -1.0, 1.0), send = snd, heard_send = snd}
 
 
 # ------------------------------------------------------------------ inside
@@ -940,25 +1113,26 @@ func _schedule_song(song: AKSong, extent_only := false) -> Dictionary:
 		var buf: AKBuffer = _buffers[id]
 		var at := roundi((float(e.time_s) + recipe.offset_s) * sr)
 		var audible := song.intensity_gain(e.lane, song.intensity) > 0.0
+		var m := _note_mix(song, e, buf)
 		if extent_only:
 			# Only the extent: the sequencer schedules these as they come up.
-			var snd := float(e.send) if float(e.send) >= 0.0 else buf.send
+			var snd := float(m.heard_send)
 			if audible:
 				end = maxi(end, at + buf.frames())
 				if snd > 0.0:
 					send_end = maxi(send_end, at + buf.frames())
 			continue
 		if not lane_pan.has(e.lane):
-			lane_pan[e.lane] = float(e.pan)
+			lane_pan[e.lane] = float(m.pan)
 		var pan: float = lane_pan[e.lane]
-		var g := AKDsp.db_to_gain(float(e.gain_db) + song.gain_db)
+		var g := AKDsp.db_to_gain(float(m.gain_db))
 		var gl := g * (1.0 - pan if pan > 0.0 else 1.0)
 		var gr := g * (1.0 + pan if pan < 0.0 else 1.0)
-		var send := float(e.send) if float(e.send) >= 0.0 else buf.send
+		var send := float(m.send)
 		stream.schedule(id, at, gl, gr, g * send if send > 0.0 else 0.0, 2, lane_bus(e.lane, song))
 		if audible:
 			end = maxi(end, at + buf.frames())
-			if send > 0.0:
+			if float(m.heard_send) > 0.0:
 				send_end = maxi(send_end, at + buf.frames())
 	return {end = end, send_end = send_end}
 
@@ -1030,4 +1204,7 @@ func _measure(steps: Array) -> AKBuffer:
 	stream.cancel(_SONG_TAG)
 	_seq_song = null
 	_seq_inst = {}
+	_auto_segs.clear()
+	if stream.has_method(&"clear_automation"):
+		stream.clear_automation()
 	return out

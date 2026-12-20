@@ -74,6 +74,18 @@ extends Resource
 ## reverb send is taken before them. Baked here and live on the group's bus
 ## (AKLive), the same code (ak::Fx / AKStreamFx).
 @export var group_fx: Dictionary = {}
+## A group's place in the mix: group -> {gain_db, pan, send}. The level adds
+## to every lane's; `pan` (-1..1) balances the group's dry sound after its
+## lanes' own pans; `send`, when there, is the reverb send of every note in
+## it. Live, these sit on the group's bus (AKLive), so moving one is heard at
+## once, under notes already sounding. An arrangement writes its tracks here.
+@export var group_mix: Dictionary = {}
+## Automation (AKAutomation): [{group, kind, points = [[time_s, value], ...]}]
+## with `kind` "gain" (the group's level in dB), "pan", "send" or "fx" (and
+## `index`, `key`: a setting of the group's insert `index`, from 0). Level, pan
+## and send come on top of `group_mix`. Song time, so they belong to a song
+## played straight through. An arrangement writes its timeline's lanes here.
+@export var group_automation: Array[Dictionary] = []
 ## How long a track's insert chain runs past the end of its sound in a bake.
 const INSERT_TAIL_S := 1.0
 ## Master chain when rendered alone.
@@ -248,6 +260,8 @@ func render(with_stems := false, master := true, send_bus: AKBuffer = null) -> D
 	var memo := {}
 	var counts := {}
 	var evs := events()
+	var auto := automation_by_group()
+	var group_sends := {}   # groups whose send is shaped by automation: their sends, apart
 	for e in evs:
 		var recipe: AKRecipe = e.recipe
 		var ov := event_overrides(e)
@@ -255,7 +269,9 @@ func render(with_stems := false, master := true, send_bus: AKBuffer = null) -> D
 		counts[e.lane] = idx + 1
 		if not lane_bufs.has(e.lane):
 			lane_bufs[e.lane] = {buf = AKBuffer.new(0, sr), send = AKBuffer.new(0, sr), pan = float(e.pan)}
-		var g := AKDsp.db_to_gain(float(e.gain_db) + gain_db) * intensity_gain(e.lane, intensity)
+		var grp_e := group_of(e.lane)
+		var gm := mix_of(grp_e)
+		var g := AKDsp.db_to_gain(float(e.gain_db) + gain_db + float(gm.get("gain_db", 0.0))) * intensity_gain(e.lane, intensity)
 		if g <= 0.0:
 			continue   # a lane faded out by intensity: nothing to render
 		var key := AK.bake_key(recipe, float(e.velocity), {}, idx, ov)
@@ -265,16 +281,23 @@ func render(with_stems := false, master := true, send_bus: AKBuffer = null) -> D
 			memo[key] = buf
 		var at := roundi((float(e.time_s) + recipe.offset_s) * sr)
 		buf.mix_into(lane_bufs[e.lane].buf, at, g)
-		var send := float(e.send) if float(e.send) >= 0.0 else buf.send
+		var send := float(gm.send) if gm.has("send") else (float(e.send) if float(e.send) >= 0.0 else buf.send)
 		if send > 0.0:
-			buf.mix_into(bus, at, g * send)
+			var a: Dictionary = auto.get(grp_e, {})
+			if a.has("gain") or a.has("send"):
+				if not group_sends.has(grp_e):
+					group_sends[grp_e] = AKBuffer.new(0, sr)
+				buf.mix_into(group_sends[grp_e], at, g * send)
+			else:
+				buf.mix_into(bus, at, g * send)
 	var stems := {}
 	var groups := {}
 	for lane in lane_bufs:
 		var lb: AKBuffer = lane_bufs[lane].buf
 		AK._balance(lb, float(lane_bufs[lane].pan))
 		var grp := group_of(lane)
-		if not fx_of(grp).is_empty():
+		AK._balance(lb, clampf(float(mix_of(grp).get("pan", 0.0)), -1.0, 1.0))
+		if not fx_of(grp).is_empty() or auto.has(grp):
 			if not groups.has(grp):
 				groups[grp] = AKBuffer.new(0, sr)
 			lb.mix_into(groups[grp], 0)
@@ -282,16 +305,33 @@ func render(with_stems := false, master := true, send_bus: AKBuffer = null) -> D
 		lb.mix_into(out, 0)
 		if with_stems:
 			stems["music." + String(lane)] = lb
-	# Track inserts: each group's sum through its chain, from song time 0 over
-	# the whole song and a settling tail (delay lines ring on, and filters and
-	# compressors keep moving after the last note), as the live bus runs on.
+	# Track automation and inserts: each group's sum through its level and pan
+	# curves and then its chain, from song time 0 over the whole song and a
+	# settling tail (delay lines ring on, and filters and compressors keep
+	# moving after the last note), as the live bus runs on.
 	for grp in groups:
 		var gb: AKBuffer = groups[grp]
+		var a: Dictionary = auto.get(grp, {})
+		var gs: AKBuffer = group_sends.get(grp)
+		if a.has("gain"):
+			var c := AKAutomation.curve(a.gain.points, sr)
+			AKAutomation.apply_gain(gb, c[0], c[1])
+			if gs:
+				AKAutomation.apply_gain(gs, c[0], c[1])
+		if a.has("pan"):
+			var c := AKAutomation.curve(a.pan.points, sr)
+			AKAutomation.apply_pan(gb, c[0], c[1])
+		if gs:
+			if a.has("send"):
+				var c := AKAutomation.curve(a.send.points, sr)
+				AKAutomation.apply_scale(gs, c[0], c[1])
+			gs.mix_into(bus, 0)
 		var fx := fx_of(grp)
-		gb.resize(maxi(gb.frames(), out.frames()) + roundi(maxf(INSERT_TAIL_S, AKStreamFx.tail_s(fx)) * sr))
-		var lr := AKStreamFx.process(fx, gb.l, gb.r, sr)
-		gb.l = lr[0]
-		gb.r = lr[1]
+		if not fx.is_empty():
+			gb.resize(maxi(gb.frames(), out.frames()) + roundi(maxf(INSERT_TAIL_S, AKStreamFx.tail_s(fx)) * sr))
+			var lr := AKStreamFx.process_events(fx, gb.l, gb.r, sr, AKAutomation.fx_events(fx, a.get("fx", []), sr) if a.has("fx") else {})
+			gb.l = lr[0]
+			gb.r = lr[1]
 		gb.mix_into(out, 0)
 		if with_stems:
 			stems["music." + String(grp)] = gb
@@ -312,6 +352,32 @@ func render(with_stems := false, master := true, send_bus: AKBuffer = null) -> D
 ## The group a lane is mixed in (its own name when it's in none).
 func group_of(lane: Variant) -> String:
 	return String(lane_groups.get(String(lane), lane_groups.get(StringName(lane), String(lane))))
+
+
+## A group's `group_mix` entry ({} for none).
+func mix_of(group: Variant) -> Dictionary:
+	var v: Variant = group_mix.get(String(group), group_mix.get(StringName(group), {}))
+	return v if v is Dictionary else {}
+
+
+## The automation lanes by group: {group: {gain: lane, pan: lane, send: lane,
+## fx: [lanes]}}, lanes without points left out (the last lane of a kind wins).
+func automation_by_group() -> Dictionary:
+	var out := {}
+	for lane: Dictionary in group_automation:
+		var kind := String(lane.get("kind", ""))
+		if not kind in AKAutomation.KINDS or (lane.get("points", []) as Array).is_empty():
+			continue
+		var g := String(lane.get("group", ""))
+		if not out.has(g):
+			out[g] = {}
+		if kind == "fx":
+			if not out[g].has("fx"):
+				out[g]["fx"] = []
+			out[g].fx.append(lane)
+		else:
+			out[g][kind] = lane
+	return out
 
 
 ## A parameter link's value when its parameter `p` is at `v`: from `at_min` at
@@ -402,6 +468,12 @@ func key() -> String:
 	if not group_fx.is_empty():
 		payload["groups"] = lane_groups
 		payload["group_fx"] = group_fx
+	if not group_mix.is_empty():
+		payload["group_mix"] = group_mix
+		payload["groups"] = lane_groups
+	if not group_automation.is_empty():
+		payload["group_automation"] = group_automation
+		payload["groups"] = lane_groups
 	return JSON.stringify(payload, "", true, true).sha256_text()
 
 

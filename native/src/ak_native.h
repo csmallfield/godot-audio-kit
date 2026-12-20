@@ -70,6 +70,12 @@ public:
 	// AKStreamFx.process: a chain of compiled effect specs over stereo arrays: [l, r].
 	Array fx_process(const Array &compiled, const PackedFloat32Array &l, const PackedFloat32Array &r, int sr);
 
+	// AKStreamFx.process_events: as fx_process, with effect `indices[i]` of the
+	// chain taking the settings `events[i]` at sample `frames[i]` (in order),
+	// keeping its running state: a track's automated inserts in a bake.
+	Array fx_process_events(const Array &compiled, const PackedFloat32Array &l, const PackedFloat32Array &r, int sr,
+			const PackedInt64Array &frames, const PackedInt32Array &indices, const Array &events);
+
 	// AKBuffer.mix_into for both channels: returns [dst_l, dst_r] grown to fit.
 	Array mix_into(const PackedFloat32Array &dl, const PackedFloat32Array &dr, const PackedFloat32Array &sl, const PackedFloat32Array &sr_, int at, double gain);
 };

@@ -1937,6 +1937,19 @@ In the **Timeline** view, tick **Loop bars**, set it to **13** to **20** and pre
 
 Untick **Loop bars** and play the whole song once more. Listen for the sections: the intro should feel empty, and the chorus should feel bigger than the verse. If the chorus is too crowded, lower the chords.
 
+#### Fade the ending out
+
+A fader sets one level for the whole song. To change a level as the song goes, draw it over the timeline: that's automation.
+
+![An automation lane under the timeline's tracks, fading the lead out](images/song_automation.png)
+
+1. Click **Timeline**. In the **automation** menu (1), choose **lead level (dB)**. A lane (2) appears under the tracks, with a dashed line at the level of the lead's fader.
+2. Click on the dashed line at bar **21**, where the outro starts. A point appears there, at exactly the fader's level.
+3. Click near the bottom of the lane at bar **25**, the end of the song. The line now falls from the first point to the second: the lead fades away over the outro.
+4. Choose **chords level (dB)** in the menu and do the same, so the chords fade with it.
+
+Drag a point to move it, and right-click one to remove it. **Clear lane** (3) removes the lane you're looking at, and the fader takes over again. The menu also lists each track's pan and reverb send, and the settings of the effects you added: try the chorus's **depth ms** on the chords. Back on the **Mixer**, the two faders are marked **lane**: on the timeline their lanes play in their place.
+
 ### Step 11: save and export
 
 1. Click **Save**. The arrangement is saved to `res://audio/arrangements/night_drive.tres`.
@@ -1970,7 +1983,7 @@ Call it as often as you like, every frame if you want: the music glides to each 
 
 Every part of the song is a file you can replace without rebuilding the rest.
 
-- **Another drum machine.** Open a drum loop on the Loops page, press **Play**, and try kits with **◀ ▶ Rnd** (tutorial 13, Step 3). **Save** copies the new kit into the project. Then open the other three drum loops, choose the same kit in the instrument menu, where it's listed as **yours**, and save each.
+- **Another drum machine.** Open a drum loop on the Loops page, press **Play**, and try kits with **◀ ▶ Rnd** (tutorial 13, Step 3). **Save** copies the new kit into the project. Then, on the Sequencer page, find **drums** in the **Tracks** row under the views and choose that kit in the menu beside it (4 in the picture in Step 10), where it's listed as **yours**. Every drum loop on the track now plays that kit, and the loops themselves stay as they were. Choose **loops' own** to go back.
 - **Another bass.** Open `drive_bass_sound` on the Flavor page, from its menu of saved sounds, turn the knobs and **Save** again. Every loop that uses it follows.
 - **A pad from the patch library.** On the Synth page, find a pad in the **Library** and click **Use in project** (tutorial 11, Step 3). Open `drive_chords` and choose it in the instrument menu.
 - **Another line.** Save a new line from the Creature page, right-click the old clips to remove them, and place the new sound as in Step 9.

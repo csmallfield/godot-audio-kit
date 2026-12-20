@@ -34,6 +34,7 @@ void AKNative::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("fm", "n", "sr", "freq", "ratio", "index", "index_end", "index_decay_s", "ratio2", "index2"), &AKNative::fm);
 	ClassDB::bind_method(D_METHOD("duck", "l", "r", "src_l", "src_r", "sr", "depth_db", "full", "attack_s", "release_s"), &AKNative::duck);
 	ClassDB::bind_method(D_METHOD("fx_process", "compiled", "l", "r", "sr"), &AKNative::fx_process);
+	ClassDB::bind_method(D_METHOD("fx_process_events", "compiled", "l", "r", "sr", "frames", "indices", "events"), &AKNative::fx_process_events);
 	ClassDB::bind_method(D_METHOD("synth_render", "patch", "events", "frames", "sr"), &AKNative::synth_render);
 	ClassDB::bind_method(D_METHOD("sample_play", "data", "rate", "n", "start", "end", "loop_start", "loop_end", "looping"), &AKNative::sample_play);
 	ClassDB::bind_method(D_METHOD("mix_into", "dst_l", "dst_r", "src_l", "src_r", "at", "gain"), &AKNative::mix_into);
@@ -537,6 +538,51 @@ Array AKNative::fx_process(const Array &compiled, const PackedFloat32Array &l, c
 	float *wl = ol.ptrw();
 	float *wr = orr.ptrw();
 	for (int i = 0; i < n; i++) {
+		double a = pl[i];
+		double b = pr[i];
+		chain.tick(a, b);
+		wl[i] = (float)a;
+		wr[i] = (float)b;
+	}
+	Array res;
+	res.push_back(ol);
+	res.push_back(orr);
+	return res;
+}
+
+Array AKNative::fx_process_events(const Array &compiled, const PackedFloat32Array &l, const PackedFloat32Array &r, int sr,
+		const PackedInt64Array &frames, const PackedInt32Array &indices, const Array &events) {
+	const ak::FlushDenormals flush;
+	ak::FxChain chain;
+	for (int i = 0; i < compiled.size(); i++) {
+		ak::Fx f = fx_from(compiled[i]);
+		if (f.type != ak::Fx::NONE) {
+			chain.fx.push_back(f);
+		}
+	}
+	chain.setup(sr);
+	const int ne = (int)std::min<int64_t>({ (int64_t)frames.size(), (int64_t)indices.size(), (int64_t)events.size() });
+	std::vector<ak::Fx> evs;
+	evs.reserve(ne);
+	for (int i = 0; i < ne; i++) {
+		evs.push_back(fx_from(events[i]));
+	}
+	const int n = std::min(l.size(), r.size());
+	PackedFloat32Array ol = make(n);
+	PackedFloat32Array orr = make(n);
+	const float *pl = l.ptr();
+	const float *pr = r.ptr();
+	float *wl = ol.ptrw();
+	float *wr = orr.ptrw();
+	int next = 0;
+	for (int i = 0; i < n; i++) {
+		while (next < ne && frames[next] <= i) {
+			const int idx = indices[next];
+			if (idx >= 0 && idx < (int)chain.fx.size()) {
+				chain.fx[idx].retune(evs[next]);
+			}
+			next++;
+		}
 		double a = pl[i];
 		double b = pr[i];
 		chain.tick(a, b);

@@ -127,6 +127,8 @@ var _trans_paint: SpinBox
 var _game_box: VBoxContainer
 const LEAVE := ["", "bar", "section", "beat", "now"]
 const LEAVE_LABELS := ["as asked", "next bar", "end of scene", "next beat", "now"]
+var _lane_menu: OptionButton
+var _lane_targets: Array = []
 var _audio_ctl := {}
 var _take_paths: Array = []
 var _cycle: Dictionary = {}       # while cycle recording: {from, bars}
@@ -370,7 +372,19 @@ func rename_track(ti: int, new_name: String) -> void:
 			if String(k) == old:
 				clips[new_name] = clips[k]
 				clips.erase(k)
-	commit({tracks = t, timeline = tl, scenes = sc}, "Rename track")
+	# Lanes and parameter links that name the track follow it.
+	var au := _typed(arrangement.automation)
+	for a in au:
+		if String(a.get("target", "")).begins_with(old + "."):
+			a["target"] = new_name + String(a.target).substr(old.length())
+	var ps := _params_copy()
+	for p in ps:
+		for l: Dictionary in p.get("links", []):
+			if String(l.get("target", "")).begins_with(old + "."):
+				l["target"] = new_name + String(l.target).substr(old.length())
+	if timeline_view.lane_target.begins_with(old + "."):
+		timeline_view.lane_target = new_name + timeline_view.lane_target.substr(old.length())
+	commit({tracks = t, timeline = tl, scenes = sc, automation = au, parameters = ps}, "Rename track")
 
 
 func move_track(ti: int, by: int) -> void:
@@ -397,7 +411,75 @@ func delete_track(ti: int) -> void:
 		var clips: Dictionary = s.get("clips", {})
 		clips.erase(n)
 		clips.erase(StringName(n))
-	commit({tracks = t, timeline = tl2, scenes = sc}, "Delete track")
+	var au: Array[Dictionary] = []
+	au.assign(_typed(arrangement.automation).filter(func(a: Dictionary) -> bool: return not String(a.get("target", "")).begins_with(n + ".")))
+	if timeline_view.lane_target.begins_with(n + "."):
+		timeline_view.lane_target = ""
+	commit({tracks = t, timeline = tl2, scenes = sc, automation = au}, "Delete track")
+
+
+## Give a track an instrument of its own (a kit, a patch or a sample: its
+## path), played by every loop of that kind on the track in place of the
+## loop's; "" takes it away.
+func set_track_instrument(ti: int, path: String) -> void:
+	var t := _typed(arrangement.tracks)
+	if path == "":
+		t[ti].erase("instrument")
+	else:
+		t[ti]["instrument"] = path
+	commit({tracks = t}, "Track instrument")
+
+
+# ------------------------------------------------------------------ automation
+
+## Show an automation lane under the timeline's tracks ("" hides it): a
+## target from AKArrangement.automation_targets, e.g. "bass.gain_db".
+func show_lane(target: String) -> void:
+	timeline_view.lane_target = target
+	_sync_lanes()
+
+
+## Put a point on a lane: `value` at `bar` (a point already there moves).
+func set_lane_point(target: String, bar: float, value: float) -> void:
+	var au := _typed(arrangement.automation)
+	var i := arrangement.automation_index(target)
+	if i < 0:
+		au.append({target = target, points = []})
+		i = au.size() - 1
+	var pts: Array = (au[i].get("points", []) as Array).duplicate(true)
+	var at := -1
+	for k in pts.size():
+		if absf(float(pts[k][0]) - bar) < 1e-4:
+			at = k
+	if at >= 0:
+		pts[at][1] = value
+	else:
+		pts.append([maxf(0.0, bar), value])
+	pts.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	au[i]["points"] = pts
+	commit({automation = au}, "Automation point")
+
+
+## Take a lane away: the track's own setting plays again.
+func clear_lane(target: String) -> void:
+	var au: Array[Dictionary] = []
+	au.assign(_typed(arrangement.automation).filter(func(a: Dictionary) -> bool: return String(a.get("target", "")) != target))
+	if au.size() != arrangement.automation.size():
+		commit({automation = au}, "Clear automation lane")
+
+
+## The lane menu: none, then everything a lane can move (a dot on those that
+## have one).
+func _sync_lanes() -> void:
+	if _lane_menu == null or arrangement == null:
+		return
+	_lane_menu.clear()
+	_lane_targets = [""]
+	_lane_menu.add_item("automation: none")
+	for t: Dictionary in arrangement.automation_targets():
+		_lane_menu.add_item("%s%s" % ["● " if arrangement.automation_index(String(t.target)) >= 0 else "", t.label])
+		_lane_targets.append(String(t.target))
+	_lane_menu.select(maxi(0, _lane_targets.find(timeline_view.lane_target)))
 
 
 func add_scene(scene_name := "") -> void:
@@ -1014,6 +1096,8 @@ func _after_edit() -> void:
 	timeline_view.refresh()
 	mixer.refresh()
 	_sync_toolbar()
+	if _last_props.is_empty() or _last_props.has("tracks") or _last_props.has("automation"):
+		_sync_lanes()
 	_build_tracks()
 	if _trans_box and (_trans_box.get_child_count() == 0 or _last_props.is_empty() or _last_props.has("transitions") or _last_props.has("scenes") or _last_props.has("tracks")):
 		_build_transitions()
@@ -1146,6 +1230,8 @@ func _recompile() -> void:
 	song.intensity_lanes = s.intensity_lanes
 	song.lane_groups = s.lane_groups
 	song.group_fx = s.group_fx
+	song.group_mix = s.group_mix
+	song.group_automation = s.group_automation
 	song.tempo = s.tempo
 	live.song_changed()
 
@@ -1164,6 +1250,8 @@ func _song_copy(s: AKSong) -> AKSong:
 	c.intensity_lanes = s.intensity_lanes.duplicate(true)
 	c.lane_groups = s.lane_groups.duplicate(true)
 	c.group_fx = s.group_fx.duplicate(true)
+	c.group_mix = s.group_mix.duplicate(true)
+	c.group_automation = s.group_automation.duplicate(true)
 	c.intensity = s.intensity
 	c.gain_db = s.gain_db
 	return c
@@ -1240,6 +1328,9 @@ func record_instrument() -> Resource:
 func track_instrument(track: String) -> Resource:
 	if arrangement == null or track == "":
 		return null
+	var own := arrangement.track_instrument(track)
+	if own:
+		return own
 	var at := maxf(0.0, timeline_view.playhead_bar)
 	var best: Resource = null
 	for c in arrangement.timeline:
@@ -1358,6 +1449,8 @@ func refresh_take_preview() -> void:
 	song.intensity_lanes = s.intensity_lanes
 	song.lane_groups = s.lane_groups
 	song.group_fx = s.group_fx
+	song.group_mix = s.group_mix
+	song.group_automation = s.group_automation
 	live.song_changed()
 
 
@@ -1491,6 +1584,28 @@ func _inst_label(r: Resource) -> String:
 	if n == "" and r.resource_path != "":
 		n = r.resource_path.get_file().get_basename()
 	return n if n != "" else r.get_class()
+
+
+## Kits and patches to choose from: [[label, path], ...] (the kit's own, the
+## project's, the creative library, the bank).
+func _instrument_choices() -> Array:
+	var out := []
+	for dir in ["res://addons/audio_kit/library/kits/", save_dir + "kits/", "res://addons/audio_kit/patches/", AKPatchLibrary.CREATIVE_DIR,
+			save_dir + "patches/", "res://addons/audio_kit/bank/programs/"]:
+		if dir == AKPatchLibrary.CREATIVE_DIR:
+			for p: String in AKPatchLibrary.creative_paths(save_dir + "patches/creative/"):
+				out.append(["%s · patch · creative" % p.get_file().get_basename(), p])
+			continue
+		if not DirAccess.dir_exists_absolute(dir):
+			continue
+		var fs := Array(DirAccess.get_files_at(dir))
+		fs.sort()
+		var tag := ("drum kit" if "kits" in dir else "patch") + (" · yours" if dir.begins_with(save_dir) else (" · bank" if "bank" in dir else ""))
+		for f: String in fs:
+			f = f.trim_suffix(".remap")
+			if f.ends_with(".tres"):
+				out.append(["%s · %s" % [f.get_basename(), tag], dir + f])
+	return out
 
 
 ## The "with" menu: the track's own instrument, then kits and patches.
@@ -1653,8 +1768,10 @@ func _set_arrangement(a: AKArrangement) -> void:
 		arm_track("")
 	scenes_view.set_arrangement(a)
 	timeline_view.set_arrangement(a)
+	timeline_view.lane_target = ""
 	mixer.set_arrangement(a)
 	_sync_toolbar()
+	_sync_lanes()
 	_build_tracks()
 	_build_transitions()
 	_build_game()
@@ -1897,6 +2014,12 @@ func _build() -> void:
 	_button(trow, "Zoom +", func() -> void:
 		timeline_view.bar_px = minf(240.0, timeline_view.bar_px * 1.5)
 		timeline_view.refresh())
+	_lane_menu = OptionButton.new()
+	_lane_menu.name = "lane"
+	_lane_menu.tooltip_text = "Automation: draw a track's level, pan, send or an effect setting over the timeline, under the tracks"
+	_lane_menu.item_selected.connect(func(i: int) -> void: timeline_view.lane_target = _lane_targets[i])
+	trow.add_child(_lane_menu)
+	_button(trow, "Clear lane", func() -> void: clear_lane(timeline_view.lane_target)).tooltip_text = "Remove every point of the lane shown: the track's own setting plays again"
 	_marker_name = LineEdit.new()
 	_marker_name.placeholder_text = "marker name"
 	_marker_name.custom_minimum_size = AKUiScale.px(110, 0)
@@ -2037,6 +2160,22 @@ func _build_tracks() -> void:
 		e.custom_minimum_size = AKUiScale.px(90, 0)
 		e.text_submitted.connect(func(t: String) -> void: rename_track(ti, t))
 		box.add_child(e)
+		var inst := OptionButton.new()
+		inst.name = "instrument_%d" % ti
+		inst.tooltip_text = "The track's instrument: a drum kit plays every drum loop on the track, a patch every synth loop, in place of each loop's own"
+		inst.custom_minimum_size = AKUiScale.px(120, 0)
+		inst.clip_text = true
+		inst.add_item("loops' own")
+		var choices := _instrument_choices()
+		var cur := String(arrangement.tracks[ti].get("instrument", ""))
+		if cur != "" and not choices.any(func(c: Array) -> bool: return c[1] == cur):
+			choices.push_front([cur.get_file().get_basename(), cur])
+		for c: Array in choices:
+			inst.add_item(c[0])
+			if c[1] == cur:
+				inst.select(inst.item_count - 1)
+		inst.item_selected.connect(func(i: int) -> void: set_track_instrument(ti, "" if i == 0 else String(choices[i - 1][1])))
+		box.add_child(inst)
 		_button(box, "↑", func() -> void: move_track(ti, -1))
 		_button(box, "↓", func() -> void: move_track(ti, 1))
 		_button(box, "x", func() -> void: delete_track(ti))
