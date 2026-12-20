@@ -120,6 +120,8 @@ var _rec_btn: Button
 var _rec_devices: Label
 var _take_menu: OptionButton
 var _audio_row: HBoxContainer
+var _block_row: HBoxContainer
+var _block_label: Label
 var _trans_box: VBoxContainer
 var _trans_paint: SpinBox
 var _game_box: VBoxContainer
@@ -359,7 +361,7 @@ func rename_track(ti: int, new_name: String) -> void:
 		armed_track = new_name
 	var tl := _typed(arrangement.timeline)
 	for c in tl:
-		if String(c.track) == old:
+		if String(c.get("track", "")) == old:
 			c["track"] = new_name
 	var sc := _typed(arrangement.scenes)
 	for s in sc:
@@ -387,7 +389,7 @@ func delete_track(ti: int) -> void:
 	var n := String(arrangement.tracks[ti].get("name", ""))
 	var t := _typed(arrangement.tracks)
 	t.remove_at(ti)
-	var tl := _typed(arrangement.timeline).filter(func(c: Dictionary) -> bool: return String(c.track) != n)
+	var tl := _typed(arrangement.timeline).filter(func(c: Dictionary) -> bool: return String(c.get("track", "")) != n)
 	var tl2: Array[Dictionary] = []
 	tl2.assign(tl)
 	var sc := _typed(arrangement.scenes)
@@ -412,15 +414,62 @@ func set_scene(si: int, key: String, value: Variant) -> void:
 	if si < 0 or si >= arrangement.scenes.size():
 		return
 	var sc := _typed(arrangement.scenes)
+	var props := {}
+	if key == "name":
+		# The scene's linked blocks, transitions and parameter rules follow its name.
+		var old := String(sc[si].get("name", ""))
+		var tl := _typed(arrangement.timeline)
+		for c in tl:
+			if AKArrangement.is_block(c) and String(c.scene) == old:
+				c["scene"] = value
+		props["timeline"] = tl
+		var tr := _typed(arrangement.transitions)
+		for r in tr:
+			for end: String in ["from", "to"]:
+				if String(r.get(end, "")) == old:
+					r[end] = value
+		props["transitions"] = tr
+		var ps := _typed(arrangement.parameters)
+		for p in ps:
+			var rules: Array = (p.get("scenes", []) as Array).duplicate(true)
+			for rule: Dictionary in rules:
+				if String(rule.get("scene", "")) == old:
+					rule["scene"] = value
+			p["scenes"] = rules
+		props["parameters"] = ps
 	sc[si][key] = value
-	commit({scenes = sc}, "Scene " + key)
+	props["scenes"] = sc
+	commit(props, "Scene " + key)
 
 
 func delete_scene(si: int) -> void:
 	var sc := _typed(arrangement.scenes)
+	var gone := String(sc[si].get("name", ""))
 	sc.remove_at(si)
 	scenes_view.selected_scene = -1
-	commit({scenes = sc}, "Delete scene")
+	# Its linked blocks go with it (unlink one first to keep its clips).
+	var tl := _typed(arrangement.timeline).filter(func(c: Dictionary) -> bool: return not (AKArrangement.is_block(c) and String(c.scene) == gone))
+	commit({scenes = sc, timeline = tl}, "Delete scene")
+
+
+## Link scene `si` across bars [from_bar, to_bar) of the timeline: a block
+## that plays the scene there and follows every later change to it.
+func link_scene(si: int, from_bar: float, to_bar: float) -> void:
+	if si < 0 or si >= arrangement.scenes.size() or to_bar <= from_bar:
+		return
+	var tl := arrangement.linked(si, from_bar, to_bar)
+	timeline_view.selected_clip = tl.size() - 1
+	commit({timeline = tl}, "Link scene")
+	_say("Linked scene %s into bars %d to %d: edit the scene and the timeline follows" % [arrangement.scenes[si].get("name", ""), int(from_bar) + 1, int(to_bar)])
+
+
+## Turn the linked block at timeline index `ci` into ordinary clips.
+func unlink_clip(ci: int) -> void:
+	if ci < 0 or ci >= arrangement.timeline.size() or not AKArrangement.is_block(arrangement.timeline[ci]):
+		return
+	timeline_view.selected_clip = -1
+	commit({timeline = arrangement.unlinked(ci)}, "Unlink scene")
+	_say("Unlinked: these are ordinary clips now, and no longer follow the scene")
 
 
 ## Write scene `si`'s clips across bars [from_bar, to_bar) of the timeline.
@@ -1194,9 +1243,9 @@ func track_instrument(track: String) -> Resource:
 	var at := maxf(0.0, timeline_view.playhead_bar)
 	var best: Resource = null
 	for c in arrangement.timeline:
-		if String(c.track) != track:
+		if String(c.get("track", "")) != track:
 			continue
-		var l := AKArrangement.loop_of(c.loop)
+		var l := AKArrangement.loop_of(c.get("loop"))
 		if l == null or l.instrument == null:
 			continue
 		var b0 := float(c.get("bar", 0.0))
@@ -1342,7 +1391,7 @@ func _finish_take() -> String:
 	last_take = path
 	var takes := []
 	for c in arrangement.timeline:
-		if String(c.track) == armed_track and is_equal_approx(float(c.get("bar", 0.0)), float(t.bar)) and is_equal_approx(float(c.get("bars", 1.0)), float(t.bars)):
+		if String(c.get("track", "")) == armed_track and is_equal_approx(float(c.get("bar", 0.0)), float(t.bar)) and is_equal_approx(float(c.get("bars", 1.0)), float(t.bars)):
 			for p in c.get("takes", [c.loop]):
 				if not takes.has(String(p)):
 					takes.append(String(p))
@@ -1362,6 +1411,8 @@ func _finish_take() -> String:
 
 ## Play take `path` in clip `ci` (one of its `takes`).
 func set_take(ci: int, path: String) -> void:
+	if ci >= 0 and ci < arrangement.timeline.size() and AKArrangement.is_block(arrangement.timeline[ci]):
+		return   # a linked scene block has no takes
 	if ci < 0 or ci >= arrangement.timeline.size():
 		return
 	var tl := _typed(arrangement.timeline)
@@ -1374,6 +1425,8 @@ func set_take(ci: int, path: String) -> void:
 ## Drop the take clip `ci` plays from its takes (the clip goes when it was
 ## the last); the file stays in loops/takes/.
 func delete_take(ci: int) -> void:
+	if ci >= 0 and ci < arrangement.timeline.size() and AKArrangement.is_block(arrangement.timeline[ci]):
+		return   # a linked scene block has no takes
 	if ci < 0 or ci >= arrangement.timeline.size():
 		return
 	var tl := _typed(arrangement.timeline)
@@ -1396,7 +1449,12 @@ func _sync_audio() -> void:
 	if _audio_row == null or arrangement == null:
 		return
 	var ci := timeline_view.selected_clip
-	var on := ci >= 0 and ci < arrangement.timeline.size() and AKArrangement.is_audio(arrangement.timeline[ci].get("loop"))
+	var blk := ci >= 0 and ci < arrangement.timeline.size() and AKArrangement.is_block(arrangement.timeline[ci])
+	if _block_row:
+		_block_row.visible = blk
+		if blk:
+			_block_label.text = "Linked scene: %s" % arrangement.timeline[ci].scene
+	var on := ci >= 0 and ci < arrangement.timeline.size() and not blk and AKArrangement.is_audio(arrangement.timeline[ci].get("loop"))
 	_audio_row.visible = on
 	if not on:
 		return
@@ -1418,7 +1476,7 @@ func _sync_takes() -> void:
 	for i in takes.size():
 		_take_menu.add_item("take %d · %s" % [i + 1, String(takes[i]).get_file().get_basename()])
 		_take_paths.append(String(takes[i]))
-		if String(takes[i]) == String(arrangement.timeline[ci].loop):
+		if String(takes[i]) == String(arrangement.timeline[ci].get("loop", "")):
 			_take_menu.select(i)
 	_take_menu.disabled = takes.size() < 2
 	if takes.size() < 2:
@@ -1546,6 +1604,16 @@ func _base() -> String:
 ## Open a timeline clip's loop for editing, with the clips sounding around it.
 func edit_clip(ci: int) -> void:
 	var c: Dictionary = arrangement.timeline[ci]
+	if AKArrangement.is_block(c):
+		# A linked scene: its loops are edited in the scene, which every block follows.
+		var bsi := arrangement.scene_index(String(c.scene))
+		if bsi >= 0:
+			scenes_view.selected_scene = bsi
+			_views.current_tab = 0
+			_sync_toolbar()
+			scenes_view.queue_redraw()
+			_say("Scene %s: change its cells here and every linked block follows" % c.scene)
+		return
 	if AKArrangement.is_audio(c.get("loop")):
 		_say("An audio clip: its gain, fades, start and repeat are in the row above the timeline")
 		return
@@ -1553,7 +1621,7 @@ func edit_clip(ci: int) -> void:
 	for j in arrangement.timeline.size():
 		var d: Dictionary = arrangement.timeline[j]
 		if j != ci and float(d.bar) < float(c.bar) + float(c.bars) and float(d.bar) + float(d.bars) > float(c.bar):
-			var l := AKArrangement.loop_of(d.loop)
+			var l := AKArrangement.loop_of(d.get("loop"))
 			if l and not ctx.has(l):
 				ctx.append(l)
 	open_loop.emit(AKTimelineView._loop_path(c.loop), ctx, arrangement.tempo.bpm)
@@ -1795,7 +1863,9 @@ func _build() -> void:
 	_paint_from = _spin(srow, "Paint into bars", 1, 1, 999, 1, Callable())
 	_paint_to = _spin(srow, "to", 8, 1, 999, 1, Callable())
 	_button(srow, "Paint scene", func() -> void:
-		paint_scene(scenes_view.selected_scene, _paint_from.value - 1.0, _paint_to.value))
+		paint_scene(scenes_view.selected_scene, _paint_from.value - 1.0, _paint_to.value)).tooltip_text = "Copy the selected scene's loops onto the timeline over these bars, as ordinary clips. Later changes to the scene don't reach them."
+	_button(srow, "Link scene", func() -> void:
+		link_scene(scenes_view.selected_scene, _paint_from.value - 1.0, _paint_to.value)).tooltip_text = "Put the selected scene on the timeline over these bars as a linked block: change the scene later and every block of it follows. Unlink a block in the Timeline view to edit it alone."
 	var sscroll := ScrollContainer.new()
 	sscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sv.add_child(sscroll)
@@ -1841,6 +1911,14 @@ func _build() -> void:
 			set_take(timeline_view.selected_clip, _take_paths[i]))
 	trow.add_child(_take_menu)
 	_button(trow, "Delete take", func() -> void: delete_take(timeline_view.selected_clip)).tooltip_text = "Drop the take the selected clip plays (the file stays in loops/takes/)"
+	# The selected linked scene block (hidden otherwise).
+	_block_row = HBoxContainer.new()
+	_block_row.visible = false
+	tv.add_child(_block_row)
+	_block_label = Label.new()
+	_block_row.add_child(_block_label)
+	_button(_block_row, "Unlink", func() -> void: unlink_clip(timeline_view.selected_clip)).tooltip_text = "Turn this block into ordinary clips that no longer follow the scene"
+	_button(_block_row, "Go to scene", func() -> void: edit_clip(timeline_view.selected_clip)).tooltip_text = "Show the scene this block plays"
 	# The selected audio clip's settings (hidden for loops).
 	_audio_row = HBoxContainer.new()
 	_audio_row.visible = false
