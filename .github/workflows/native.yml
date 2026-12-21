@@ -14,16 +14,14 @@ env:
   GODOT_VERSION: 4.5-stable
 
 jobs:
-  build:
+  # Linux builds on its own so the tests, which need only this library, don't wait for the other platforms.
+  build-linux:
     strategy:
-      fail-fast: false
       matrix:
         include:
           - { os: ubuntu-22.04, platform: linux, arch: x86_64 }
-          - { os: windows-latest, platform: windows, arch: x86_64 }
-          - { os: macos-latest, platform: macos, arch: universal }
     runs-on: ${{ matrix.os }}
-    steps:
+    steps: &build_steps
       - uses: actions/checkout@v4
         with:
           submodules: recursive
@@ -62,8 +60,18 @@ jobs:
             addons/audio_kit/native/bin/*.framework
           if-no-files-found: error
 
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, platform: windows, arch: x86_64 }
+          - { os: macos-latest, platform: macos, arch: universal }
+    runs-on: ${{ matrix.os }}
+    steps: *build_steps
+
   test:
-    needs: build
+    needs: build-linux
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -86,7 +94,7 @@ jobs:
           ./godot --headless --path . --script res://tests/run_tests.gd
 
   bundle:
-    needs: build
+    needs: [build-linux, build]
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/download-artifact@v4
